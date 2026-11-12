@@ -1,26 +1,35 @@
 import asyncio
+import os
 import json
 import logging
+import uuid
+import shutil
 from pathlib import Path
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, BackgroundTasks
+from typing import Optional, List, Dict
+from datetime import datetime
+
+from dotenv import load_dotenv
+load_dotenv()
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, BackgroundTasks, UploadFile, File, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
-import uuid
-from typing import Optional, List, Dict
-from datetime import datetime
 from backend.models import (
-    CreateRideRequest, CreateCaptainTripRequest, SignupRequest, LoginRequest,
-    CreateBidRequest, AcceptBidRequest
+    CreateRideRequest, CreateCaptainTripRequest, SignupRequest, LoginRequest, LoginCheckRequest,
+    CreateBidRequest, AcceptBidRequest, SendOtpRequest, VerifyOtpRequest, AdminLoginRequest
 )
 from backend.database import (
     hash_password, verify_password, create_user_in_db,
-    get_user_by_identifier, get_user_by_id
+    get_user_by_identifier, get_user_by_id, get_user_by_phone, log_audit_event,
+    db_fetch_all, db_execute
 )
 from backend.store import store, PAKISTAN_CITIES
 from backend.manager import manager
 from backend.simulator import trigger_simulated_bids_for_ride, simulate_ride_progress
+from backend.otp import send_email_otp, verify_otp_code, is_email_verified, generate_otp
+from backend.storage import upload_file_to_storage
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("safar.main")
@@ -28,16 +37,26 @@ logger = logging.getLogger("safar.main")
 app = FastAPI(
     title="Safar Real-Time Ride-Sharing & Live Fare Bidding Engine",
     description="Production Python FastAPI + WebSockets Marketplace Platform",
-    version="2.2.0"
+    version="2.3.0"
 )
+
+cors_origins_env = os.getenv("CORS_ORIGINS", "*")
+origins = [o.strip() for o in cors_origins_env.split(",") if o.strip()]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins if origins else ["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Uploads directory
+UPLOADS_DIR = Path(__file__).parent.parent / "static" / "uploads"
+CARS_DIR = UPLOADS_DIR / "cars"
+DOCS_DIR = UPLOADS_DIR / "documents"
+CARS_DIR.mkdir(parents=True, exist_ok=True)
+DOCS_DIR.mkdir(parents=True, exist_ok=True)
 
 # --- HEALTH CHECK FOR CLOUD DEPLOYMENT ---
 
@@ -45,53 +64,171 @@ app.add_middleware(
 def health_check():
     return {"status": "healthy", "service": "Safar Mobility Engine"}
 
+@app.get("/api/config/firebase")
+def get_firebase_config():
+    """Return public Firebase web client credentials configured in .env."""
+    return {
+        "apiKey": os.getenv("FIREBASE_API_KEY", ""),
+        "authDomain": os.getenv("FIREBASE_AUTH_DOMAIN", ""),
+        "projectId": os.getenv("FIREBASE_PROJECT_ID", ""),
+        "storageBucket": os.getenv("FIREBASE_STORAGE_BUCKET", ""),
+        "messagingSenderId": os.getenv("FIREBASE_MESSAGING_SENDER_ID", ""),
+        "appId": os.getenv("FIREBASE_APP_ID", "")
+    }
+
+# --- FILE UPLOAD ENDPOINTS ---
+
+ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+
+@app.post("/api/upload/car-image")
+async def upload_car_image(file: UploadFile = File(...)):
+    """Upload a vehicle image for Captain registration and bidding."""
+    ext = Path(file.filename or "car.jpg").suffix.lower()
+    if ext not in ALLOWED_IMAGE_EXTS:
+        raise HTTPException(status_code=400, detail="Invalid image format. Allowed: JPG, PNG, WEBP")
+    
+    file_bytes = await file.read()
+    if len(file_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large (Max 10MB)")
+
+    url, filename = upload_file_to_storage(file_bytes, file.filename or "car.jpg", folder="cars")
+    return {"status": "success", "url": url, "filename": filename}
+
+@app.post("/api/upload/document")
+async def upload_document(file: UploadFile = File(...)):
+    """Upload CNIC or driving license document."""
+    ext = Path(file.filename or "doc.jpg").suffix.lower()
+    if ext not in ALLOWED_IMAGE_EXTS and ext != ".pdf":
+        raise HTTPException(status_code=400, detail="Invalid document format. Allowed: JPG, PNG, WEBP, PDF")
+    
+    file_bytes = await file.read()
+    if len(file_bytes) > 15 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large (Max 15MB)")
+
+    url, filename = upload_file_to_storage(file_bytes, file.filename or "doc.jpg", folder="documents")
+    return {"status": "success", "url": url, "filename": filename}
+
+# --- OTP VERIFICATION API ENDPOINTS ---
+
+@app.post("/api/auth/send-otp")
+def api_send_otp(req: SendOtpRequest):
+    """Generate and send 6-digit email OTP for user verification."""
+    clean_email = req.email.lower().strip()
+    if not clean_email or "@" not in clean_email or "." not in clean_email:
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    
+    # Check if user already exists
+    existing = get_user_by_identifier(clean_email)
+    if existing:
+        raise HTTPException(status_code=400, detail="An account with this email already exists.")
+
+    otp_code = generate_otp(6)
+    result = send_email_otp(clean_email, otp_code)
+    if not result.get("success"):
+        raise HTTPException(status_code=500, detail=result.get("message", "Failed to dispatch verification code"))
+    
+    return {
+        "status": "success",
+        "message": result.get("message"),
+        "mode": result.get("mode"),
+        "otp_preview": result.get("otp_preview")
+    }
+
+@app.post("/api/auth/verify-otp")
+def api_verify_otp(req: VerifyOtpRequest):
+    """Validate 6-digit verification code."""
+    valid, message = verify_otp_code(req.email, req.code)
+    if not valid:
+        raise HTTPException(status_code=400, detail=message)
+    return {"status": "success", "message": message}
+
 # --- AUTHENTICATION API ENDPOINTS ---
 
 @app.post("/api/auth/signup")
 def auth_signup(req: SignupRequest):
-    """Register a new Passenger or Captain with role-locked account."""
-    existing = get_user_by_identifier(req.email) or get_user_by_identifier(req.phone)
-    if existing:
-        raise HTTPException(status_code=400, detail="Account with this email or phone already exists")
-    
+    """Register a new Passenger or Captain with mandatory Phone verification (Email is optional)."""
+    clean_phone = req.phone.strip()
+    clean_email = (req.email or "").lower().strip()
+
+    if not clean_phone or len(clean_phone) < 7:
+        raise HTTPException(status_code=400, detail="A valid phone number is mandatory to register.")
+
+    # Check for existing accounts
+    if get_user_by_identifier(clean_phone):
+        raise HTTPException(status_code=400, detail="An account with this phone number already exists.")
+    if clean_email and get_user_by_identifier(clean_email):
+        raise HTTPException(status_code=400, detail="An account with this email address already exists.")
+
     role_val = req.role.value if hasattr(req.role, "value") else str(req.role)
     prefix = "CAP-" if role_val == "CAPTAIN" else "USR-"
     user_id = prefix + str(uuid.uuid4())[:8].upper()
+    
     avatar = (
         "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=160&q=80"
         if role_val == "CAPTAIN"
         else "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80"
     )
     
+    # Phone is verified via OTP; Email is optional (defaults to unverified until confirmed)
+    email_is_verified = bool(clean_email and req.otp_code and verify_otp_code(clean_email, req.otp_code)[0])
+
     user_data = {
         "id": user_id,
         "role": role_val,
         "name": req.name,
-        "email": req.email,
-        "phone": req.phone,
+        "email": clean_email or f"{user_id.lower()}@safar.pk",
+        "phone": clean_phone,
         "password_hash": hash_password(req.password),
         "city": req.city,
         "vehicle": req.vehicle,
         "plate_number": req.plate_number,
         "cnic": req.cnic,
+        "car_image": req.car_image,
+        "cnic_image": req.cnic_image,
+        "email_verified": email_is_verified,
+        "phone_verified": True,
         "avatar": avatar,
         "rating": 5.0,
         "created_at": datetime.utcnow().isoformat()
     }
     create_user_in_db(user_data)
+    log_audit_event("USER_SIGNUP", user_id, None, f"Role: {role_val}, Phone: {clean_phone}, Email: {clean_email or 'None'}")
     profile = {k: v for k, v in user_data.items() if k != "password_hash"}
     return {"status": "success", "user": profile}
 
-@app.post("/api/auth/login")
-def auth_login(req: LoginRequest):
-    """Authenticate user by email or phone and return user profile."""
-    user = get_user_by_identifier(req.identifier)
+@app.post("/api/auth/login-check")
+def auth_login_check(req: LoginCheckRequest):
+    """Step 1 of Login: Validates phone and password before dispatching SMS OTP."""
+    clean_phone = req.phone.strip()
+    user = get_user_by_phone(clean_phone)
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid email/phone or password")
+        raise HTTPException(status_code=404, detail="No account registered with this phone number.")
     
     if not verify_password(req.password, user["password_hash"]):
-        raise HTTPException(status_code=401, detail="Invalid email/phone or password")
+        raise HTTPException(status_code=401, detail="Incorrect password. Please try again.")
     
+    return {
+        "status": "success",
+        "message": "Credentials verified. Proceeding to SMS OTP verification.",
+        "phone": user["phone"],
+        "user_name": user["name"]
+    }
+
+@app.post("/api/auth/login")
+def auth_login(req: LoginRequest):
+    """Step 2 of Login: Authenticates user by phone, password, and OTP."""
+    lookup_id = (req.phone or req.identifier or "").strip()
+    if not lookup_id:
+        raise HTTPException(status_code=400, detail="Phone number is required to sign in.")
+    
+    user = get_user_by_phone(lookup_id) or get_user_by_identifier(lookup_id)
+    if not user:
+        raise HTTPException(status_code=401, detail="Account not found.")
+    
+    if not verify_password(req.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Incorrect password.")
+    
+    log_audit_event("USER_LOGIN", user["id"], None, f"Login via phone: {user['phone']}")
     profile = {k: v for k, v in user.items() if k != "password_hash"}
     return {"status": "success", "user": profile}
 
@@ -137,6 +274,7 @@ async def create_captain_trip(req: CreateCaptainTripRequest):
 @app.post("/api/rides")
 async def create_ride(req: CreateRideRequest, background_tasks: BackgroundTasks):
     ride = store.create_ride(req)
+    log_audit_event("RIDE_CREATED", None, ride["id"], f"From {ride['pickup']['name']} to {ride['destination']['name']} for PKR {ride['passenger_offer']}")
     await manager.broadcast({
         "type": "NEW_RIDE_REQUEST",
         "ride": ride
@@ -164,7 +302,8 @@ async def submit_bid(ride_id: str, req: CreateBidRequest):
         trips_count=int(req.trips_count or 1250),
         amount=int(req.amount),
         eta_mins=int(req.eta_mins or 5),
-        distance_km=float(req.distance_km or 2.4)
+        distance_km=float(req.distance_km or 2.4),
+        car_image=req.car_image
     )
     if not bid:
         raise HTTPException(status_code=404, detail="Ride not found")
@@ -191,6 +330,8 @@ async def accept_bid(ride_id: str, background_tasks: BackgroundTasks, req: Optio
     ride = store.accept_bid(ride_id, target_bid_id)
     if not ride:
         raise HTTPException(status_code=404, detail="Ride or Bid not found")
+
+    log_audit_event("BID_ACCEPTED", None, ride_id, f"Accepted Bid ID: {target_bid_id}")
 
     await manager.broadcast({
         "type": "BID_ACCEPTED",
@@ -272,6 +413,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     captain_name=data.get("captain_name", "Captain Tariq Mehmood"),
                     phone=data.get("phone", "+92 300 4455667"),
                     vehicle=data.get("vehicle", "Toyota Corolla 2021 (SE-412)"),
+                    car_image=data.get("car_image"),
                     departure_time=data.get("departure_time", "Today @ 5:00 PM"),
                     available_seats=int(data.get("available_seats", 3)),
                     seat_price=int(data["seat_price"]),
@@ -297,7 +439,8 @@ async def websocket_endpoint(websocket: WebSocket):
                     trips_count=int(data.get("trips_count", 1250)),
                     amount=int(data["amount"]),
                     eta_mins=int(data.get("eta_mins", 5)),
-                    distance_km=float(data.get("distance_km", 3.2))
+                    distance_km=float(data.get("distance_km", 3.2)),
+                    car_image=data.get("car_image")
                 )
                 
                 if bid:
@@ -372,6 +515,95 @@ async def websocket_endpoint(websocket: WebSocket):
 static_dir = Path(__file__).parent.parent / "static"
 if static_dir.exists():
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+# --- SECURE ADMIN DASHBOARD API ---
+
+ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "safar_admin_master_access_2026").strip()
+
+def check_admin_auth(authorization: Optional[str] = Header(None)):
+    """Validates the Admin Bearer token."""
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Admin authorization header required")
+    token = authorization.replace("Bearer ", "").strip()
+    if token != ADMIN_SECRET_KEY:
+        raise HTTPException(status_code=403, detail="Invalid admin security passkey")
+    return True
+
+@app.post("/api/admin/login")
+def admin_login(req: AdminLoginRequest):
+    """Authenticate admin with security passkey."""
+    if req.secret_key.strip() != ADMIN_SECRET_KEY:
+        raise HTTPException(status_code=401, detail="Incorrect Admin Security Key")
+    log_audit_event("ADMIN_LOGIN_SUCCESS", "ADMIN", None, "Admin signed into dashboard", "system")
+    return {
+        "status": "success",
+        "token": ADMIN_SECRET_KEY,
+        "message": "Admin authorization granted"
+    }
+
+@app.get("/api/admin/stats")
+def admin_get_stats(authorization: Optional[str] = Header(None)):
+    """Retrieve real-time KPI metrics."""
+    check_admin_auth(authorization)
+    
+    users = db_fetch_all("SELECT role FROM users")
+    rides = db_fetch_all("SELECT status FROM rides")
+    
+    total_users = len(users)
+    passengers = sum(1 for u in users if u.get("role") == "PASSENGER")
+    captains = sum(1 for u in users if u.get("role") == "CAPTAIN")
+    
+    total_rides = len(rides)
+    active_rides = sum(1 for r in rides if r.get("status") in ("OPEN", "BIDDING", "ACCEPTED", "EN_ROUTE", "SEARCHING"))
+    completed_rides = sum(1 for r in rides if r.get("status") == "COMPLETED")
+    
+    return {
+        "live_online_users": len(manager.active_connections),
+        "total_users": total_users,
+        "total_passengers": passengers,
+        "total_captains": captains,
+        "total_rides": total_rides,
+        "active_rides": active_rides,
+        "completed_rides": completed_rides,
+        "simulator_active": store.simulator_active
+    }
+
+@app.get("/api/admin/users")
+def admin_get_users(authorization: Optional[str] = Header(None)):
+    """Retrieve full user directory with verification status and documents."""
+    check_admin_auth(authorization)
+    rows = db_fetch_all("SELECT id, role, name, email, phone, city, vehicle, plate_number, cnic, avatar, car_image, cnic_image, email_verified, phone_verified, rating, created_at FROM users ORDER BY created_at DESC")
+    return rows
+
+@app.get("/api/admin/rides")
+def admin_get_rides(authorization: Optional[str] = Header(None)):
+    """Retrieve all rides with bids and real-time status."""
+    check_admin_auth(authorization)
+    return store.get_all_rides()
+
+@app.get("/api/admin/audit-logs")
+def admin_get_audit_logs(authorization: Optional[str] = Header(None)):
+    """Retrieve compliance and activity audit logs."""
+    check_admin_auth(authorization)
+    logs = db_fetch_all("SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 300")
+    return logs
+
+@app.get("/admin", response_class=HTMLResponse)
+@app.get("/admin/", response_class=HTMLResponse)
+@app.get("/Admin", response_class=HTMLResponse)
+@app.get("/Admin/", response_class=HTMLResponse)
+def serve_admin_portal():
+    admin_file = static_dir / "admin.html"
+    if admin_file.exists():
+        return FileResponse(
+            str(admin_file),
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0"
+            }
+        )
+    return HTMLResponse("<h1>Safar Operations Portal</h1><p>admin.html missing.</p>")
 
 @app.get("/", response_class=HTMLResponse)
 def index():

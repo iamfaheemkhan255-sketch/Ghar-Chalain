@@ -1,14 +1,86 @@
+import os
 import sqlite3
 import json
 import logging
 import uuid
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 import bcrypt
 
 logger = logging.getLogger("safar.database")
-DB_PATH = Path(__file__).parent.parent / "safar_marketplace.db"
+
+# Detect PostgreSQL (Supabase) or fallback to SQLite
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+IS_POSTGRES = bool(DATABASE_URL and DATABASE_URL.startswith("postgresql://"))
+
+custom_db = os.getenv("DATABASE_PATH")
+if custom_db:
+    DB_PATH = Path(custom_db)
+else:
+    DB_PATH = Path(__file__).parent.parent / "safar_marketplace.db"
+
+if IS_POSTGRES:
+    logger.info("Using PostgreSQL (Supabase) production database engine.")
+else:
+    logger.info(f"Using local SQLite database engine at: {DB_PATH}")
+
+def get_db_connection():
+    """Returns an active database connection depending on the environment."""
+    if IS_POSTGRES:
+        import psycopg2
+        return psycopg2.connect(DATABASE_URL)
+    else:
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+def prepare_sql(sql: str) -> str:
+    """Translates parameter placeholders between SQLite (?) and PostgreSQL (%s)."""
+    if IS_POSTGRES:
+        return sql.replace("?", "%s")
+    return sql
+
+def db_execute(sql: str, params=()):
+    """Execute a write statement with automatic translation and connection cleanup."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    query = prepare_sql(sql)
+    cursor.execute(query, params)
+    conn.commit()
+    conn.close()
+
+def db_fetch_all(sql: str, params=()) -> List[dict]:
+    """Fetch all rows as dictionary records."""
+    conn = get_db_connection()
+    if IS_POSTGRES:
+        import psycopg2.extras
+        cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cursor = conn.cursor()
+    query = prepare_sql(sql)
+    cursor.execute(query, params)
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def db_fetch_one(sql: str, params=()) -> Optional[dict]:
+    """Fetch a single record as a dictionary."""
+    conn = get_db_connection()
+    if IS_POSTGRES:
+        import psycopg2.extras
+        cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cursor = conn.cursor()
+    query = prepare_sql(sql)
+    cursor.execute(query, params)
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
 
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
@@ -20,8 +92,8 @@ def verify_password(password: str, hashed: str) -> bool:
         return False
 
 def init_db():
-    """Initialize SQLite database schema for users, rides, captain trips, and bids."""
-    conn = sqlite3.connect(DB_PATH)
+    """Initialize database schema for users, rides, captain trips, bids, and compliance audit logs."""
+    conn = get_db_connection()
     cursor = conn.cursor()
 
     # Table: users
@@ -38,8 +110,22 @@ def init_db():
         plate_number TEXT,
         cnic TEXT,
         avatar TEXT,
+        car_image TEXT,
+        cnic_image TEXT,
+        email_verified INTEGER DEFAULT 0,
+        phone_verified INTEGER DEFAULT 0,
         rating REAL DEFAULT 5.0,
         created_at TEXT NOT NULL
+    );
+    """)
+
+    # Table: email_otps
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS email_otps (
+        email TEXT PRIMARY KEY,
+        otp_code TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        verified INTEGER DEFAULT 0
     );
     """)
     
@@ -81,6 +167,7 @@ def init_db():
         captain_avatar TEXT,
         phone TEXT,
         vehicle TEXT,
+        car_image TEXT,
         rating REAL,
         departure_time TEXT,
         available_seats INTEGER,
@@ -99,15 +186,51 @@ def init_db():
         captain_avatar TEXT,
         phone TEXT,
         vehicle TEXT,
+        car_image TEXT,
         rating REAL,
         trips_count INTEGER,
         amount INTEGER,
         eta_mins INTEGER,
         distance_km REAL,
-        timestamp TEXT,
-        FOREIGN KEY (ride_id) REFERENCES rides (id)
+        timestamp TEXT
     );
     """)
+
+    # Table: audit_logs (Government / Regulatory Audit Compliance Trail)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS audit_logs (
+        id TEXT PRIMARY KEY,
+        event_type TEXT NOT NULL,
+        user_id TEXT,
+        ride_id TEXT,
+        details TEXT,
+        ip_address TEXT,
+        timestamp TEXT NOT NULL
+    );
+    """)
+
+    # Safe column migrations for existing SQLite tables
+    if not IS_POSTGRES:
+        cursor.execute("PRAGMA table_info(users)")
+        user_cols = [c[1] for c in cursor.fetchall()]
+        if "car_image" not in user_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN car_image TEXT")
+        if "cnic_image" not in user_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN cnic_image TEXT")
+        if "email_verified" not in user_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
+        if "phone_verified" not in user_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN phone_verified INTEGER DEFAULT 0")
+
+        cursor.execute("PRAGMA table_info(bids)")
+        bid_cols = [c[1] for c in cursor.fetchall()]
+        if "car_image" not in bid_cols:
+            cursor.execute("ALTER TABLE bids ADD COLUMN car_image TEXT")
+
+        cursor.execute("PRAGMA table_info(captain_trips)")
+        trip_cols = [c[1] for c in cursor.fetchall()]
+        if "car_image" not in trip_cols:
+            cursor.execute("ALTER TABLE captain_trips ADD COLUMN car_image TEXT")
 
     conn.commit()
     conn.close()
@@ -116,12 +239,9 @@ def init_db():
 
 def seed_default_users():
     """Seeds default demo Passenger and Captain accounts if they don't exist."""
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    
-    cursor.execute("SELECT id FROM users WHERE email = 'passenger@safar.pk'")
-    if not cursor.fetchone():
-        cursor.execute("""
+    existing_passenger = db_fetch_one("SELECT id FROM users WHERE email = ?", ("passenger@safar.pk",))
+    if not existing_passenger:
+        db_execute("""
         INSERT INTO users (id, role, name, email, phone, password_hash, city, avatar, rating, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
@@ -137,9 +257,9 @@ def seed_default_users():
             datetime.utcnow().isoformat()
         ))
     
-    cursor.execute("SELECT id FROM users WHERE email = 'captain@safar.pk'")
-    if not cursor.fetchone():
-        cursor.execute("""
+    existing_captain = db_fetch_one("SELECT id FROM users WHERE email = ?", ("captain@safar.pk",))
+    if not existing_captain:
+        db_execute("""
         INSERT INTO users (id, role, name, email, phone, password_hash, city, vehicle, plate_number, cnic, avatar, rating, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
@@ -157,15 +277,23 @@ def seed_default_users():
             4.90,
             datetime.utcnow().isoformat()
         ))
-    
-    conn.commit()
-    conn.close()
+
+def log_audit_event(event_type: str, user_id: Optional[str] = None, ride_id: Optional[str] = None, details: Optional[str] = None, ip_address: Optional[str] = None):
+    """Record an audit trail log for governmental/regulatory compliance."""
+    log_id = f"AUD-{uuid.uuid4().hex[:12].upper()}"
+    timestamp = datetime.utcnow().isoformat()
+    try:
+        db_execute("""
+        INSERT INTO audit_logs (id, event_type, user_id, ride_id, details, ip_address, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (log_id, event_type, user_id, ride_id, details or "", ip_address or "127.0.0.1", timestamp))
+    except Exception as e:
+        logger.error(f"Failed to record audit log: {e}")
 
 def save_ride(ride: dict):
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("""
-    INSERT OR REPLACE INTO rides (
+    db_execute("DELETE FROM rides WHERE id = ?", (ride["id"],))
+    db_execute("""
+    INSERT INTO rides (
         id, pickup_name, pickup_lat, pickup_lng, destination_name, destination_lat, destination_lng,
         passenger_name, passenger_phone, passenger_offer, vehicle_category, passenger_seats,
         distance_km, estimated_duration_mins, status, notes, created_at, accepted_bid_json
@@ -179,58 +307,41 @@ def save_ride(ride: dict):
         ride["estimated_duration_mins"], ride["status"], ride["notes"],
         ride["created_at"], json.dumps(ride.get("accepted_bid")) if ride.get("accepted_bid") else None
     ))
-    conn.commit()
-    conn.close()
 
 def save_captain_trip(trip: dict):
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("""
-    INSERT OR REPLACE INTO captain_trips (
+    db_execute("DELETE FROM captain_trips WHERE id = ?", (trip["id"],))
+    db_execute("""
+    INSERT INTO captain_trips (
         id, origin_name, origin_lat, origin_lng, destination_name, destination_lat, destination_lng,
-        captain_name, captain_avatar, phone, vehicle, rating, departure_time, available_seats, seat_price, notes, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        captain_name, captain_avatar, phone, vehicle, car_image, rating, departure_time, available_seats, seat_price, notes, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         trip["id"], trip["origin"]["name"], trip["origin"]["lat"], trip["origin"]["lng"],
         trip["destination"]["name"], trip["destination"]["lat"], trip["destination"]["lng"],
         trip["captain_name"], trip["captain_avatar"], trip["phone"], trip["vehicle"],
-        trip["rating"], trip["departure_time"], trip["available_seats"], trip["seat_price"],
+        trip.get("car_image"), trip["rating"], trip["departure_time"], trip["available_seats"], trip["seat_price"],
         trip["notes"], trip["created_at"]
     ))
-    conn.commit()
-    conn.close()
 
 def save_bid(bid: dict):
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("""
-    INSERT OR REPLACE INTO bids (
-        id, ride_id, captain_name, captain_avatar, phone, vehicle, rating, trips_count, amount, eta_mins, distance_km, timestamp
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    db_execute("DELETE FROM bids WHERE id = ?", (bid["id"],))
+    db_execute("""
+    INSERT INTO bids (
+        id, ride_id, captain_name, captain_avatar, phone, vehicle, car_image, rating, trips_count, amount, eta_mins, distance_km, timestamp
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         bid["id"], bid["ride_id"], bid["captain_name"], bid["captain_avatar"], bid["phone"],
-        bid["vehicle"], bid["rating"], bid["trips_count"], bid["amount"], bid["eta_mins"],
+        bid["vehicle"], bid.get("car_image"), bid["rating"], bid["trips_count"], bid["amount"], bid["eta_mins"],
         bid["distance_km"], bid["timestamp"]
     ))
-    conn.commit()
-    conn.close()
 
 def load_all_rides() -> List[dict]:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    
-    cursor.execute("SELECT * FROM rides ORDER BY rowid DESC")
-    rows = cursor.fetchall()
+    rows = db_fetch_all("SELECT * FROM rides")
     rides = []
     
-    for row in rows:
-        r = dict(row)
-        cursor.execute("SELECT * FROM bids WHERE ride_id = ?", (r["id"],))
-        bids_rows = cursor.fetchall()
-        bids = [dict(b) for b in bids_rows]
-        
-        accepted_bid = json.loads(r["accepted_bid_json"]) if r["accepted_bid_json"] else None
+    for r in rows:
+        bids = db_fetch_all("SELECT * FROM bids WHERE ride_id = ?", (r["id"],))
+        accepted_bid = json.loads(r["accepted_bid_json"]) if r.get("accepted_bid_json") else None
         
         pickup_obj = {"name": r["pickup_name"], "lat": r["pickup_lat"], "lng": r["pickup_lng"]}
         ride_dict = {
@@ -247,27 +358,20 @@ def load_all_rides() -> List[dict]:
             "distance_km": r["distance_km"],
             "estimated_duration_mins": r["estimated_duration_mins"],
             "status": r["status"],
-            "notes": r["notes"] or "",
+            "notes": r.get("notes") or "",
             "created_at": r["created_at"],
             "bids": bids,
             "accepted_bid": accepted_bid
         }
         rides.append(ride_dict)
 
-    conn.close()
     return rides
 
 def load_all_captain_trips() -> List[dict]:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    
-    cursor.execute("SELECT * FROM captain_trips ORDER BY rowid DESC")
-    rows = cursor.fetchall()
+    rows = db_fetch_all("SELECT * FROM captain_trips")
     trips = []
     
-    for row in rows:
-        t = dict(row)
+    for t in rows:
         trip_dict = {
             "id": t["id"],
             "origin": {"name": t["origin_name"], "lat": t["origin_lat"], "lng": t["origin_lng"]},
@@ -276,25 +380,23 @@ def load_all_captain_trips() -> List[dict]:
             "captain_avatar": t["captain_avatar"],
             "phone": t["phone"],
             "vehicle": t["vehicle"],
+            "car_image": t.get("car_image"),
             "rating": t["rating"],
             "departure_time": t["departure_time"],
             "available_seats": t["available_seats"],
             "seat_price": t["seat_price"],
-            "notes": t["notes"] or "",
+            "notes": t.get("notes") or "",
             "created_at": t["created_at"]
         }
         trips.append(trip_dict)
 
-    conn.close()
     return trips
 
 def create_user_in_db(user_data: dict) -> dict:
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("""
+    db_execute("""
     INSERT INTO users (
-        id, role, name, email, phone, password_hash, city, vehicle, plate_number, cnic, avatar, rating, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, role, name, email, phone, password_hash, city, vehicle, plate_number, cnic, avatar, car_image, cnic_image, email_verified, phone_verified, rating, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         user_data["id"],
         user_data["role"],
@@ -307,31 +409,46 @@ def create_user_in_db(user_data: dict) -> dict:
         user_data.get("plate_number"),
         user_data.get("cnic"),
         user_data.get("avatar") or "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80",
+        user_data.get("car_image"),
+        user_data.get("cnic_image"),
+        1 if user_data.get("email_verified") else 0,
+        1 if user_data.get("phone_verified") else 0,
         user_data.get("rating", 5.0),
         user_data["created_at"]
     ))
-    conn.commit()
-    conn.close()
     return user_data
+
+def normalize_phone_digits(phone: str) -> str:
+    clean = re.sub(r'\D', '', phone or '')
+    if clean.startswith('0'):
+        clean = '92' + clean[1:]
+    return clean
+
+def get_user_by_phone(phone: str) -> Optional[dict]:
+    if not phone:
+        return None
+    raw = phone.strip()
+    # 1. Exact match
+    res = db_fetch_one("SELECT * FROM users WHERE phone = ?", (raw,))
+    if res:
+        return res
+    # 2. Normalized digits match across all users
+    digits = normalize_phone_digits(raw)
+    if digits:
+        for u in db_fetch_all("SELECT * FROM users"):
+            if normalize_phone_digits(u.get("phone", "")) == digits:
+                return u
+    return None
 
 def get_user_by_identifier(identifier: str) -> Optional[dict]:
     clean_id = identifier.lower().strip()
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute(
-        "SELECT * FROM users WHERE LOWER(email) = ? OR phone = ?",
-        (clean_id, identifier.strip())
+    phone_match = get_user_by_phone(identifier)
+    if phone_match:
+        return phone_match
+    return db_fetch_one(
+        "SELECT * FROM users WHERE LOWER(email) = ?",
+        (clean_id,)
     )
-    row = cursor.fetchone()
-    conn.close()
-    return dict(row) if row else None
 
 def get_user_by_id(user_id: str) -> Optional[dict]:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
-    row = cursor.fetchone()
-    conn.close()
-    return dict(row) if row else None
+    return db_fetch_one("SELECT * FROM users WHERE id = ?", (user_id,))

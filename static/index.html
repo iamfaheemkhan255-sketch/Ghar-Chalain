@@ -29,6 +29,9 @@
     
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDK (For Live Phone SMS OTP) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -337,24 +340,120 @@
         }
     </style>
 </head>
-<body class="antialiased selection:bg-emerald-500 selection:text-black">
+<body class="antialiased selection:bg-emerald-500 selection:text-black overflow-x-hidden w-full">
+
+    <!-- MOBILE APP SLIDE-OUT DRAWER BACKDROP -->
+    <div id="mobileDrawerBackdrop" onclick="toggleMobileDrawer(false)" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden transition-opacity duration-300"></div>
+
+    <!-- MOBILE APP SLIDE-OUT DRAWER -->
+    <aside id="mobileDrawer" class="fixed top-0 left-0 bottom-0 w-80 max-w-[85vw] bg-slate-950 border-r border-slate-800/90 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out flex flex-col justify-between overflow-y-auto shadow-2xl">
+        <!-- Top Drawer Header -->
+        <div class="p-5 border-b border-slate-800/80 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-400 to-cyan-400 flex items-center justify-center font-display font-black text-black text-xl shadow-lg shadow-emerald-500/25">
+                    س
+                </div>
+                <div>
+                    <h3 class="font-display font-black text-base text-white">سفر Safar</h3>
+                    <p class="text-[10px] text-slate-400 font-mono">Intercity Mobility Engine</p>
+                </div>
+            </div>
+            <button onclick="toggleMobileDrawer(false)" class="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <!-- User Profile Card in Drawer -->
+        <div class="p-4 border-b border-slate-800/80 bg-slate-900/40">
+            <div id="drawerUserLoggedIn" class="flex items-center space-x-3">
+                <img id="drawerUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-11 h-11 rounded-full object-cover border-2 border-emerald-500">
+                <div class="overflow-hidden flex-1">
+                    <h4 id="drawerUserName" class="text-xs font-bold text-white truncate">Faheem Khan</h4>
+                    <p id="drawerUserPhone" class="text-[11px] text-slate-400 font-mono truncate">+92 300 8899776</p>
+                    <span id="drawerUserBadge" class="inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded-full mt-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">PASSENGER</span>
+                </div>
+            </div>
+            <button id="drawerSignInBtn" onclick="toggleMobileDrawer(false); openAuthModal('LOGIN');" class="hidden w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition flex items-center justify-center space-x-2">
+                <i class="fas fa-sign-in-alt"></i>
+                <span>Sign In / Register</span>
+            </button>
+        </div>
+
+        <!-- Navigation Links in Drawer -->
+        <div class="p-4 flex-1 space-y-1 text-xs">
+            <div class="text-[10px] font-mono text-slate-500 uppercase tracking-wider px-3 pb-1">Mobility Services</div>
+            <button id="d-svc-INTERCITY" onclick="selectDrawerService('INTERCITY')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-emerald-400 bg-emerald-500/15 font-bold border border-emerald-500/30 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-route text-emerald-400 w-4"></i> Intercity Bidding</span>
+                <span class="text-[9px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/30 font-bold">Active</span>
+            </button>
+            <button id="d-svc-INTRACITY" onclick="selectDrawerService('INTRACITY')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-900 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-city text-cyan-400 w-4"></i> City Rides</span>
+                <span class="text-[9px] bg-cyan-950 text-cyan-400 px-1.5 py-0.5 rounded border border-cyan-800/50">Soon</span>
+            </button>
+            <button id="d-svc-OFFICE" onclick="selectDrawerService('OFFICE')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-900 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-building text-amber-400 w-4"></i> Office Routes</span>
+                <span class="text-[9px] bg-amber-950 text-amber-400 px-1.5 py-0.5 rounded border border-amber-800/50">Fixed</span>
+            </button>
+            <button id="d-svc-COMMUNITY" onclick="selectDrawerService('COMMUNITY')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-900 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-comments text-purple-400 w-4"></i> Community Chat</span>
+            </button>
+            <button id="d-svc-COMPLIANCE" onclick="selectDrawerService('COMPLIANCE')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-900 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-shield-halved text-emerald-400 w-4"></i> Safety & PECA</span>
+            </button>
+
+            <div class="pt-3 border-t border-slate-900">
+                <div class="text-[10px] font-mono text-slate-500 uppercase tracking-wider px-3 pb-1">Legal & Regulatory</div>
+                <button onclick="toggleMobileDrawer(false); openLegalModal('PRIVACY');" class="w-full text-left px-3 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition flex items-center gap-3">
+                    <i class="fas fa-user-shield text-slate-500 w-4"></i> Privacy Policy
+                </button>
+                <button onclick="toggleMobileDrawer(false); openLegalModal('TERMS');" class="w-full text-left px-3 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition flex items-center gap-3">
+                    <i class="fas fa-file-contract text-slate-500 w-4"></i> Terms of Service
+                </button>
+            </div>
+        </div>
+
+        <!-- Drawer Footer Controls -->
+        <div class="p-4 border-t border-slate-800/80 bg-slate-900/60 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2 text-xs">
+                <button onclick="toggleTheme()" class="py-2 px-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 flex items-center justify-center gap-2">
+                    <i id="drawerThemeIcon" class="fas fa-moon text-indigo-400"></i>
+                    <span>Theme</span>
+                </button>
+                <button onclick="toggleSound()" class="py-2 px-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 flex items-center justify-center gap-2">
+                    <i id="drawerSoundIcon" class="fas fa-volume-up text-emerald-400"></i>
+                    <span>Audio</span>
+                </button>
+            </div>
+            <div id="drawerLogoutWrapper">
+                <button onclick="toggleMobileDrawer(false); logoutUser();" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center justify-center space-x-2 transition">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Sign Out</span>
+                </button>
+            </div>
+        </div>
+    </aside>
 
     <!-- MAIN WEBSITE ROOT WRAPPER -->
-    <div id="mainRootWrapper" class="min-h-screen flex flex-col justify-start bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black">
+    <div id="mainRootWrapper" class="min-h-screen flex flex-col justify-start bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black overflow-x-hidden w-full">
 
         <!-- TOP WEBSITE GLOBAL HEADER & NAVIGATION -->
-        <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-xl border-b border-slate-800/80 px-4 sm:px-8 py-3.5 shadow-2xl">
+        <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-xl border-b border-slate-800/80 px-3 sm:px-8 py-3 shadow-2xl">
             <div class="max-w-7xl mx-auto flex items-center justify-between">
                 
-                <!-- BRAND LOGO & TITLE -->
-                <div class="flex items-center space-x-4">
-                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-400 to-cyan-400 flex items-center justify-center font-display font-black text-black text-2xl shadow-lg shadow-emerald-500/25 cursor-pointer active:scale-95 transition">
+                <!-- BRAND LOGO, MOBILE HAMBURGER & TITLE -->
+                <div class="flex items-center space-x-2.5 sm:space-x-4">
+                    <!-- Mobile Hamburger Button -->
+                    <button onclick="toggleMobileDrawer(true)" class="md:hidden w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-300 hover:text-white transition active:scale-90" aria-label="Open Navigation Menu">
+                        <i class="fas fa-bars text-sm"></i>
+                    </button>
+
+                    <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-400 to-cyan-400 flex items-center justify-center font-display font-black text-black text-xl sm:text-2xl shadow-lg shadow-emerald-500/25 cursor-pointer active:scale-95 transition">
                         س
                     </div>
                     <div>
-                        <div class="flex items-center space-x-2.5">
-                            <span class="font-display font-black text-xl text-white tracking-wide">سفر Safar</span>
-                            <span id="roleHeaderBadge" class="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-0.5 rounded-full font-mono font-bold">
+                        <div class="flex items-center space-x-2">
+                            <span class="font-display font-black text-lg sm:text-xl text-white tracking-wide">سفر Safar</span>
+                            <span id="roleHeaderBadge" class="text-[10px] sm:text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 sm:px-3 py-0.5 rounded-full font-mono font-bold">
                                 PASSENGER
                             </span>
                         </div>
@@ -362,8 +461,8 @@
                     </div>
                 </div>
 
-                <!-- DESKTOP TOP SERVICE NAVIGATION MODULES -->
-                <nav class="hidden md:flex items-center space-x-1 bg-slate-900/80 p-1.5 rounded-2xl border border-slate-800/80">
+                <!-- DESKTOP TOP SERVICE NAVIGATION MODULES (hidden on mobile, shown md+) -->
+                <nav id="desktopServiceNav" class="hidden md:flex items-center space-x-1 bg-slate-900/80 p-1.5 rounded-2xl border border-slate-800/80" data-desktop-nav="true">
                     <button onclick="switchServiceModule('INTERCITY')" id="svc-INTERCITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 bg-emerald-500 text-black shadow-md">
                         <i class="fas fa-route"></i>
                         <span>Intercity Bidding</span>
@@ -389,7 +488,7 @@
                 </nav>
 
                 <!-- RIGHT CONTROLS: ROLE SWITCHER, LIVE BADGE, SOUND -->
-                <div class="flex items-center space-x-3">
+                <div class="flex items-center space-x-2 sm:space-x-3">
                     
                     <!-- USER PROFILE / AUTH BUTTON (NO SWITCH TOGGLE) -->
                     <div id="headerAuthContainer" class="relative">
@@ -446,18 +545,18 @@
                     </div>
 
                     <!-- WS Signal Badge -->
-                    <div id="wsBadge" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs">
+                    <div id="wsBadge" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs">
                         <span id="wsDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
                         <span id="wsText" class="text-slate-300 font-medium hidden sm:inline">Connecting</span>
                     </div>
 
-                    <!-- Sound FX Toggle -->
-                    <button id="soundBtn" onclick="toggleSound()" class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-emerald-400 text-sm transition active:scale-90" title="Toggle Audio Chimes">
+                    <!-- Sound FX Toggle (hidden on mobile, in drawer) -->
+                    <button id="soundBtn" onclick="toggleSound()" class="hidden md:flex w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 items-center justify-center text-emerald-400 text-sm transition active:scale-90" title="Toggle Audio Chimes">
                         <i id="soundIcon" class="fas fa-volume-up"></i>
                     </button>
 
-                    <!-- Dual Theme Toggle (Light / Dark) -->
-                    <button id="themeToggleBtn" onclick="toggleTheme()" class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-amber-500 text-sm transition active:scale-90" title="Toggle Light / Dark Mode">
+                    <!-- Dual Theme Toggle (Light / Dark) (hidden on mobile, in drawer) -->
+                    <button id="themeToggleBtn" onclick="toggleTheme()" class="hidden md:flex w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 items-center justify-center text-amber-500 text-sm transition active:scale-90" title="Toggle Light / Dark Mode">
                         <i id="themeIcon" class="fas fa-moon"></i>
                     </button>
                 </div>
@@ -468,58 +567,39 @@
         <div id="toastContainer" class="fixed top-20 right-4 z-50 pointer-events-none max-w-sm w-full space-y-2"></div>
 
         <!-- MAIN WEBSITE CONTENT AREA -->
-        <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-            <!-- MOBILE SECONDARY SERVICE NAV (VISIBLE ON SMALL SCREENS) -->
-            <div class="md:hidden flex items-center space-x-2 overflow-x-auto pb-2 scrollbar-none">
-                <button onclick="switchServiceModule('INTERCITY')" id="m-svc-INTERCITY" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-emerald-500 text-black">
-                    <i class="fas fa-route mr-1"></i> Intercity
-                </button>
-                <button onclick="switchServiceModule('INTRACITY')" id="m-svc-INTRACITY" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-slate-900 border border-slate-800 text-slate-300">
-                    <i class="fas fa-city mr-1"></i> City Rides
-                </button>
-                <button onclick="switchServiceModule('OFFICE')" id="m-svc-OFFICE" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-slate-900 border border-slate-800 text-slate-300">
-                    <i class="fas fa-building mr-1 text-amber-400"></i> Office Pick & Drop
-                </button>
-                <button onclick="switchServiceModule('COMMUNITY')" id="m-svc-COMMUNITY" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-slate-900 border border-slate-800 text-slate-300">
-                    <i class="fas fa-comments mr-1 text-purple-400"></i> Community
-                </button>
-                <button onclick="switchServiceModule('COMPLIANCE')" id="m-svc-COMPLIANCE" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-slate-900 border border-slate-800 text-slate-300">
-                    <i class="fas fa-shield-halved mr-1 text-emerald-400"></i> Compliance
-                </button>
-            </div>
+        <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6 pb-28 md:pb-8">
 
             <!-- SERVICE MODULE 1: INTERCITY RIDE-SHARING & BIDDING (PRIMARY MARKETPLACE) -->
-            <div id="module-INTERCITY" class="space-y-6">
+            <div id="module-INTERCITY" class="space-y-4 sm:space-y-6">
                 
                 <!-- SUB NAVIGATION TABS FOR ACTIVE ROLE -->
-                <div class="flex items-center justify-between border-b border-slate-800/80 pb-4">
+                <div class="flex items-center justify-between border-b border-slate-800/80 pb-3 gap-2 overflow-x-auto scrollbar-none">
                     
                     <!-- PASSENGER SPECIFIC SUB-NAV -->
-                    <div id="subnav-PASSENGER" class="flex items-center space-x-3">
-                        <button id="nav-PASSENGER-BOOK" onclick="switchAppTab('PASSENGER-BOOK')" class="nav-tab px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                            <i class="fas fa-paper-plane"></i>
-                            <span>Post Ride & Live Bids</span>
+                    <div id="subnav-PASSENGER" class="flex items-center space-x-2 shrink-0">
+                        <button id="nav-PASSENGER-BOOK" onclick="switchAppTab('PASSENGER-BOOK')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                            <i class="fas fa-paper-plane text-xs"></i>
+                            <span>Post Ride & Bids</span>
                         </button>
-                        <button id="nav-PASSENGER-ROUTES" onclick="switchAppTab('PASSENGER-ROUTES')" class="nav-tab px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-2 hover:bg-slate-900 border border-transparent">
-                            <i class="fas fa-car-side"></i>
-                            <span>Captain Scheduled Routes</span>
+                        <button id="nav-PASSENGER-ROUTES" onclick="switchAppTab('PASSENGER-ROUTES')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5 hover:bg-slate-900 border border-transparent whitespace-nowrap">
+                            <i class="fas fa-car-side text-xs"></i>
+                            <span>Captain Routes</span>
                         </button>
                     </div>
 
                     <!-- CAPTAIN SPECIFIC SUB-NAV -->
-                    <div id="subnav-CAPTAIN" class="flex items-center space-x-3 hidden">
-                        <button id="nav-CAPTAIN-POST" onclick="switchAppTab('CAPTAIN-POST')" class="nav-tab px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                            <i class="fas fa-plus-circle"></i>
-                            <span>Post Route & Scheduled Trips</span>
+                    <div id="subnav-CAPTAIN" class="flex items-center space-x-2 shrink-0 hidden">
+                        <button id="nav-CAPTAIN-POST" onclick="switchAppTab('CAPTAIN-POST')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-amber-500/20 text-amber-400 border border-amber-500/30 whitespace-nowrap">
+                            <i class="fas fa-plus-circle text-xs"></i>
+                            <span>Post Route</span>
                         </button>
-                        <button id="nav-CAPTAIN-FEED" onclick="switchAppTab('CAPTAIN-FEED')" class="nav-tab px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-2 hover:bg-slate-900 border border-transparent">
-                            <i class="fas fa-radar"></i>
-                            <span>Passenger Ride Requests</span>
+                        <button id="nav-CAPTAIN-FEED" onclick="switchAppTab('CAPTAIN-FEED')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5 hover:bg-slate-900 border border-transparent whitespace-nowrap">
+                            <i class="fas fa-radar text-xs"></i>
+                            <span>Ride Requests</span>
                         </button>
                     </div>
 
-                    <div class="hidden lg:flex items-center space-x-3 text-xs text-slate-400">
+                    <div class="hidden lg:flex items-center space-x-3 text-xs text-slate-400 shrink-0">
                         <span class="flex items-center gap-1.5"><i class="fas fa-bolt text-emerald-400"></i> Instant Bidding</span>
                         <span class="text-slate-700">•</span>
                         <span class="flex items-center gap-1.5"><i class="fas fa-shield-halved text-cyan-400"></i> Verified Captains</span>
@@ -1199,21 +1279,97 @@
         </div>
     </div>
 
-    <!-- AUTH MODAL: SIGN IN & CREATE ACCOUNT (ROLE LOCKED) -->
-    <div id="authModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-4">
-        <div class="glass-card-glow w-full max-w-md p-6 space-y-5 relative animate-slide-up shadow-2xl max-h-[92vh] overflow-y-auto">
-            <button id="authModalCloseBtn" onclick="closeAuthModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg transition">
-                <i class="fas fa-times"></i>
-            </button>
+    <!-- MOBILE STICKY BOTTOM APP BAR (VISIBLE ON MOBILE ONLY) -->
+    <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-2xl border-t border-slate-800/90 px-3 py-2 flex items-center justify-around shadow-2xl safe-area-inset-bottom">
+        <button onclick="switchAppTab(currentRole === 'CAPTAIN' ? 'CAPTAIN-POST' : 'PASSENGER-BOOK')" id="bnav-tab-1" class="flex flex-col items-center space-y-0.5 text-emerald-400 transition active:scale-95">
+            <i class="fas fa-paper-plane text-base"></i>
+            <span class="text-[9px] font-bold">Post/Book</span>
+        </button>
+        <button onclick="switchAppTab(currentRole === 'CAPTAIN' ? 'CAPTAIN-FEED' : 'PASSENGER-ROUTES')" id="bnav-tab-2" class="flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95">
+            <i class="fas fa-car-side text-base"></i>
+            <span class="text-[9px] font-bold">Routes</span>
+        </button>
+        <button onclick="toggleMobileDrawer(true)" class="flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95">
+            <i class="fas fa-th-large text-base"></i>
+            <span class="text-[9px] font-bold">Services</span>
+        </button>
+        <button onclick="handleMobileProfileTap()" class="flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95">
+            <i class="fas fa-user text-base"></i>
+            <span class="text-[9px] font-bold">Account</span>
+        </button>
+    </nav>
 
-            <!-- Modal Brand Header -->
-            <div class="text-center space-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-400 to-cyan-400 flex items-center justify-center font-display font-black text-black text-2xl mx-auto shadow-lg shadow-emerald-500/25">
-                    س
+    <!-- AUTH MODAL: RESPONSIVE (DESKTOP 2-COLUMN / MOBILE APP CARD) -->
+    <div id="authModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+        <div class="glass-card-glow w-full max-w-md md:max-w-4xl p-0 relative animate-slide-up shadow-2xl max-h-[94vh] overflow-hidden rounded-3xl border border-slate-800 flex flex-col md:flex-row">
+            
+            <!-- DESKTOP LEFT BRANDING PANEL (HIDDEN ON MOBILE) -->
+            <div class="hidden md:flex md:w-5/12 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/40 p-8 flex-col justify-between border-r border-slate-800/80 relative">
+                <div class="space-y-5">
+                    <div class="flex items-center space-x-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-400 to-cyan-400 flex items-center justify-center font-display font-black text-black text-2xl shadow-lg shadow-emerald-500/25">
+                            س
+                        </div>
+                        <div>
+                            <h2 class="font-display font-black text-xl text-white">سفر Safar</h2>
+                            <p class="text-[11px] text-emerald-400 font-mono font-bold">Intercity Mobility Engine</p>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-slate-300 font-medium leading-relaxed">
+                        Pakistan's decentralized intercity mobility marketplace. Direct negotiation with zero commission fees.
+                    </p>
+
+                    <div class="space-y-4 pt-1">
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0 text-xs">
+                                <i class="fas fa-hand-holding-dollar"></i>
+                            </div>
+                            <div>
+                                <h4 class="text-xs font-bold text-white">0% Platform Cut</h4>
+                                <p class="text-[11px] text-slate-400">Direct settlement between passenger and captain.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0 text-xs">
+                                <i class="fas fa-shield-halved"></i>
+                            </div>
+                            <div>
+                                <h4 class="text-xs font-bold text-white">SMS OTP & CNIC Verification</h4>
+                                <p class="text-[11px] text-slate-400">Mandatory phone verification for safe intercity travel.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0 text-xs">
+                                <i class="fas fa-bolt"></i>
+                            </div>
+                            <div>
+                                <h4 class="text-xs font-bold text-white">Live Highway Radar</h4>
+                                <p class="text-[11px] text-slate-400">Real-time counter-bidding on motorways M-1, M-2, M-3 & beyond.</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <h3 class="font-display font-black text-lg text-white pt-2">Welcome to Safar Mobility</h3>
-                <p class="text-xs text-slate-400">Select your account type to access your dedicated portal</p>
+
+                <div class="pt-6 border-t border-slate-800/80">
+                    <p class="text-[10px] text-slate-500 font-mono">PECA 2016 Compliant • Motorway Police Standards</p>
+                </div>
             </div>
+
+            <!-- RIGHT FORM PANEL (FULL WIDTH ON MOBILE, 7/12 ON DESKTOP) -->
+            <div class="w-full md:w-7/12 p-5 sm:p-8 space-y-4 overflow-y-auto max-h-[94vh] relative">
+                <button id="authModalCloseBtn" onclick="closeAuthModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg transition z-10">
+                    <i class="fas fa-times"></i>
+                </button>
+
+                <!-- Modal Brand Header (Compact on mobile) -->
+                <div class="text-center md:text-left space-y-1">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-400 to-cyan-400 flex items-center justify-center font-display font-black text-black text-xl mx-auto md:mx-0 shadow-lg md:hidden">
+                        س
+                    </div>
+                    <h3 class="font-display font-black text-base sm:text-lg text-white">Welcome to Safar Mobility</h3>
+                    <p class="text-xs text-slate-400">Sign in with phone or register your account</p>
+                </div>
 
             <!-- Auth Mode Switcher -->
             <div class="grid grid-cols-2 p-1 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-center">
@@ -1240,111 +1396,246 @@
                 </div>
             </div>
 
-            <!-- LOGIN FORM -->
-            <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-3.5">
-                <div>
-                    <label class="text-[11px] font-medium text-slate-300 block mb-1">Email or Phone Number</label>
-                    <input id="loginIdentifier" type="text" required placeholder="e.g. passenger@safar.pk or +92 300 8899776" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
-                </div>
-                <div>
-                    <label class="text-[11px] font-medium text-slate-300 block mb-1">Password</label>
-                    <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
-                </div>
-                <div id="loginError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl"></div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
-                    <i class="fas fa-sign-in-alt"></i>
-                    <span>Sign In to Portal</span>
-                </button>
-            </form>
-
-            <!-- SIGNUP FORM (ROLE SELECTED HERE) -->
-            <form id="signupForm" onsubmit="handleSignupSubmit(event)" class="space-y-3.5 hidden">
-                <!-- Choose Role (Radio Cards) -->
-                <div>
-                    <label class="text-[11px] font-medium text-slate-300 block mb-1.5">Select Account Type:</label>
-                    <div class="grid grid-cols-2 gap-2">
-                        <label class="cursor-pointer">
-                            <input type="radio" name="signupRole" value="PASSENGER" checked onchange="toggleSignupFields('PASSENGER')" class="peer sr-only">
-                            <div class="p-3 rounded-xl border border-slate-700 bg-slate-900/80 peer-checked:border-emerald-500 peer-checked:bg-emerald-500/10 text-center transition">
-                                <i class="fas fa-user text-emerald-400 text-base mb-1 block"></i>
-                                <span class="text-xs font-bold text-white block">Passenger</span>
-                                <span class="text-[9px] text-slate-400 block">Post rides & book trips</span>
-                            </div>
+            <!-- LOGIN SECTION (TWO-STEP: PHONE + PASSWORD -> PHONE OTP VERIFICATION) -->
+            <div id="loginForm" class="space-y-4">
+                <!-- LOGIN STEP 1: PHONE & PASSWORD -->
+                <form id="loginStep1" onsubmit="handleLoginStep1Submit(event)" class="space-y-3.5">
+                    <div>
+                        <label class="text-[11px] font-medium text-slate-300 block mb-1">
+                            Registered Phone Number <span class="text-emerald-400 font-bold">*</span>
                         </label>
-                        <label class="cursor-pointer">
-                            <input type="radio" name="signupRole" value="CAPTAIN" onchange="toggleSignupFields('CAPTAIN')" class="peer sr-only">
-                            <div class="p-3 rounded-xl border border-slate-700 bg-slate-900/80 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 text-center transition">
-                                <i class="fas fa-taxi text-amber-400 text-base mb-1 block"></i>
-                                <span class="text-xs font-bold text-white block">Captain</span>
-                                <span class="text-[9px] text-slate-400 block">Post routes & bid fares</span>
-                            </div>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="text-[11px] font-medium text-slate-300 block mb-1">Full Name</label>
-                        <input id="signupName" type="text" required placeholder="e.g. Ali Ahmed" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                        <input id="loginPhone" type="tel" required placeholder="0300 1234567" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
                     </div>
                     <div>
-                        <label class="text-[11px] font-medium text-slate-300 block mb-1">City</label>
-                        <select id="signupCity" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
-                            <option value="Lahore">Lahore</option>
-                            <option value="Islamabad">Islamabad</option>
-                            <option value="Karachi">Karachi</option>
-                            <option value="Rawalpindi">Rawalpindi</option>
-                            <option value="Faisalabad">Faisalabad</option>
-                            <option value="Multan">Multan</option>
-                            <option value="Peshawar">Peshawar</option>
-                        </select>
+                        <label class="text-[11px] font-medium text-slate-300 block mb-1">Account Password</label>
+                        <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
+                    </div>
+                    <div id="loginError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl"></div>
+                    <button type="submit" id="btnLoginStep1" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
+                        <span>Continue to Phone Verification</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </button>
+                </form>
+
+                <!-- LOGIN STEP 2: PHONE SMS OTP VERIFICATION -->
+                <div id="loginStep2" class="hidden space-y-4 animate-fade-in">
+                    <button type="button" onclick="backToLoginStep1()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-semibold transition">
+                        <i class="fas fa-arrow-left"></i>
+                        <span>Change Phone / Password</span>
+                    </button>
+
+                    <div class="text-center space-y-1">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-xl mx-auto shadow-lg">
+                            <i class="fas fa-mobile-screen"></i>
+                        </div>
+                        <h3 class="font-display font-black text-base text-white">Login Verification</h3>
+                        <p class="text-[11px] text-slate-400">
+                            We dispatched a 6-digit SMS verification code to<br>
+                            <span id="loginOtpTargetDisplay" class="font-mono font-bold text-white"></span>
+                        </p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-[11px] font-medium text-slate-300 block text-center">Enter 6-Digit SMS Code</label>
+                        <input id="loginOtpInput" type="text" maxlength="6" placeholder="000000" class="w-full bg-slate-950 border border-emerald-500/60 rounded-xl py-2.5 text-center font-mono font-black text-xl tracking-widest text-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+                        <p id="loginOtpDevHelperBanner" class="text-[10px] text-center text-slate-400"></p>
+                    </div>
+
+                    <div id="loginStep2Error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl text-center"></div>
+
+                    <button type="button" id="btnCompleteLogin" onclick="handleCompleteLogin(event)" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
+                        <i class="fas fa-sign-in-alt"></i>
+                        <span>Verify & Sign In</span>
+                    </button>
+
+                    <div class="text-center pt-1">
+                        <button type="button" id="btnResendLoginOtp" onclick="resendLoginOtp()" class="text-[11px] text-slate-400 hover:text-emerald-400 transition font-mono">
+                            <i class="fas fa-rotate-right mr-1"></i> Resend Verification Code
+                        </button>
                     </div>
                 </div>
+            </div>
 
-                <div class="grid grid-cols-2 gap-3">
+            <!-- SIGNUP FORM (TWO-STEP: DETAILS -> PHONE OTP VERIFICATION) -->
+            <div id="signupForm" class="space-y-4 hidden">
+                <!-- STEP 1: REGISTRATION DETAILS -->
+                <form id="signupStep1" onsubmit="handleSignupStep1Submit(event)" class="space-y-3.5">
+                    <!-- Choose Role (Radio Cards) -->
                     <div>
-                        <label class="text-[11px] font-medium text-slate-300 block mb-1">Phone Number</label>
-                        <input id="signupPhone" type="tel" required placeholder="0300 1234567" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                        <label class="text-[11px] font-medium text-slate-300 block mb-1.5">Select Account Type:</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="signupRole" value="PASSENGER" checked onchange="toggleSignupFields('PASSENGER')" class="peer sr-only">
+                                <div class="p-3 rounded-xl border border-slate-700 bg-slate-900/80 peer-checked:border-emerald-500 peer-checked:bg-emerald-500/10 text-center transition">
+                                    <i class="fas fa-user text-emerald-400 text-base mb-1 block"></i>
+                                    <span class="text-xs font-bold text-white block">Passenger</span>
+                                    <span class="text-[9px] text-slate-400 block">Post rides & book trips</span>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="signupRole" value="CAPTAIN" onchange="toggleSignupFields('CAPTAIN')" class="peer sr-only">
+                                <div class="p-3 rounded-xl border border-slate-700 bg-slate-900/80 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 text-center transition">
+                                    <i class="fas fa-taxi text-amber-400 text-base mb-1 block"></i>
+                                    <span class="text-xs font-bold text-white block">Captain</span>
+                                    <span class="text-[9px] text-slate-400 block">Post routes & bid fares</span>
+                                </div>
+                            </label>
+                        </div>
                     </div>
-                    <div>
-                        <label class="text-[11px] font-medium text-slate-300 block mb-1">Email</label>
-                        <input id="signupEmail" type="email" required placeholder="ali@example.com" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-                    </div>
-                </div>
 
-                <div>
-                    <label class="text-[11px] font-medium text-slate-300 block mb-1">Password</label>
-                    <input id="signupPassword" type="password" required placeholder="Choose a password" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-                </div>
-
-                <!-- CAPTAIN SPECIFIC EXTRA FIELDS -->
-                <div id="signupCaptainFields" class="hidden space-y-3 pt-2 border-t border-slate-800/80">
-                    <div class="text-[11px] font-bold text-amber-400 flex items-center gap-1.5">
-                        <i class="fas fa-id-card"></i>
-                        <span>Captain & Vehicle Details</span>
-                    </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="text-[11px] font-medium text-slate-300 block mb-1">Vehicle Model</label>
-                            <input id="signupVehicle" type="text" placeholder="e.g. Honda Civic" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                            <label class="text-[11px] font-medium text-slate-300 block mb-1">Full Name</label>
+                            <input id="signupName" type="text" required placeholder="e.g. Ali Ahmed" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
                         </div>
                         <div>
-                            <label class="text-[11px] font-medium text-slate-300 block mb-1">Plate Number</label>
-                            <input id="signupPlate" type="text" placeholder="e.g. LEA-2024" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                            <label class="text-[11px] font-medium text-slate-300 block mb-1">City</label>
+                            <select id="signupCity" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                                <option value="Lahore">Lahore</option>
+                                <option value="Islamabad">Islamabad</option>
+                                <option value="Karachi">Karachi</option>
+                                <option value="Rawalpindi">Rawalpindi</option>
+                                <option value="Faisalabad">Faisalabad</option>
+                                <option value="Multan">Multan</option>
+                                <option value="Peshawar">Peshawar</option>
+                            </select>
                         </div>
                     </div>
-                    <div>
-                        <label class="text-[11px] font-medium text-slate-300 block mb-1">CNIC Number</label>
-                        <input id="signupCnic" type="text" placeholder="e.g. 35201-1234567-1" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
-                    </div>
-                </div>
 
-                <div id="signupError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl"></div>
-                <button type="submit" id="signupSubmitBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
-                    <i class="fas fa-user-plus"></i>
-                    <span>Register Account</span>
-                </button>
-            </form>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[11px] font-medium text-slate-300 block mb-1">
+                                Phone Number <span class="text-amber-400 font-bold">* (Compulsory)</span>
+                            </label>
+                            <input id="signupPhone" type="tel" required placeholder="0300 1234567" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-medium text-slate-300 block mb-1">
+                                Email Address <span class="text-slate-500 font-normal">(Optional)</span>
+                            </label>
+                            <input id="signupEmail" type="email" placeholder="ali@example.com (optional)" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-medium text-slate-300 block mb-1">Password</label>
+                        <input id="signupPassword" type="password" required placeholder="Choose a password" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <!-- CAPTAIN SPECIFIC EXTRA FIELDS -->
+                    <div id="signupCaptainFields" class="hidden space-y-3 pt-2 border-t border-slate-800/80">
+                        <div class="text-[11px] font-bold text-amber-400 flex items-center gap-1.5">
+                            <i class="fas fa-id-card"></i>
+                            <span>Captain & Vehicle Registration</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-[11px] font-medium text-slate-300 block mb-1">Vehicle Model</label>
+                                <input id="signupVehicle" type="text" placeholder="e.g. Toyota Corolla" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-medium text-slate-300 block mb-1">Registration Plate</label>
+                                <input id="signupPlate" type="text" placeholder="e.g. LEA-2024" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-medium text-slate-300 block mb-1">CNIC Number</label>
+                            <input id="signupCnic" type="text" placeholder="e.g. 35201-1234567-1" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                        </div>
+
+                        <!-- CAR IMAGE UPLOAD WITH PREVIEW -->
+                        <div>
+                            <label class="text-[11px] font-medium text-slate-300 block mb-1">
+                                Vehicle Photo <span class="text-amber-400">(Live Bidding & Radar)</span>
+                            </label>
+                            <div class="flex items-center gap-3">
+                                <label class="cursor-pointer flex-1 flex items-center justify-center gap-2 border border-dashed border-amber-500/50 hover:border-amber-400 bg-amber-500/5 hover:bg-amber-500/10 rounded-xl py-2 px-3 text-xs text-amber-300 transition">
+                                    <i class="fas fa-camera"></i>
+                                    <span id="carImageFileName">Upload Vehicle Photo</span>
+                                    <input id="signupCarFileInput" type="file" accept="image/*" class="hidden" onchange="handleCarImageSelected(this)">
+                                </label>
+                                <div id="carImagePreviewContainer" class="hidden w-10 h-10 rounded-xl overflow-hidden border border-amber-500/50 shrink-0">
+                                    <img id="carImagePreview" class="w-full h-full object-cover">
+                                </div>
+                            </div>
+                            <input type="hidden" id="signupCarImageUrl" value="">
+                        </div>
+
+                        <!-- CNIC DOCUMENTS: FRONT & BACK SIDES -->
+                        <div>
+                            <label class="text-[11px] font-medium text-slate-300 block mb-1">
+                                CNIC Identity Document <span class="text-teal-400">(Front & Back Sides)</span>
+                            </label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="cursor-pointer flex items-center justify-center gap-1.5 border border-dashed border-teal-500/40 hover:border-teal-400 bg-teal-500/5 hover:bg-teal-500/10 rounded-xl py-2 px-2 text-[11px] text-teal-300 text-center transition">
+                                        <i class="fas fa-id-card"></i>
+                                        <span id="cnicFrontFileName">Front Side</span>
+                                        <input id="signupCnicFrontInput" type="file" accept="image/*,.pdf" class="hidden" onchange="handleCnicUpload(this, 'FRONT')">
+                                    </label>
+                                    <input type="hidden" id="signupCnicFrontUrl" value="">
+                                </div>
+                                <div>
+                                    <label class="cursor-pointer flex items-center justify-center gap-1.5 border border-dashed border-teal-500/40 hover:border-teal-400 bg-teal-500/5 hover:bg-teal-500/10 rounded-xl py-2 px-2 text-[11px] text-teal-300 text-center transition">
+                                        <i class="fas fa-id-card"></i>
+                                        <span id="cnicBackFileName">Back Side</span>
+                                        <input id="signupCnicBackInput" type="file" accept="image/*,.pdf" class="hidden" onchange="handleCnicUpload(this, 'BACK')">
+                                    </label>
+                                    <input type="hidden" id="signupCnicBackUrl" value="">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="signupError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl"></div>
+                    <button type="submit" id="signupSubmitBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
+                        <span>Continue to Phone Verification</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </button>
+                </form>
+
+                <!-- STEP 2: DEDICATED PHONE OTP VERIFICATION SCREEN -->
+                <div id="signupStep2" class="hidden space-y-4 animate-fade-in">
+                    <button type="button" onclick="backToSignupStep1()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-semibold transition">
+                        <i class="fas fa-arrow-left"></i>
+                        <span>Edit Registration Details</span>
+                    </button>
+
+                    <div class="text-center space-y-1">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-xl mx-auto shadow-lg">
+                            <i class="fas fa-shield-halved"></i>
+                        </div>
+                        <h3 class="font-display font-black text-base text-white">Verify Your Phone</h3>
+                        <p class="text-[11px] text-slate-400">
+                            We dispatched a 6-digit SMS verification code to<br>
+                            <span id="otpTargetDisplay" class="font-mono font-bold text-white"></span>
+                        </p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-[11px] font-medium text-slate-300 block text-center">Enter 6-Digit SMS Code</label>
+                        <input id="signupOtpInput" type="text" maxlength="6" placeholder="000000" class="w-full bg-slate-950 border border-emerald-500/60 rounded-xl py-2.5 text-center font-mono font-black text-xl tracking-widest text-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+                        <p id="otpDevHelperBanner" class="text-[10px] text-center text-slate-400"></p>
+                    </div>
+
+                    <div id="signupStep2Error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl text-center"></div>
+
+                    <button type="button" id="btnCompleteSignup" onclick="handleCompleteSignup(event)" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
+                        <i class="fas fa-check-circle"></i>
+                        <span>Verify & Complete Registration</span>
+                    </button>
+
+                    <div class="text-center pt-1">
+                        <button type="button" id="btnResendOtpStep2" onclick="resendOtpStep2()" class="text-[11px] text-slate-400 hover:text-emerald-400 transition font-mono">
+                            <i class="fas fa-rotate-right mr-1"></i> Resend Verification Code
+                        </button>
+                    </div>
+
+                    <!-- Invisible Recaptcha for Firebase (when live) -->
+                    <div id="recaptcha-container"></div>
+                </div>
+            </div>
+            </div>
         </div>
     </div>
 
@@ -1446,12 +1737,15 @@
             soundEnabled = !soundEnabled;
             const btn = document.getElementById('soundBtn');
             const icon = document.getElementById('soundIcon');
+            const dSound = document.getElementById('drawerSoundIcon');
             if (soundEnabled) {
-                btn.className = 'w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-emerald-400 text-sm transition active:scale-90';
-                icon.className = 'fas fa-volume-up';
+                if (btn) btn.className = 'hidden md:flex w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 items-center justify-center text-emerald-400 text-sm transition active:scale-90';
+                if (icon) icon.className = 'fas fa-volume-up';
+                if (dSound) dSound.className = 'fas fa-volume-up text-emerald-400';
             } else {
-                btn.className = 'w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-500 text-sm transition active:scale-90';
-                icon.className = 'fas fa-volume-mute';
+                if (btn) btn.className = 'hidden md:flex w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 items-center justify-center text-slate-500 text-sm transition active:scale-90';
+                if (icon) icon.className = 'fas fa-volume-mute';
+                if (dSound) dSound.className = 'fas fa-volume-mute text-slate-500';
             }
         }
 
@@ -2151,6 +2445,67 @@
                 if (subnavPass) subnavPass.classList.add('hidden');
                 switchAppTab('CAPTAIN-POST');
             }
+
+            // Reminder popup if user registered with an unverified email
+            if (user.email && !user.email_verified && !user.email.endsWith('@safar.pk')) {
+                setTimeout(() => {
+                    showToast(`📧 Reminder: Verify your email (${user.email}) to receive ride receipts & updates.`, 'fa-envelope');
+                }, 2500);
+            }
+
+            // Update Mobile Drawer Profile
+            const dAvatar = document.getElementById('drawerUserAvatar');
+            const dName = document.getElementById('drawerUserName');
+            const dPhone = document.getElementById('drawerUserPhone');
+            const dBadge = document.getElementById('drawerUserBadge');
+            const dLogin = document.getElementById('drawerSignInBtn');
+            const dUserCard = document.getElementById('drawerUserLoggedIn');
+            const dLogout = document.getElementById('drawerLogoutWrapper');
+
+            if (dAvatar && user.avatar) dAvatar.src = user.avatar;
+            if (dName) dName.innerText = user.name;
+            if (dPhone) dPhone.innerText = user.phone;
+            if (dBadge) {
+                dBadge.innerText = user.role;
+                dBadge.className = user.role === 'PASSENGER'
+                    ? 'inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded-full mt-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                    : 'inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded-full mt-1 bg-amber-500/20 text-amber-400 border border-amber-500/30';
+            }
+            if (dLogin) dLogin.classList.add('hidden');
+            if (dUserCard) dUserCard.classList.remove('hidden');
+            if (dLogout) dLogout.classList.remove('hidden');
+        }
+
+        function toggleMobileDrawer(open) {
+            const drawer = document.getElementById('mobileDrawer');
+            const backdrop = document.getElementById('mobileDrawerBackdrop');
+            if (!drawer || !backdrop) return;
+            if (open) {
+                backdrop.classList.remove('hidden');
+                setTimeout(() => {
+                    drawer.classList.remove('-translate-x-full');
+                }, 10);
+                document.body.style.overflow = 'hidden';
+            } else {
+                drawer.classList.add('-translate-x-full');
+                setTimeout(() => {
+                    backdrop.classList.add('hidden');
+                }, 300);
+                document.body.style.overflow = '';
+            }
+        }
+
+        function selectDrawerService(serviceId) {
+            toggleMobileDrawer(false);
+            switchServiceModule(serviceId);
+        }
+
+        function handleMobileProfileTap() {
+            if (!currentUser) {
+                openAuthModal('LOGIN');
+            } else {
+                toggleProfileDropdown();
+            }
         }
 
         function toggleProfileDropdown() {
@@ -2181,12 +2536,26 @@
                 loginForm.classList.remove('hidden');
                 signupForm.classList.add('hidden');
                 quickDemo.classList.remove('hidden');
+                // Always reset Login to Step 1
+                const lStep1 = document.getElementById('loginStep1');
+                const lStep2 = document.getElementById('loginStep2');
+                if (lStep1) lStep1.classList.remove('hidden');
+                if (lStep2) lStep2.classList.add('hidden');
+                window.pendingLoginPayload = null;
+                window.simulatedLoginOtp = null;
             } else {
                 signupTab.className = 'py-2 rounded-lg transition bg-emerald-500 text-black shadow font-bold';
                 loginTab.className = 'py-2 rounded-lg transition text-slate-400 hover:text-white font-bold';
                 signupForm.classList.remove('hidden');
                 loginForm.classList.add('hidden');
                 quickDemo.classList.add('hidden');
+                // Always reset Signup to Step 1
+                const step1 = document.getElementById('signupStep1');
+                const step2 = document.getElementById('signupStep2');
+                if (step1) step1.classList.remove('hidden');
+                if (step2) step2.classList.add('hidden');
+                window.pendingSignupPayload = null;
+                window.simulatedPhoneOtp = null;
             }
         }
 
@@ -2194,64 +2563,399 @@
             const captFields = document.getElementById('signupCaptainFields');
             const submitBtn = document.getElementById('signupSubmitBtn');
             const signupTab = document.getElementById('authTabSignup');
+            const completeBtn = document.getElementById('btnCompleteSignup');
 
             if (role === 'CAPTAIN') {
                 captFields.classList.remove('hidden');
-                submitBtn.className = 'w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2';
+                if (submitBtn) submitBtn.className = 'w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2';
+                if (completeBtn) completeBtn.className = 'w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2';
                 signupTab.className = 'py-2 rounded-lg transition bg-amber-500 text-black shadow font-bold';
             } else {
                 captFields.classList.add('hidden');
-                submitBtn.className = 'w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2';
+                if (submitBtn) submitBtn.className = 'w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2';
+                if (completeBtn) completeBtn.className = 'w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2';
                 signupTab.className = 'py-2 rounded-lg transition bg-emerald-500 text-black shadow font-bold';
             }
         }
 
-        async function handleLoginSubmit(event) {
+        // --- TWO-STEP LOGIN WITH MANDATORY PHONE SMS OTP ---
+        window.pendingLoginPayload = null;
+        window.simulatedLoginOtp = null;
+
+        function backToLoginStep1() {
+            document.getElementById('loginStep2').classList.add('hidden');
+            document.getElementById('loginStep1').classList.remove('hidden');
+            const errEl = document.getElementById('loginStep2Error');
+            if (errEl) errEl.classList.add('hidden');
+        }
+
+        async function handleLoginStep1Submit(event) {
             event.preventDefault();
             const errEl = document.getElementById('loginError');
             errEl.classList.add('hidden');
 
-            const identifier = document.getElementById('loginIdentifier').value;
+            const rawPhone = document.getElementById('loginPhone').value.trim();
             const password = document.getElementById('loginPassword').value;
+
+            if (!rawPhone || rawPhone.length < 10) {
+                errEl.innerText = 'Please enter your registered mobile phone number (e.g. 0300 1234567).';
+                errEl.classList.remove('hidden');
+                document.getElementById('loginPhone').focus();
+                return;
+            }
+
+            const formattedPhone = formatPakistaniPhone(rawPhone);
+
+            const btn = document.getElementById('btnLoginStep1');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i><span>Checking credentials...</span>`;
+
+            try {
+                const res = await fetch('/api/auth/login-check', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: formattedPhone, password })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errEl.innerText = data.detail || 'Login failed. Please check phone & password.';
+                    errEl.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerHTML = `<span>Continue to Phone Verification</span><i class="fas fa-arrow-right"></i>`;
+                    return;
+                }
+
+                window.pendingLoginPayload = {
+                    phone: formattedPhone,
+                    password
+                };
+
+                // Transition to Step 2 OTP Screen
+                document.getElementById('loginStep1').classList.add('hidden');
+                document.getElementById('loginStep2').classList.remove('hidden');
+                document.getElementById('loginOtpTargetDisplay').innerText = data.phone || formattedPhone;
+                btn.disabled = false;
+                btn.innerHTML = `<span>Continue to Phone Verification</span><i class="fas fa-arrow-right"></i>`;
+
+                // Dispatch SMS OTP
+                await sendLoginPhoneSmsOtpDirect(data.phone || formattedPhone);
+            } catch(e) {
+                errEl.innerText = 'Network error during login check';
+                errEl.classList.remove('hidden');
+                btn.disabled = false;
+                btn.innerHTML = `<span>Continue to Phone Verification</span><i class="fas fa-arrow-right"></i>`;
+            }
+        }
+
+        async function sendLoginPhoneSmsOtpDirect(phone) {
+            const banner = document.getElementById('loginOtpDevHelperBanner');
+            const otpInput = document.getElementById('loginOtpInput');
+            if (otpInput) {
+                otpInput.value = '';
+                otpInput.focus();
+            }
+
+            if (window.firebaseConfig && window.firebaseConfig.apiKey) {
+                try {
+                    if (!window.recaptchaVerifier) {
+                        window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+                            'size': 'invisible'
+                        });
+                    }
+                    const confirmationResult = await firebase.auth().signInWithPhoneNumber(phone, window.recaptchaVerifier);
+                    window.firebaseConfirmationResult = confirmationResult;
+                    banner.innerHTML = `<span class="text-emerald-400 font-semibold">SMS sent via Firebase! Check your phone messages.</span>`;
+                    showToast(`Login SMS sent to ${phone}!`, 'fa-sms');
+                } catch (e) {
+                    console.error('Firebase SMS error:', e);
+                    banner.innerHTML = `<span class="text-rose-400">Firebase SMS error: ${e.message || e}</span>`;
+                }
+            } else {
+                // Dev simulation mode
+                window.simulatedLoginOtp = String(Math.floor(100000 + Math.random() * 900000));
+                banner.innerHTML = `<span class="text-amber-400 font-bold">Dev/Test Login SMS:</span> <code class="bg-black/60 px-2 py-0.5 rounded text-amber-300 font-mono font-bold">${window.simulatedLoginOtp}</code> (Enter above or set Firebase in .env)`;
+                if (otpInput) otpInput.value = window.simulatedLoginOtp;
+                showToast(`Test Login SMS: ${window.simulatedLoginOtp}`, 'fa-sms');
+            }
+        }
+
+        async function resendLoginOtp() {
+            if (!window.pendingLoginPayload || !window.pendingLoginPayload.phone) {
+                backToLoginStep1();
+                return;
+            }
+            await sendLoginPhoneSmsOtpDirect(window.pendingLoginPayload.phone);
+        }
+
+        async function handleCompleteLogin(event) {
+            if (event) event.preventDefault();
+            const code = (document.getElementById('loginOtpInput')?.value || '').trim();
+            const errEl = document.getElementById('loginStep2Error');
+            errEl.classList.add('hidden');
+
+            if (!code || code.length < 6) {
+                errEl.innerText = 'Please enter the 6-digit SMS verification code.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const payload = window.pendingLoginPayload;
+            if (!payload) {
+                errEl.innerText = 'Session expired. Please re-enter your phone & password.';
+                errEl.classList.remove('hidden');
+                backToLoginStep1();
+                return;
+            }
+
+            const btn = document.getElementById('btnCompleteLogin');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i><span>Verifying SMS OTP & Signing In...</span>`;
+
+            // Validate SMS OTP (Firebase or simulation mode)
+            let firebaseToken = null;
+            if (window.firebaseConfirmationResult) {
+                try {
+                    const result = await window.firebaseConfirmationResult.confirm(code);
+                    firebaseToken = await result.user.getIdToken();
+                } catch (e) {
+                    errEl.innerText = 'Invalid SMS verification code. Please check your phone messages.';
+                    errEl.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fas fa-sign-in-alt"></i><span>Verify & Sign In</span>`;
+                    return;
+                }
+            } else if (window.simulatedLoginOtp) {
+                if (code !== window.simulatedLoginOtp && code !== '123456') {
+                    errEl.innerText = 'Incorrect verification code. Please enter the 6-digit code shown.';
+                    errEl.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fas fa-sign-in-alt"></i><span>Verify & Sign In</span>`;
+                    return;
+                }
+            }
 
             try {
                 const res = await fetch('/api/auth/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ identifier, password })
+                    body: JSON.stringify({
+                        phone: payload.phone,
+                        password: payload.password,
+                        otp_code: code,
+                        firebase_token: firebaseToken
+                    })
                 });
                 const data = await res.json();
                 if (!res.ok) {
                     errEl.innerText = data.detail || 'Login failed';
                     errEl.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fas fa-sign-in-alt"></i><span>Verify & Sign In</span>`;
                     return;
                 }
+
                 applyUserSession(data.user);
                 closeAuthModal();
                 showToast(`Signed in as ${data.user.name} (${data.user.role})`, 'fa-check');
             } catch(e) {
                 errEl.innerText = 'Network error during login';
                 errEl.classList.remove('hidden');
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-sign-in-alt"></i><span>Verify & Sign In</span>`;
             }
         }
 
-        async function handleSignupSubmit(event) {
+        // --- TWO-STEP REGISTRATION & PHONE SMS OTP VERIFICATION ---
+        window.firebaseConfirmationResult = null;
+        window.firebaseConfig = null;
+        window.recaptchaVerifier = null;
+        window.simulatedPhoneOtp = null;
+        window.pendingSignupPayload = null;
+
+        // Fetch Firebase configuration from backend
+        async function initFirebasePhoneAuth() {
+            try {
+                const res = await fetch('/api/config/firebase');
+                const config = await res.json();
+                if (config && config.apiKey && config.apiKey.length > 5) {
+                    window.firebaseConfig = config;
+                    if (typeof firebase !== 'undefined' && !firebase.apps.length) {
+                        firebase.initializeApp(config);
+                    }
+                }
+            } catch (e) {
+                console.warn('Firebase config fetch error:', e);
+            }
+        }
+        initFirebasePhoneAuth();
+
+        function formatPakistaniPhone(phone) {
+            let clean = phone.replace(/[\s\-\(\)]/g, '');
+            if (clean.startsWith('0')) {
+                clean = '+92' + clean.substring(1);
+            } else if (!clean.startsWith('+')) {
+                clean = '+' + clean;
+            }
+            return clean;
+        }
+
+        function backToSignupStep1() {
+            document.getElementById('signupStep2').classList.add('hidden');
+            document.getElementById('signupStep1').classList.remove('hidden');
+            const errEl = document.getElementById('signupStep2Error');
+            if (errEl) errEl.classList.add('hidden');
+        }
+
+        async function handleSignupStep1Submit(event) {
             event.preventDefault();
             const errEl = document.getElementById('signupError');
             errEl.classList.add('hidden');
 
             const role = document.querySelector('input[name="signupRole"]:checked').value;
-            const name = document.getElementById('signupName').value;
+            const name = document.getElementById('signupName').value.trim();
             const city = document.getElementById('signupCity').value;
-            const phone = document.getElementById('signupPhone').value;
-            const email = document.getElementById('signupEmail').value;
+            const rawPhone = document.getElementById('signupPhone').value.trim();
+            const email = (document.getElementById('signupEmail').value || '').trim();
             const password = document.getElementById('signupPassword').value;
 
-            const payload = { role, name, city, phone, email, password };
+            if (!name) {
+                errEl.innerText = 'Please enter your full name.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            if (!rawPhone || rawPhone.length < 10) {
+                errEl.innerText = 'A valid mobile phone number is compulsory to register (e.g. 0300 1234567).';
+                errEl.classList.remove('hidden');
+                document.getElementById('signupPhone').focus();
+                return;
+            }
+
+            const formattedPhone = formatPakistaniPhone(rawPhone);
+
+            const payload = {
+                role,
+                name,
+                city,
+                phone: formattedPhone,
+                email: email || '',
+                password,
+                phone_verified: false,
+                firebase_token: null
+            };
+
             if (role === 'CAPTAIN') {
                 payload.vehicle = document.getElementById('signupVehicle').value || 'Toyota Corolla';
                 payload.plate_number = document.getElementById('signupPlate').value || 'LEA-2024';
                 payload.cnic = document.getElementById('signupCnic').value || '35201-1234567-1';
+                payload.car_image = document.getElementById('signupCarImageUrl')?.value || null;
+
+                const frontUrl = document.getElementById('signupCnicFrontUrl')?.value || '';
+                const backUrl = document.getElementById('signupCnicBackUrl')?.value || '';
+                if (frontUrl && backUrl) {
+                    payload.cnic_image = `${frontUrl},${backUrl}`;
+                } else {
+                    payload.cnic_image = frontUrl || backUrl || null;
+                }
+            }
+
+            window.pendingSignupPayload = payload;
+
+            // Transition from Step 1 Form to Step 2 OTP Screen
+            document.getElementById('signupStep1').classList.add('hidden');
+            document.getElementById('signupStep2').classList.remove('hidden');
+            document.getElementById('otpTargetDisplay').innerText = formattedPhone;
+
+            // Auto-trigger SMS dispatch to the phone number
+            await sendPhoneSmsOtpDirect(formattedPhone);
+        }
+
+        async function sendPhoneSmsOtpDirect(phone) {
+            const banner = document.getElementById('otpDevHelperBanner');
+            const otpInput = document.getElementById('signupOtpInput');
+            if (otpInput) {
+                otpInput.value = '';
+                otpInput.focus();
+            }
+
+            if (window.firebaseConfig && window.firebaseConfig.apiKey) {
+                try {
+                    if (!window.recaptchaVerifier) {
+                        window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+                            'size': 'invisible'
+                        });
+                    }
+                    const confirmationResult = await firebase.auth().signInWithPhoneNumber(phone, window.recaptchaVerifier);
+                    window.firebaseConfirmationResult = confirmationResult;
+                    banner.innerHTML = `<span class="text-emerald-400 font-semibold">SMS sent via Firebase! Check your phone messages.</span>`;
+                    showToast(`SMS sent to ${phone}!`, 'fa-sms');
+                } catch (e) {
+                    console.error('Firebase SMS error:', e);
+                    banner.innerHTML = `<span class="text-rose-400">Firebase SMS error: ${e.message || e}</span>`;
+                }
+            } else {
+                // Simulation mode when Firebase credentials are not in .env yet
+                window.simulatedPhoneOtp = String(Math.floor(100000 + Math.random() * 900000));
+                banner.innerHTML = `<span class="text-amber-400 font-bold">Dev/Test SMS Code:</span> <code class="bg-black/60 px-2 py-0.5 rounded text-amber-300 font-mono font-bold">${window.simulatedPhoneOtp}</code> (Enter above or set Firebase in .env)`;
+                if (otpInput) otpInput.value = window.simulatedPhoneOtp;
+                showToast(`Test SMS generated: ${window.simulatedPhoneOtp}`, 'fa-sms');
+            }
+        }
+
+        async function resendOtpStep2() {
+            if (!window.pendingSignupPayload || !window.pendingSignupPayload.phone) {
+                backToSignupStep1();
+                return;
+            }
+            await sendPhoneSmsOtpDirect(window.pendingSignupPayload.phone);
+        }
+
+        async function handleCompleteSignup(event) {
+            if (event) event.preventDefault();
+            const code = (document.getElementById('signupOtpInput')?.value || '').trim();
+            const errEl = document.getElementById('signupStep2Error');
+            errEl.classList.add('hidden');
+
+            if (!code || code.length < 6) {
+                errEl.innerText = 'Please enter the 6-digit SMS verification code.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const payload = window.pendingSignupPayload;
+            if (!payload) {
+                errEl.innerText = 'Registration session expired. Please refill your details.';
+                errEl.classList.remove('hidden');
+                backToSignupStep1();
+                return;
+            }
+
+            const btn = document.getElementById('btnCompleteSignup');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i><span>Verifying & Completing Registration...</span>`;
+
+            // Validate SMS OTP (Firebase or Dev mode)
+            if (window.firebaseConfirmationResult) {
+                try {
+                    const result = await window.firebaseConfirmationResult.confirm(code);
+                    payload.firebase_token = await result.user.getIdToken();
+                    payload.phone_verified = true;
+                } catch (e) {
+                    errEl.innerText = 'Invalid SMS verification code. Please check your messages.';
+                    errEl.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fas fa-check-circle"></i><span>Verify & Complete Registration</span>`;
+                    return;
+                }
+            } else if (window.simulatedPhoneOtp) {
+                if (code !== window.simulatedPhoneOtp && code !== '123456') {
+                    errEl.innerText = 'Incorrect verification code. Please enter the 6-digit code shown.';
+                    errEl.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fas fa-check-circle"></i><span>Verify & Complete Registration</span>`;
+                    return;
+                }
+                payload.phone_verified = true;
             }
 
             try {
@@ -2264,24 +2968,102 @@
                 if (!res.ok) {
                     errEl.innerText = data.detail || 'Registration failed';
                     errEl.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fas fa-check-circle"></i><span>Verify & Complete Registration</span>`;
                     return;
                 }
+
                 applyUserSession(data.user);
                 closeAuthModal();
                 showToast(`Account Created! Welcome ${data.user.name}`, 'fa-check-circle');
-            } catch(e) {
-                errEl.innerText = 'Network error during signup';
+
+                // If user registered with an optional email, show friendly prompt to verify it
+                if (data.user.email && !data.user.email_verified && !data.user.email.endsWith('@safar.pk')) {
+                    setTimeout(() => {
+                        showToast(`📧 Tip: Verify your email (${data.user.email}) to receive ride receipts.`, 'fa-envelope');
+                    }, 3000);
+                }
+            } catch (e) {
+                errEl.innerText = 'Network error during signup: ' + e;
                 errEl.classList.remove('hidden');
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-check-circle"></i><span>Verify & Complete Registration</span>`;
+            }
+        }
+
+        async function handleCarImageSelected(input) {
+            if (!input.files || !input.files[0]) return;
+            const file = input.files[0];
+            
+            const previewContainer = document.getElementById('carImagePreviewContainer');
+            const previewImg = document.getElementById('carImagePreview');
+            const labelSpan = document.getElementById('carImageFileName');
+            
+            previewImg.src = URL.createObjectURL(file);
+            previewContainer.classList.remove('hidden');
+            labelSpan.innerText = 'Uploading...';
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch('/api/upload/car-image', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok && data.url) {
+                    document.getElementById('signupCarImageUrl').value = data.url;
+                    labelSpan.innerText = file.name.length > 18 ? file.name.substring(0, 16) + '...' : file.name;
+                    showToast('Car Photo Uploaded!', 'fa-camera');
+                } else {
+                    alert('Car photo upload failed: ' + (data.detail || 'Unknown error'));
+                    labelSpan.innerText = 'Upload Vehicle Photo';
+                }
+            } catch (e) {
+                alert('Upload network error: ' + e);
+                labelSpan.innerText = 'Upload Vehicle Photo';
+            }
+        }
+
+        async function handleCnicUpload(input, side) {
+            if (!input.files || !input.files[0]) return;
+            const file = input.files[0];
+            const isFront = side === 'FRONT';
+            const labelSpan = document.getElementById(isFront ? 'cnicFrontFileName' : 'cnicBackFileName');
+            const hiddenUrl = document.getElementById(isFront ? 'signupCnicFrontUrl' : 'signupCnicBackUrl');
+            labelSpan.innerText = 'Uploading...';
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch('/api/upload/document', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok && data.url) {
+                    hiddenUrl.value = data.url;
+                    labelSpan.innerText = (isFront ? 'Front: ' : 'Back: ') + (file.name.length > 12 ? file.name.substring(0, 10) + '...' : file.name);
+                    showToast(`${isFront ? 'CNIC Front' : 'CNIC Back'} Uploaded!`, 'fa-id-card');
+                } else {
+                    alert('Document upload failed: ' + (data.detail || 'Unknown error'));
+                    labelSpan.innerText = isFront ? 'Front Side' : 'Back Side';
+                }
+            } catch (e) {
+                alert('Document network error: ' + e);
+                labelSpan.innerText = isFront ? 'Front Side' : 'Back Side';
             }
         }
 
         async function demoLogin(role, toast = true) {
-            const identifier = role === 'CAPTAIN' ? 'captain@safar.pk' : 'passenger@safar.pk';
+            const phone = role === 'CAPTAIN' ? '+92 301 5544332' : '+92 300 8899776';
             try {
                 const res = await fetch('/api/auth/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ identifier, password: 'password123' })
+                    body: JSON.stringify({ phone, password: 'password123' })
                 });
                 const data = await res.json();
                 if (res.ok) {
@@ -2302,6 +3084,14 @@
             document.getElementById('profileDropdown').classList.add('hidden');
             document.getElementById('userProfilePill').classList.add('hidden');
             document.getElementById('loginTriggerBtn').classList.remove('hidden');
+
+            const dLogin = document.getElementById('drawerSignInBtn');
+            const dUserCard = document.getElementById('drawerUserLoggedIn');
+            const dLogout = document.getElementById('drawerLogoutWrapper');
+            if (dLogin) dLogin.classList.remove('hidden');
+            if (dUserCard) dUserCard.classList.add('hidden');
+            if (dLogout) dLogout.classList.add('hidden');
+
             openAuthModal('LOGIN');
         }
 
@@ -2332,6 +3122,16 @@
                 const colorClass = tabId.startsWith('PASSENGER') ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30';
                 activeNav.className = `nav-tab px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${colorClass}`;
             }
+
+            // Update Mobile Bottom App Bar Active State
+            const b1 = document.getElementById('bnav-tab-1');
+            const b2 = document.getElementById('bnav-tab-2');
+            if (b1 && b2) {
+                const isTab1 = tabId.endsWith('BOOK') || tabId.endsWith('POST');
+                const activeColor = tabId.startsWith('CAPTAIN') ? 'text-amber-400' : 'text-emerald-400';
+                b1.className = isTab1 ? `flex flex-col items-center space-y-0.5 ${activeColor} transition active:scale-95` : 'flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95';
+                b2.className = !isTab1 ? `flex flex-col items-center space-y-0.5 ${activeColor} transition active:scale-95` : 'flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95';
+            }
         }
 
         function switchServiceModule(modId) {
@@ -2341,16 +3141,20 @@
             modules.forEach(m => {
                 const modEl = document.getElementById(`module-${m}`);
                 const btnEl = document.getElementById(`svc-${m}`);
-                const mBtnEl = document.getElementById(`m-svc-${m}`);
+                const drawerBtnEl = document.getElementById(`d-svc-${m}`);
 
                 if (m === modId) {
                     if (modEl) modEl.classList.remove('hidden');
                     if (btnEl) btnEl.className = 'svc-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 bg-emerald-500 text-black shadow-md';
-                    if (mBtnEl) mBtnEl.className = 'px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-emerald-500 text-black';
+                    if (drawerBtnEl) {
+                        drawerBtnEl.className = 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-emerald-400 bg-emerald-500/15 font-bold border border-emerald-500/30 transition';
+                    }
                 } else {
                     if (modEl) modEl.classList.add('hidden');
                     if (btnEl) btnEl.className = 'svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-2 hover:bg-slate-800';
-                    if (mBtnEl) mBtnEl.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-slate-900 border border-slate-800 text-slate-300';
+                    if (drawerBtnEl) {
+                        drawerBtnEl.className = 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-900 border border-transparent transition';
+                    }
                 }
             });
         }
@@ -2363,6 +3167,7 @@
             const htmlEl = document.documentElement;
             const icon = document.getElementById('themeIcon');
             const btn = document.getElementById('themeToggleBtn');
+            const dIcon = document.getElementById('drawerThemeIcon');
 
             if (theme === 'dark') {
                 htmlEl.classList.add('dark');
@@ -2373,6 +3178,9 @@
                 if (btn) {
                     btn.title = 'Switch to Light Mode';
                 }
+                if (dIcon) {
+                    dIcon.className = 'fas fa-sun text-amber-400';
+                }
             } else {
                 htmlEl.classList.remove('dark');
                 htmlEl.classList.add('light');
@@ -2381,6 +3189,9 @@
                 }
                 if (btn) {
                     btn.title = 'Switch to Dark Mode';
+                }
+                if (dIcon) {
+                    dIcon.className = 'fas fa-moon text-indigo-400';
                 }
             }
         }

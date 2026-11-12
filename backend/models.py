@@ -27,16 +27,38 @@ class SignupRequest(BaseModel):
     role: UserRole
     name: str
     phone: str
-    email: str
+    email: Optional[str] = ""
     password: str
     city: str = "Lahore"
     vehicle: Optional[str] = None
     plate_number: Optional[str] = None
     cnic: Optional[str] = None
+    car_image: Optional[str] = None
+    cnic_image: Optional[str] = None
+    otp_code: Optional[str] = None
+    phone_verified: Optional[bool] = False
+    firebase_token: Optional[str] = None
+
+class SendOtpRequest(BaseModel):
+    email: str
+
+class VerifyOtpRequest(BaseModel):
+    email: str
+    code: str
+
+class AdminLoginRequest(BaseModel):
+    secret_key: str
+
+class LoginCheckRequest(BaseModel):
+    phone: str
+    password: str
 
 class LoginRequest(BaseModel):
-    identifier: str  # email or phone
+    phone: Optional[str] = None
+    identifier: Optional[str] = None  # backward compatibility / demo logins
     password: str
+    otp_code: Optional[str] = None
+    firebase_token: Optional[str] = None
 
 class UserProfile(BaseModel):
     id: str
@@ -49,6 +71,10 @@ class UserProfile(BaseModel):
     plate_number: Optional[str] = None
     cnic: Optional[str] = None
     avatar: str
+    car_image: Optional[str] = None
+    cnic_image: Optional[str] = None
+    email_verified: bool = False
+    phone_verified: bool = False
     rating: float = 5.0
     created_at: str
 
@@ -59,6 +85,7 @@ class Bid(BaseModel):
     captain_avatar: str
     phone: str
     vehicle: str
+    car_image: Optional[str] = None
     rating: float
     trips_count: int
     amount: int
@@ -100,6 +127,7 @@ class CreateCaptainTripRequest(BaseModel):
     captain_name: str = "Captain"
     phone: Optional[str] = None
     vehicle: Optional[str] = "Toyota Corolla"
+    car_image: Optional[str] = None
     rating: Optional[float] = 4.9
     departure_time: str = "Today @ 5:00 PM"
     available_seats: int = 3
@@ -113,6 +141,7 @@ class CreateBidRequest(BaseModel):
     captain_phone: Optional[str] = None
     phone: Optional[str] = None
     vehicle: Optional[str] = "Toyota Corolla (SE-412)"
+    car_image: Optional[str] = None
     rating: Optional[float] = 4.9
     trips_count: Optional[int] = 1250
     amount: int
@@ -130,6 +159,7 @@ class CaptainTrip(BaseModel):
     captain_avatar: str
     phone: str
     vehicle: str
+    car_image: Optional[str] = None
     rating: float
     departure_time: str
     available_seats: int
