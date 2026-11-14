@@ -1316,8 +1316,8 @@
                                 <i class="fas fa-shield-halved"></i>
                             </div>
                             <div>
-                                <h4 class="text-xs font-bold text-white">SMS OTP & CNIC Verification</h4>
-                                <p class="text-[11px] text-slate-400">Mandatory phone verification for safe intercity travel.</p>
+                                <h4 class="text-xs font-bold text-white">Phone & CNIC Verification</h4>
+                                <p class="text-[11px] text-slate-400">Verified community for safe intercity travel.</p>
                             </div>
                         </div>
                         <div class="flex items-start space-x-3">
@@ -1385,8 +1385,8 @@
                     </div>
                     <div id="loginError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl"></div>
                     <button type="submit" id="btnLoginStep1" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
-                        <span>Continue to Phone Verification</span>
-                        <i class="fas fa-arrow-right"></i>
+                        <span>Sign In</span>
+                        <i class="fas fa-sign-in-alt"></i>
                     </button>
                 </form>
 
@@ -1567,8 +1567,8 @@
 
                     <div id="signupError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl"></div>
                     <button type="submit" id="signupSubmitBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
-                        <span>Continue to Phone Verification</span>
-                        <i class="fas fa-arrow-right"></i>
+                        <span>Create Account</span>
+                        <i class="fas fa-user-plus"></i>
                     </button>
                 </form>
 
@@ -2685,10 +2685,10 @@
 
             const btn = document.getElementById('btnLoginStep1');
             btn.disabled = true;
-            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i><span>Checking credentials...</span>`;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i><span>Signing in...</span>`;
 
             try {
-                const res = await fetch('/api/auth/login-check', {
+                const res = await fetch('/api/auth/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ phone: formattedPhone, password })
@@ -2698,29 +2698,18 @@
                     errEl.innerText = data.detail || 'Login failed. Please check phone & password.';
                     errEl.classList.remove('hidden');
                     btn.disabled = false;
-                    btn.innerHTML = `<span>Continue to Phone Verification</span><i class="fas fa-arrow-right"></i>`;
+                    btn.innerHTML = `<span>Sign In</span><i class="fas fa-sign-in-alt"></i>`;
                     return;
                 }
 
-                window.pendingLoginPayload = {
-                    phone: formattedPhone,
-                    password
-                };
-
-                // Transition to Step 2 OTP Screen
-                document.getElementById('loginStep1').classList.add('hidden');
-                document.getElementById('loginStep2').classList.remove('hidden');
-                document.getElementById('loginOtpTargetDisplay').innerText = data.phone || formattedPhone;
-                btn.disabled = false;
-                btn.innerHTML = `<span>Continue to Phone Verification</span><i class="fas fa-arrow-right"></i>`;
-
-                // Dispatch SMS OTP
-                await sendLoginPhoneSmsOtpDirect(data.phone || formattedPhone);
+                applyUserSession(data.user);
+                closeAuthModal();
+                showToast(`Signed in as ${data.user.name} (${data.user.role})`, 'fa-check');
             } catch(e) {
-                errEl.innerText = 'Network error during login check';
+                errEl.innerText = 'Network error during login';
                 errEl.classList.remove('hidden');
                 btn.disabled = false;
-                btn.innerHTML = `<span>Continue to Phone Verification</span><i class="fas fa-arrow-right"></i>`;
+                btn.innerHTML = `<span>Sign In</span><i class="fas fa-sign-in-alt"></i>`;
             }
         }
 
@@ -2970,15 +2959,40 @@
                 }
             }
 
-            window.pendingSignupPayload = payload;
+            const btn = document.getElementById('signupSubmitBtn');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i><span>Creating Account...</span>`;
 
-            // Transition from Step 1 Form to Step 2 OTP Screen
-            document.getElementById('signupStep1').classList.add('hidden');
-            document.getElementById('signupStep2').classList.remove('hidden');
-            document.getElementById('otpTargetDisplay').innerText = formattedPhone;
+            try {
+                const res = await fetch('/api/auth/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errEl.innerText = data.detail || 'Registration failed';
+                    errEl.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerHTML = `<span>Create Account</span><i class="fas fa-user-plus"></i>`;
+                    return;
+                }
 
-            // Auto-trigger SMS dispatch to the phone number
-            await sendPhoneSmsOtpDirect(formattedPhone);
+                applyUserSession(data.user);
+                closeAuthModal();
+                showToast(`Account Created! Welcome ${data.user.name}`, 'fa-check-circle');
+
+                if (data.user.email && !data.user.email_verified && !data.user.email.endsWith('@safar.pk')) {
+                    setTimeout(() => {
+                        showToast(`📧 Tip: Verify your email (${data.user.email}) to receive ride receipts.`, 'fa-envelope');
+                    }, 3000);
+                }
+            } catch (e) {
+                errEl.innerText = 'Network error during signup: ' + e;
+                errEl.classList.remove('hidden');
+                btn.disabled = false;
+                btn.innerHTML = `<span>Create Account</span><i class="fas fa-user-plus"></i>`;
+            }
         }
 
         async function sendPhoneSmsOtpDirect(phone) {
