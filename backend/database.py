@@ -1,4 +1,5 @@
 import os
+import time
 import sqlite3
 import json
 import logging
@@ -30,10 +31,17 @@ else:
     logger.info(f"Using local SQLite database engine at: {DB_PATH}")
 
 def get_db_connection():
-    """Returns an active database connection depending on the environment."""
+    """Returns an active database connection depending on the environment with retry."""
     if IS_POSTGRES:
         import psycopg2
-        return psycopg2.connect(DATABASE_URL)
+        for attempt in range(3):
+            try:
+                return psycopg2.connect(DATABASE_URL)
+            except Exception as e:
+                if attempt == 2:
+                    logger.error(f"PostgreSQL connection failed after 3 attempts: {e}")
+                    raise
+                time.sleep(0.5)
     else:
         conn = sqlite3.connect(DB_PATH)
         conn.row_factory = sqlite3.Row
