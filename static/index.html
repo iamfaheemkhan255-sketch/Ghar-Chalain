@@ -1367,16 +1367,21 @@
             <!-- LOGIN SECTION (TWO-STEP: PHONE + PASSWORD -> PHONE OTP VERIFICATION) -->
             <div id="loginForm" class="space-y-4">
                 <!-- LOGIN STEP 1: PHONE & PASSWORD -->
-                <form id="loginStep1" onsubmit="handleLoginStep1Submit(event)" class="space-y-3.5">
+                <form id="loginStep1" onsubmit="handleLoginStep1Submit(event)" autocomplete="off" class="space-y-3.5">
                     <div>
                         <label class="text-[11px] font-medium text-slate-300 block mb-1">
                             Registered Phone Number <span class="text-emerald-400 font-bold">*</span>
                         </label>
-                        <input id="loginPhone" type="tel" required placeholder="0300 1234567" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
+                        <input id="loginPhone" type="tel" required placeholder="0300 1234567" autocomplete="off" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
                     </div>
                     <div>
                         <label class="text-[11px] font-medium text-slate-300 block mb-1">Account Password</label>
-                        <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
+                        <div class="relative">
+                            <input id="loginPassword" type="password" required placeholder="••••••••" autocomplete="new-password" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl pl-3.5 pr-10 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
+                            <button type="button" onclick="togglePasswordVisibility('loginPassword', 'loginPasswordEye')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition focus:outline-none p-1 cursor-pointer" title="Toggle password visibility">
+                                <i id="loginPasswordEye" class="fas fa-eye text-xs"></i>
+                            </button>
+                        </div>
                     </div>
                     <div id="loginError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl"></div>
                     <button type="submit" id="btnLoginStep1" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
@@ -1487,7 +1492,12 @@
 
                     <div>
                         <label class="text-[11px] font-medium text-slate-300 block mb-1">Password</label>
-                        <input id="signupPassword" type="password" required placeholder="Choose a password" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                        <div class="relative">
+                            <input id="signupPassword" type="password" required placeholder="Choose a password" autocomplete="new-password" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl pl-3 pr-10 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                            <button type="button" onclick="togglePasswordVisibility('signupPassword', 'signupPasswordEye')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition focus:outline-none p-1 cursor-pointer" title="Toggle password visibility">
+                                <i id="signupPasswordEye" class="fas fa-eye text-xs"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- CAPTAIN SPECIFIC EXTRA FIELDS -->
@@ -2527,9 +2537,58 @@
             if (drop) drop.classList.toggle('hidden');
         }
 
+        function togglePasswordVisibility(inputId, eyeIconId) {
+            const input = document.getElementById(inputId);
+            const eye = document.getElementById(eyeIconId);
+            if (!input) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (eye) {
+                    eye.classList.remove('fa-eye');
+                    eye.classList.add('fa-eye-slash');
+                }
+            } else {
+                input.type = 'password';
+                if (eye) {
+                    eye.classList.remove('fa-eye-slash');
+                    eye.classList.add('fa-eye');
+                }
+            }
+        }
+
+        function clearAuthInputs() {
+            const lp = document.getElementById('loginPhone');
+            const lpw = document.getElementById('loginPassword');
+            const le = document.getElementById('loginError');
+            if (lp) lp.value = '';
+            if (lpw) {
+                lpw.value = '';
+                lpw.type = 'password';
+            }
+            if (le) {
+                le.innerText = '';
+                le.classList.add('hidden');
+            }
+            const eye = document.getElementById('loginPasswordEye');
+            if (eye) {
+                eye.classList.remove('fa-eye-slash');
+                eye.classList.add('fa-eye');
+            }
+        }
+
+        function clearAuthInputsIfNotFocused() {
+            const lp = document.getElementById('loginPhone');
+            const lpw = document.getElementById('loginPassword');
+            if (lp && document.activeElement !== lp) lp.value = '';
+            if (lpw && document.activeElement !== lpw) lpw.value = '';
+        }
+
         function openAuthModal(mode = 'LOGIN') {
             document.getElementById('authModal').classList.remove('hidden');
             switchAuthMode(mode);
+            clearAuthInputs();
+            setTimeout(clearAuthInputsIfNotFocused, 60);
+            setTimeout(clearAuthInputsIfNotFocused, 200);
         }
 
         function closeAuthModal() {
@@ -2552,6 +2611,7 @@
                 const lStep2 = document.getElementById('loginStep2');
                 if (lStep1) lStep1.classList.remove('hidden');
                 if (lStep2) lStep2.classList.add('hidden');
+                clearAuthInputs();
                 window.pendingLoginPayload = null;
                 window.simulatedLoginOtp = null;
             } else {
@@ -2564,6 +2624,13 @@
                 const step2 = document.getElementById('signupStep2');
                 if (step1) step1.classList.remove('hidden');
                 if (step2) step2.classList.add('hidden');
+                const sp = document.getElementById('signupPassword');
+                if (sp) sp.type = 'password';
+                const eye2 = document.getElementById('signupPasswordEye');
+                if (eye2) {
+                    eye2.classList.remove('fa-eye-slash');
+                    eye2.classList.add('fa-eye');
+                }
                 window.pendingSignupPayload = null;
                 window.simulatedPhoneOtp = null;
             }
