@@ -363,17 +363,17 @@
             </button>
         </div>
 
-        <!-- User Profile Card in Drawer -->
+        <!-- User Profile Card in Drawer (Hidden for guests, shown when logged in) -->
         <div class="p-4 border-b border-slate-800/80 bg-slate-900/40">
-            <div id="drawerUserLoggedIn" class="flex items-center space-x-3">
+            <div id="drawerUserLoggedIn" class="hidden flex items-center space-x-3">
                 <img id="drawerUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-11 h-11 rounded-full object-cover border-2 border-emerald-500">
                 <div class="overflow-hidden flex-1">
-                    <h4 id="drawerUserName" class="text-xs font-bold text-white truncate">Faheem Khan</h4>
-                    <p id="drawerUserPhone" class="text-[11px] text-slate-400 font-mono truncate">+92 300 8899776</p>
+                    <h4 id="drawerUserName" class="text-xs font-bold text-white truncate">User</h4>
+                    <p id="drawerUserPhone" class="text-[11px] text-slate-400 font-mono truncate"></p>
                     <span id="drawerUserBadge" class="inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded-full mt-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">PASSENGER</span>
                 </div>
             </div>
-            <button id="drawerSignInBtn" onclick="toggleMobileDrawer(false); openAuthModal('LOGIN');" class="hidden w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition flex items-center justify-center space-x-2">
+            <button id="drawerSignInBtn" onclick="toggleMobileDrawer(false); openAuthModal('LOGIN');" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition flex items-center justify-center space-x-2 shadow">
                 <i class="fas fa-sign-in-alt"></i>
                 <span>Sign In / Register</span>
             </button>
@@ -424,7 +424,7 @@
                     <span>Audio</span>
                 </button>
             </div>
-            <div id="drawerLogoutWrapper">
+            <div id="drawerLogoutWrapper" class="hidden">
                 <button onclick="toggleMobileDrawer(false); logoutUser();" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center justify-center space-x-2 transition">
                     <i class="fas fa-sign-out-alt"></i>
                     <span>Sign Out</span>
@@ -453,7 +453,7 @@
                     <div>
                         <div class="flex items-center space-x-2">
                             <span class="font-display font-black text-lg sm:text-xl text-white tracking-wide">سفر Safar</span>
-                            <span id="roleHeaderBadge" class="text-[10px] sm:text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 sm:px-3 py-0.5 rounded-full font-mono font-bold">
+                            <span id="roleHeaderBadge" class="hidden text-[10px] sm:text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 sm:px-3 py-0.5 rounded-full font-mono font-bold">
                                 PASSENGER
                             </span>
                         </div>
@@ -492,17 +492,17 @@
                     
                     <!-- USER PROFILE / AUTH BUTTON (NO SWITCH TOGGLE) -->
                     <div id="headerAuthContainer" class="relative">
-                        <!-- Logged Out State Button -->
-                        <button id="loginTriggerBtn" onclick="openAuthModal('LOGIN')" class="hidden px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-black transition flex items-center space-x-2 shadow-md active:scale-95">
+                        <!-- Logged Out State Button (Visible by default for guests) -->
+                        <button id="loginTriggerBtn" onclick="openAuthModal('LOGIN')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-black transition flex items-center space-x-2 shadow-md active:scale-95">
                             <i class="fas fa-sign-in-alt"></i>
-                            <span>Sign In</span>
+                            <span>Sign In / Register</span>
                         </button>
 
-                        <!-- Logged In Profile Pill & Dropdown -->
-                        <div id="userProfilePill" class="flex items-center space-x-2 bg-slate-900 border border-slate-800 hover:border-slate-700 py-1 px-2 rounded-2xl cursor-pointer transition select-none" onclick="toggleProfileDropdown()">
+                        <!-- Logged In Profile Pill & Dropdown (Hidden by default for guests) -->
+                        <div id="userProfilePill" class="hidden flex items-center space-x-2 bg-slate-900 border border-slate-800 hover:border-slate-700 py-1 px-2 rounded-2xl cursor-pointer transition select-none" onclick="toggleProfileDropdown()">
                             <img id="headerUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-7 h-7 rounded-full object-cover border border-emerald-500/50">
                             <div class="hidden sm:block text-left leading-tight pr-1">
-                                <div id="headerUserName" class="text-xs font-bold text-white max-w-[110px] truncate">Faheem Khan</div>
+                                <div id="headerUserName" class="text-xs font-bold text-white max-w-[110px] truncate">User</div>
                                 <div id="headerUserRole" class="text-[10px] text-emerald-400 font-mono font-semibold">PASSENGER</div>
                             </div>
                             <i class="fas fa-chevron-down text-[9px] text-slate-400 pl-0.5"></i>
@@ -1362,20 +1362,7 @@
                 </button>
             </div>
 
-            <!-- Quick Demo Login Helpers -->
-            <div id="quickDemoSection" class="p-3 bg-slate-900/60 border border-slate-800 rounded-xl space-y-2">
-                <div class="text-[10px] text-slate-400 uppercase font-mono tracking-wider text-center">Fast Demo Access</div>
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" onclick="demoLogin('PASSENGER')" class="py-2 px-3 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold transition flex items-center justify-center space-x-1.5 active:scale-95">
-                        <i class="fas fa-user"></i>
-                        <span>Passenger Demo</span>
-                    </button>
-                    <button type="button" onclick="demoLogin('CAPTAIN')" class="py-2 px-3 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-bold transition flex items-center justify-center space-x-1.5 active:scale-95">
-                        <i class="fas fa-taxi"></i>
-                        <span>Captain Demo</span>
-                    </button>
-                </div>
-            </div>
+
 
             <!-- LOGIN SECTION (TWO-STEP: PHONE + PASSWORD -> PHONE OTP VERIFICATION) -->
             <div id="loginForm" class="space-y-4">
@@ -2072,7 +2059,7 @@
                             <div class="text-sm font-black text-emerald-400">PKR ${t.seat_price}</div>
                             <span class="text-[9px] text-teal-300 bg-teal-950 px-2 py-0.5 rounded border border-teal-800 font-mono">${t.available_seats} seats left</span>
                         </div>
-                        <button onclick="alert('Seat booking request sent to ${t.captain_name}!')" class="bg-teal-500 hover:bg-teal-400 text-black font-extrabold px-3 py-1.5 rounded-xl text-xs transition active:scale-95 shadow">
+                        <button onclick="requestBookSeat('${t.id}', '${t.captain_name}')" class="bg-teal-500 hover:bg-teal-400 text-black font-extrabold px-3 py-1.5 rounded-xl text-xs transition active:scale-95 shadow">
                             Book Seat
                         </button>
                     </div>
@@ -2344,14 +2331,47 @@
             if (saved) {
                 try {
                     const parsed = JSON.parse(saved);
-                    applyUserSession(parsed);
-                    return;
+                    if (parsed && parsed.id && parsed.phone) {
+                        applyUserSession(parsed);
+                        return;
+                    }
                 } catch(e) {
                     console.error("Invalid session", e);
                 }
             }
-            // Default to demo passenger session on fresh load
-            demoLogin('PASSENGER', false);
+            // Fresh public load defaults to clean guest (logged-out) state
+            applyLoggedOutState();
+        }
+
+        function applyLoggedOutState() {
+            currentUser = null;
+            currentRole = 'PASSENGER';
+
+            // Top Header: Show Sign In button, Hide Profile Pill & Dropdown
+            const loginBtn = document.getElementById('loginTriggerBtn');
+            const profilePill = document.getElementById('userProfilePill');
+            const drop = document.getElementById('profileDropdown');
+            const roleBadge = document.getElementById('roleHeaderBadge');
+
+            if (loginBtn) loginBtn.classList.remove('hidden');
+            if (profilePill) profilePill.classList.add('hidden');
+            if (drop) drop.classList.add('hidden');
+            if (roleBadge) roleBadge.classList.add('hidden');
+
+            // Mobile Drawer: Show Sign In button, Hide User Card & Sign Out
+            const dLogin = document.getElementById('drawerSignInBtn');
+            const dUserCard = document.getElementById('drawerUserLoggedIn');
+            const dLogout = document.getElementById('drawerLogoutWrapper');
+            if (dLogin) dLogin.classList.remove('hidden');
+            if (dUserCard) dUserCard.classList.add('hidden');
+            if (dLogout) dLogout.classList.add('hidden');
+
+            // Default visible subnav to Passenger
+            const subnavPass = document.getElementById('subnav-PASSENGER');
+            const subnavCapt = document.getElementById('subnav-CAPTAIN');
+            if (subnavPass) subnavPass.classList.remove('hidden');
+            if (subnavCapt) subnavCapt.classList.add('hidden');
+            switchAppTab('PASSENGER-BOOK');
         }
 
         function applyUserSession(user) {
@@ -2409,6 +2429,8 @@
             const subnavPass = document.getElementById('subnav-PASSENGER');
             const subnavCapt = document.getElementById('subnav-CAPTAIN');
 
+            if (headerBadge) headerBadge.classList.remove('hidden');
+
             if (user.role === 'PASSENGER') {
                 if (headerBadge) {
                     headerBadge.innerText = 'PASSENGER';
@@ -2418,6 +2440,14 @@
                 if (subnavCapt) subnavCapt.classList.add('hidden');
                 switchAppTab('PASSENGER-BOOK');
             } else if (user.role === 'CAPTAIN') {
+                if (headerBadge) {
+                    headerBadge.innerText = 'CAPTAIN';
+                    headerBadge.className = 'text-xs bg-amber-500/20 text-amber-400 border border-amber-500/30 px-3 py-0.5 rounded-full font-mono font-bold';
+                }
+                if (subnavCapt) subnavCapt.classList.remove('hidden');
+                if (subnavPass) subnavPass.classList.add('hidden');
+                switchAppTab('CAPTAIN-POST');
+            }
                 if (headerBadge) {
                     headerBadge.innerText = 'CAPTAIN';
                     headerBadge.className = 'text-xs bg-amber-500/20 text-amber-400 border border-amber-500/30 px-3 py-0.5 rounded-full font-mono font-bold';
@@ -2500,7 +2530,6 @@
         }
 
         function closeAuthModal() {
-            if (!currentUser) return;
             document.getElementById('authModal').classList.add('hidden');
         }
 
@@ -2509,14 +2538,12 @@
             const signupTab = document.getElementById('authTabSignup');
             const loginForm = document.getElementById('loginForm');
             const signupForm = document.getElementById('signupForm');
-            const quickDemo = document.getElementById('quickDemoSection');
 
             if (mode === 'LOGIN') {
                 loginTab.className = 'py-2 rounded-lg transition bg-emerald-500 text-black shadow font-bold';
                 signupTab.className = 'py-2 rounded-lg transition text-slate-400 hover:text-white font-bold';
                 loginForm.classList.remove('hidden');
                 signupForm.classList.add('hidden');
-                quickDemo.classList.remove('hidden');
                 // Always reset Login to Step 1
                 const lStep1 = document.getElementById('loginStep1');
                 const lStep2 = document.getElementById('loginStep2');
@@ -2529,7 +2556,6 @@
                 loginTab.className = 'py-2 rounded-lg transition text-slate-400 hover:text-white font-bold';
                 signupForm.classList.remove('hidden');
                 loginForm.classList.add('hidden');
-                quickDemo.classList.add('hidden');
                 // Always reset Signup to Step 1
                 const step1 = document.getElementById('signupStep1');
                 const step2 = document.getElementById('signupStep2');
@@ -3038,41 +3064,17 @@
             }
         }
 
-        async function demoLogin(role, toast = true) {
-            const phone = role === 'CAPTAIN' ? '+92 301 5544332' : '+92 300 8899776';
-            try {
-                const res = await fetch('/api/auth/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ phone, password: 'password123' })
-                });
-                const data = await res.json();
-                if (res.ok) {
-                    applyUserSession(data.user);
-                    closeAuthModal();
-                    if (toast) {
-                        showToast(`Logged in as ${data.user.name} (${data.user.role})`, 'fa-check');
-                    }
-                }
-            } catch(e) {
-                console.error("Demo login error", e);
+        function requestBookSeat(tripId, captainName) {
+            if (!currentUser) {
+                openAuthModal('LOGIN');
+                return;
             }
+            showToast(`Seat reservation request sent to ${captainName}!`, 'fa-check');
         }
 
         function logoutUser() {
             localStorage.removeItem('safar_current_user');
-            currentUser = null;
-            document.getElementById('profileDropdown').classList.add('hidden');
-            document.getElementById('userProfilePill').classList.add('hidden');
-            document.getElementById('loginTriggerBtn').classList.remove('hidden');
-
-            const dLogin = document.getElementById('drawerSignInBtn');
-            const dUserCard = document.getElementById('drawerUserLoggedIn');
-            const dLogout = document.getElementById('drawerLogoutWrapper');
-            if (dLogin) dLogin.classList.remove('hidden');
-            if (dUserCard) dUserCard.classList.add('hidden');
-            if (dLogout) dLogout.classList.add('hidden');
-
+            applyLoggedOutState();
             openAuthModal('LOGIN');
         }
 
