@@ -2448,14 +2448,6 @@
                 if (subnavPass) subnavPass.classList.add('hidden');
                 switchAppTab('CAPTAIN-POST');
             }
-                if (headerBadge) {
-                    headerBadge.innerText = 'CAPTAIN';
-                    headerBadge.className = 'text-xs bg-amber-500/20 text-amber-400 border border-amber-500/30 px-3 py-0.5 rounded-full font-mono font-bold';
-                }
-                if (subnavCapt) subnavCapt.classList.remove('hidden');
-                if (subnavPass) subnavPass.classList.add('hidden');
-                switchAppTab('CAPTAIN-POST');
-            }
 
             // Reminder popup if user registered with an unverified email
             if (user.email && !user.email_verified && !user.email.endsWith('@safar.pk')) {
