@@ -2327,7 +2327,10 @@
         let currentUser = null;
 
         function initUserSession() {
-            const saved = localStorage.getItem('safar_current_user');
+            // Automatically clear old demo test session from browser
+            localStorage.removeItem('safar_current_user');
+
+            const saved = localStorage.getItem('safar_user_session');
             if (saved) {
                 try {
                     const parsed = JSON.parse(saved);
@@ -2377,7 +2380,7 @@
         function applyUserSession(user) {
             currentUser = user;
             currentRole = user.role;
-            localStorage.setItem('safar_current_user', JSON.stringify(user));
+            localStorage.setItem('safar_user_session', JSON.stringify(user));
 
             // Update Top Header Profile
             const loginBtn = document.getElementById('loginTriggerBtn');
@@ -3065,6 +3068,7 @@
         }
 
         function logoutUser() {
+            localStorage.removeItem('safar_user_session');
             localStorage.removeItem('safar_current_user');
             applyLoggedOutState();
             openAuthModal('LOGIN');
