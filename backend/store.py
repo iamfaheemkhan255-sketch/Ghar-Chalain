@@ -67,45 +67,6 @@ class MarketplaceStore:
                         self.trip_counter = tnum
                 except Exception:
                     pass
-        else:
-            self.seed_initial_captain_trips()
-
-    def seed_initial_captain_trips(self):
-        """Seed sample Captain scheduled routes into database."""
-        sample_trips = [
-            {
-                "origin_name": "Lahore (Thokar Niaz Baig)",
-                "origin_lat": 31.4700,
-                "origin_lng": 74.2400,
-                "destination_name": "Islamabad (G-9 Markaz)",
-                "destination_lat": 33.6900,
-                "destination_lng": 73.0300,
-                "captain_name": "Captain Tariq Mehmood",
-                "phone": "+92 300 4455667",
-                "vehicle": "Toyota Corolla 2021 (SE-412)",
-                "departure_time": "Today @ 4:00 PM",
-                "available_seats": 3,
-                "seat_price": 1100,
-                "notes": "AC Sedan, spacious boot space, non-smoking vehicle"
-            },
-            {
-                "origin_name": "Islamabad (F-10 Markaz)",
-                "origin_lat": 33.6950,
-                "origin_lng": 73.0150,
-                "destination_name": "Peshawar (Saddar)",
-                "destination_lat": 34.0080,
-                "destination_lng": 71.5300,
-                "captain_name": "Captain Hamza Abbasi",
-                "phone": "+92 321 8899223",
-                "vehicle": "Honda Civic (LE-909)",
-                "departure_time": "Today @ 6:30 PM",
-                "available_seats": 2,
-                "seat_price": 950,
-                "notes": "M-1 Motorway route, fast & smooth ride"
-            }
-        ]
-        for st in sample_trips:
-            self.create_captain_trip(CreateCaptainTripRequest(**st))
 
     def get_all_rides(self) -> List[dict]:
         return list(self.rides.values())
@@ -188,6 +149,7 @@ class MarketplaceStore:
             "captain_avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
             "phone": phone,
             "vehicle": vehicle,
+            "car_image": req.car_image,
             "rating": req.rating or 4.9,
             "departure_time": req.departure_time,
             "available_seats": req.available_seats,
@@ -199,7 +161,7 @@ class MarketplaceStore:
         save_captain_trip(trip_dict)
         return trip_dict
 
-    def add_bid(self, ride_id: str, captain_name: str, captain_avatar: str, phone: str, vehicle: str, rating: float, trips_count: int, amount: int, eta_mins: int, distance_km: float) -> Optional[dict]:
+    def add_bid(self, ride_id: str, captain_name: str, captain_avatar: str, phone: str, vehicle: str, rating: float, trips_count: int, amount: int, eta_mins: int, distance_km: float, car_image: Optional[str] = None) -> Optional[dict]:
         if ride_id not in self.rides:
             return None
         
@@ -211,6 +173,7 @@ class MarketplaceStore:
             "captain_avatar": captain_avatar,
             "phone": phone,
             "vehicle": vehicle,
+            "car_image": car_image,
             "rating": rating,
             "trips_count": trips_count,
             "amount": amount,

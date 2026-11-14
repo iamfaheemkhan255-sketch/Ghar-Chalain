@@ -8,18 +8,18 @@ logger = logging.getLogger("safar.simulator")
 
 BOT_CAPTAINS = [
     {
-        "name": "Captain Tariq Mehmood",
+        "name": "Captain Shahzaib",
         "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
-        "phone": "+92 300 4455667",
-        "vehicle": "Toyota Corolla (SE-412)",
+        "phone": "+92 300 1122334",
+        "vehicle": "Toyota Corolla",
         "rating": 4.9,
         "trips": 1420
     },
     {
-        "name": "Captain Hamza Abbasi",
+        "name": "Captain Bilal",
         "avatar": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80",
-        "phone": "+92 321 8899223",
-        "vehicle": "Honda Civic (LE-909)",
+        "phone": "+92 321 2233445",
+        "vehicle": "Honda Civic",
         "rating": 4.85,
         "trips": 890
     },

@@ -235,49 +235,6 @@ def init_db():
     conn.commit()
     conn.close()
 
-    seed_default_users()
-
-def seed_default_users():
-    """Seeds default demo Passenger and Captain accounts if they don't exist."""
-    existing_passenger = db_fetch_one("SELECT id FROM users WHERE email = ?", ("passenger@safar.pk",))
-    if not existing_passenger:
-        db_execute("""
-        INSERT INTO users (id, role, name, email, phone, password_hash, city, avatar, rating, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            "USR-" + str(uuid.uuid4())[:8].upper(),
-            "PASSENGER",
-            "Faheem Khan",
-            "passenger@safar.pk",
-            "+92 300 8899776",
-            hash_password("password123"),
-            "Lahore",
-            "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80",
-            4.95,
-            datetime.utcnow().isoformat()
-        ))
-    
-    existing_captain = db_fetch_one("SELECT id FROM users WHERE email = ?", ("captain@safar.pk",))
-    if not existing_captain:
-        db_execute("""
-        INSERT INTO users (id, role, name, email, phone, password_hash, city, vehicle, plate_number, cnic, avatar, rating, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            "CAP-" + str(uuid.uuid4())[:8].upper(),
-            "CAPTAIN",
-            "Captain Tariq Khan",
-            "captain@safar.pk",
-            "+92 301 5544332",
-            hash_password("password123"),
-            "Islamabad",
-            "Toyota Corolla (SE-412)",
-            "LEA-2024",
-            "35201-1234567-1",
-            "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=160&q=80",
-            4.90,
-            datetime.utcnow().isoformat()
-        ))
-
 def log_audit_event(event_type: str, user_id: Optional[str] = None, ride_id: Optional[str] = None, details: Optional[str] = None, ip_address: Optional[str] = None):
     """Record an audit trail log for governmental/regulatory compliance."""
     log_id = f"AUD-{uuid.uuid4().hex[:12].upper()}"

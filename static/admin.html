@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safar Operations HQ — Command & Control Dashboard</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        ops: {
+                            bg: '#06090f',
+                            card: '#0c1322',
+                            border: '#1a2438',
+                            emerald: '#10b981',
+                            amber: '#f59e0b',
+                            rose: '#f43f5e',
+                            cyan: '#06b6d4',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        body {
+            background-color: #06090f;
+            color: #f1f5f9;
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(12, 19, 34, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(26, 36, 56, 0.9);
+        }
+        .glow-emerald {
+            box-shadow: 0 0 25px rgba(16, 185, 129, 0.15);
+        }
+        .glow-amber {
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.15);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #06090f; }
+        ::-webkit-scrollbar-thumb { background: #1a2438; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-black">
+
+    <!-- ADMIN LOGIN OVERLAY (Shows when unauthenticated) -->
+    <div id="loginBarrier" class="fixed inset-0 z-50 bg-[#06090f]/95 backdrop-blur-xl flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md p-8 rounded-3xl border border-slate-800 shadow-2xl space-y-6 text-center animate-fade-in">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-black flex items-center justify-center text-2xl font-black mx-auto shadow-xl shadow-emerald-500/20">
+                <i class="fas fa-shield-halved"></i>
+            </div>
+            <div>
+                <span class="text-[10px] bg-rose-500/10 text-rose-400 border border-rose-500/30 px-3 py-1 rounded-full font-mono font-bold tracking-widest uppercase">
+                    Restricted Area
+                </span>
+                <h2 class="text-2xl font-display font-black text-white mt-3">Safar Operations HQ</h2>
+                <p class="text-xs text-slate-400 mt-1">Authorized personnel only. Authenticate with master key.</p>
+            </div>
+
+            <form onsubmit="handleAdminLogin(event)" class="space-y-4 text-left">
+                <div>
+                    <label class="text-[11px] font-bold text-slate-300 block mb-1.5 uppercase font-mono tracking-wider">
+                        Admin Security Passkey
+                    </label>
+                    <div class="relative">
+                        <input id="adminKeyInput" type="password" required placeholder="••••••••••••••••" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition font-mono">
+                        <button type="button" onclick="togglePasswordVis()" class="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300">
+                            <i id="eyeIcon" class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="loginErrorMsg" class="hidden p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-semibold"></div>
+
+                <button type="submit" id="loginBtn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
+                    <i class="fas fa-key"></i>
+                    <span>Authenticate Access</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN ADMIN INTERFACE -->
+    <div id="adminApp" class="flex-1 flex flex-col">
+        
+        <!-- TOP OPERATIONS NAVIGATION BAR -->
+        <header class="border-b border-slate-800/80 bg-[#0c1322]/80 backdrop-blur-md sticky top-0 z-30 px-6 py-4">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center space-x-4">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-black flex items-center justify-center font-black text-lg shadow-lg shadow-emerald-500/20">
+                        <i class="fas fa-tower-broadcast"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <h1 class="font-display font-black text-lg text-white tracking-tight">SAFAR OPERATIONS HQ</h1>
+                            <span class="text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded font-mono font-bold">LIVE TELEMETRY</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400">Intercity Mobility Engine • National Fleet Management</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-3">
+                    <div class="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 font-mono">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="headerLiveCounter">0 Online</span>
+                    </div>
+
+                    <button onclick="fetchAdminData()" title="Refresh Telemetry" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fas fa-arrows-rotate"></i>
+                        <span class="hidden sm:inline">Refresh</span>
+                    </button>
+
+                    <button onclick="adminLogout()" class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold transition flex items-center gap-1.5 active:scale-95">
+                        <i class="fas fa-power-off"></i>
+                        <span>Lock HQ</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- DASHBOARD CONTAINER -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+
+            <!-- TOP 5 KPI TELEMETRY CARDS -->
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <!-- Live Online Users -->
+                <div class="glass-panel p-4 rounded-2xl glow-emerald space-y-2 border-emerald-500/20">
+                    <div class="flex items-center justify-between text-slate-400">
+                        <span class="text-[11px] font-mono font-bold uppercase tracking-wider">Live Online</span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                    </div>
+                    <div id="metricLiveOnline" class="text-3xl font-display font-black text-emerald-400 font-mono">0</div>
+                    <div class="text-[10px] text-slate-500">Active WebSocket Clients</div>
+                </div>
+
+                <!-- Total Passengers -->
+                <div class="glass-panel p-4 rounded-2xl space-y-2">
+                    <div class="flex items-center justify-between text-slate-400">
+                        <span class="text-[11px] font-mono font-bold uppercase tracking-wider">Passengers</span>
+                        <i class="fas fa-users text-slate-500 text-xs"></i>
+                    </div>
+                    <div id="metricPassengers" class="text-3xl font-display font-black text-white font-mono">0</div>
+                    <div class="text-[10px] text-slate-500">Registered Accounts</div>
+                </div>
+
+                <!-- Verified Captains -->
+                <div class="glass-panel p-4 rounded-2xl glow-amber space-y-2 border-amber-500/20">
+                    <div class="flex items-center justify-between text-slate-400">
+                        <span class="text-[11px] font-mono font-bold uppercase tracking-wider">Captains</span>
+                        <i class="fas fa-taxi text-amber-400 text-xs"></i>
+                    </div>
+                    <div id="metricCaptains" class="text-3xl font-display font-black text-amber-400 font-mono">0</div>
+                    <div class="text-[10px] text-slate-500">Fleet Drivers Registered</div>
+                </div>
+
+                <!-- Active Rides & Bids -->
+                <div class="glass-panel p-4 rounded-2xl space-y-2">
+                    <div class="flex items-center justify-between text-slate-400">
+                        <span class="text-[11px] font-mono font-bold uppercase tracking-wider">Active Rides</span>
+                        <i class="fas fa-route text-cyan-400 text-xs"></i>
+                    </div>
+                    <div id="metricActiveRides" class="text-3xl font-display font-black text-cyan-400 font-mono">0</div>
+                    <div class="text-[10px] text-slate-500">Currently in Bidding/Transit</div>
+                </div>
+
+                <!-- Completed Trips -->
+                <div class="glass-panel p-4 rounded-2xl space-y-2 col-span-2 md:col-span-1">
+                    <div class="flex items-center justify-between text-slate-400">
+                        <span class="text-[11px] font-mono font-bold uppercase tracking-wider">Fulfilled Trips</span>
+                        <i class="fas fa-circle-check text-emerald-400 text-xs"></i>
+                    </div>
+                    <div id="metricCompleted" class="text-3xl font-display font-black text-slate-200 font-mono">0</div>
+                    <div class="text-[10px] text-slate-500">Total Completed Rides</div>
+                </div>
+            </div>
+
+            <!-- TAB CONTROLS -->
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
+                <div class="flex items-center space-x-2">
+                    <button onclick="switchTab('users')" id="tabBtnUsers" class="px-4 py-2 rounded-xl bg-emerald-500 text-black font-extrabold text-xs transition flex items-center gap-2 shadow">
+                        <i class="fas fa-id-card"></i>
+                        <span>Registered Users Directory</span>
+                        <span id="badgeUsersCount" class="bg-black/30 px-2 py-0.5 rounded text-[10px]">0</span>
+                    </button>
+
+                    <button onclick="switchTab('rides')" id="tabBtnRides" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white font-extrabold text-xs transition flex items-center gap-2">
+                        <i class="fas fa-map-location-dot"></i>
+                        <span>Live Rides Radar</span>
+                        <span id="badgeRidesCount" class="bg-slate-800 px-2 py-0.5 rounded text-[10px]">0</span>
+                    </button>
+
+                    <button onclick="switchTab('audit')" id="tabBtnAudit" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white font-extrabold text-xs transition flex items-center gap-2">
+                        <i class="fas fa-scale-balanced"></i>
+                        <span>Regulatory Audit Logs</span>
+                        <span id="badgeAuditCount" class="bg-slate-800 px-2 py-0.5 rounded text-[10px]">0</span>
+                    </button>
+                </div>
+
+                <!-- Search Input for Users -->
+                <div id="usersFilterToolbar" class="flex items-center gap-2 w-full md:w-auto">
+                    <div class="relative flex-1 md:w-64">
+                        <i class="fas fa-search absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+                        <input id="userSearchInput" oninput="filterUsersTable()" type="text" placeholder="Search name, phone, city..." class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <select id="userRoleFilter" onchange="filterUsersTable()" class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-emerald-500">
+                        <option value="ALL">All Roles</option>
+                        <option value="PASSENGER">Passengers</option>
+                        <option value="CAPTAIN">Captains</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- VIEW 1: USERS DIRECTORY -->
+            <section id="viewUsers" class="space-y-4">
+                <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-950/80 text-slate-400 uppercase font-mono text-[10px] border-b border-slate-800">
+                                <tr>
+                                    <th class="py-3 px-4">User</th>
+                                    <th class="py-3 px-4">Role</th>
+                                    <th class="py-3 px-4">Contact</th>
+                                    <th class="py-3 px-4">City</th>
+                                    <th class="py-3 px-4">Verification</th>
+                                    <th class="py-3 px-4">Vehicle Details</th>
+                                    <th class="py-3 px-4">CNIC Document</th>
+                                    <th class="py-3 px-4">Registered</th>
+                                    <th class="py-3 px-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="usersTableBody" class="divide-y divide-slate-800/60 font-medium">
+                                <tr>
+                                    <td colspan="9" class="text-center py-12 text-slate-500">
+                                        <i class="fas fa-spinner fa-spin text-lg mb-2 block"></i>
+                                        Loading user directory from Supabase...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 2: LIVE RIDES RADAR -->
+            <section id="viewRides" class="hidden space-y-4">
+                <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-950/80 text-slate-400 uppercase font-mono text-[10px] border-b border-slate-800">
+                                <tr>
+                                    <th class="py-3 px-4">Ride ID</th>
+                                    <th class="py-3 px-4">Route</th>
+                                    <th class="py-3 px-4">Passenger</th>
+                                    <th class="py-3 px-4">Proposed Fare</th>
+                                    <th class="py-3 px-4">Category</th>
+                                    <th class="py-3 px-4">Status</th>
+                                    <th class="py-3 px-4">Bids Received</th>
+                                    <th class="py-3 px-4">Accepted Captain</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ridesTableBody" class="divide-y divide-slate-800/60 font-medium">
+                                <tr>
+                                    <td colspan="8" class="text-center py-12 text-slate-500">No active rides in feed.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 3: GOVERNMENT COMPLIANCE AUDIT LOGS -->
+            <section id="viewAudit" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Government & Regulatory Activity Trail</h3>
+                        <p class="text-xs text-slate-400">Cryptographically verifiable immutable log of all sensitive user and ride events</p>
+                    </div>
+                    <button onclick="exportAuditCsv()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-slate-300 transition flex items-center gap-1.5">
+                        <i class="fas fa-file-csv text-emerald-400"></i>
+                        <span>Export CSV</span>
+                    </button>
+                </div>
+
+                <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-950/80 text-slate-400 uppercase font-mono text-[10px] border-b border-slate-800">
+                                <tr>
+                                    <th class="py-3 px-4">Timestamp (UTC)</th>
+                                    <th class="py-3 px-4">Event Type</th>
+                                    <th class="py-3 px-4">User / Ride ID</th>
+                                    <th class="py-3 px-4">Details</th>
+                                    <th class="py-3 px-4">IP Address</th>
+                                </tr>
+                            </thead>
+                            <tbody id="auditTableBody" class="divide-y divide-slate-800/60 font-mono text-[11px]">
+                                <tr>
+                                    <td colspan="5" class="text-center py-12 text-slate-500">Loading audit trail...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- DOCUMENT & CAR PHOTO INSPECTION MODAL -->
+    <div id="inspectorModal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="glass-panel max-w-2xl w-full p-6 rounded-3xl border border-slate-700 shadow-2xl relative space-y-4 animate-scale-up">
+            <button onclick="closeInspectorModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
+                <i class="fas fa-times"></i>
+            </button>
+            <div class="flex items-center space-x-3 border-b border-slate-800 pb-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
+                    <i id="inspectIcon" class="fas fa-image"></i>
+                </div>
+                <div>
+                    <h3 id="inspectTitle" class="text-sm font-bold text-white">Document Preview</h3>
+                    <p id="inspectSubtitle" class="text-[11px] text-slate-400">Safar Verification Asset</p>
+                </div>
+            </div>
+            <div class="w-full h-96 bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center border border-slate-800">
+                <img id="inspectImage" src="" class="max-w-full max-h-full object-contain">
+            </div>
+            <div class="flex justify-between items-center pt-2">
+                <a id="inspectDownloadBtn" href="" target="_blank" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs text-white border border-slate-700 font-bold flex items-center gap-1.5">
+                    <i class="fas fa-arrow-up-right-from-square"></i> Open Original
+                </a>
+                <button onclick="closeInspectorModal()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold">
+                    Close Preview
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        let allUsers = [];
+        let allRides = [];
+        let allAuditLogs = [];
+
+        // Check authentication state
+        function getAdminToken() {
+            return sessionStorage.getItem('safar_admin_token') || '';
+        }
+
+        function checkAuth() {
+            const token = getAdminToken();
+            if (token) {
+                document.getElementById('loginBarrier').classList.add('hidden');
+                fetchAdminData();
+            } else {
+                document.getElementById('loginBarrier').classList.remove('hidden');
+            }
+        }
+
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            const keyInput = document.getElementById('adminKeyInput');
+            const errEl = document.getElementById('loginErrorMsg');
+            const btn = document.getElementById('loginBtn');
+            errEl.classList.add('hidden');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i><span>Verifying...</span>`;
+
+            try {
+                const res = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ secret_key: keyInput.value.trim() })
+                });
+                const data = await res.json();
+                if (res.ok && data.token) {
+                    sessionStorage.setItem('safar_admin_token', data.token);
+                    document.getElementById('loginBarrier').classList.add('hidden');
+                    fetchAdminData();
+                } else {
+                    errEl.innerText = data.detail || 'Authentication denied.';
+                    errEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                errEl.innerText = 'Network error connecting to operations server.';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-key"></i><span>Authenticate Access</span>`;
+            }
+        }
+
+        function adminLogout() {
+            sessionStorage.removeItem('safar_admin_token');
+            checkAuth();
+        }
+
+        function togglePasswordVis() {
+            const input = document.getElementById('adminKeyInput');
+            const icon = document.getElementById('eyeIcon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fas fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'fas fa-eye';
+            }
+        }
+
+        async function fetchAdminData() {
+            const token = getAdminToken();
+            if (!token) return;
+
+            const headers = { 'Authorization': `Bearer ${token}` };
+
+            try {
+                // 1. Fetch Stats
+                const statsRes = await fetch('/api/admin/stats', { headers });
+                if (statsRes.status === 401 || statsRes.status === 403) {
+                    adminLogout();
+                    return;
+                }
+                const stats = await statsRes.json();
+                renderStats(stats);
+
+                // 2. Fetch Users
+                const usersRes = await fetch('/api/admin/users', { headers });
+                allUsers = await usersRes.json();
+                renderUsersTable(allUsers);
+                document.getElementById('badgeUsersCount').innerText = allUsers.length;
+
+                // 3. Fetch Rides
+                const ridesRes = await fetch('/api/admin/rides', { headers });
+                const ridesObj = await ridesRes.json();
+                allRides = Object.values(ridesObj);
+                renderRidesTable(allRides);
+                document.getElementById('badgeRidesCount').innerText = allRides.length;
+
+                // 4. Fetch Audit Logs
+                const auditRes = await fetch('/api/admin/audit-logs', { headers });
+                allAuditLogs = await auditRes.json();
+                renderAuditTable(allAuditLogs);
+                document.getElementById('badgeAuditCount').innerText = allAuditLogs.length;
+
+            } catch (err) {
+                console.error('Failed to fetch admin telemetry:', err);
+            }
+        }
+
+        function renderStats(s) {
+            document.getElementById('metricLiveOnline').innerText = s.live_online_users || 0;
+            document.getElementById('headerLiveCounter').innerText = `${s.live_online_users || 0} Online`;
+            document.getElementById('metricPassengers').innerText = s.total_passengers || 0;
+            document.getElementById('metricCaptains').innerText = s.total_captains || 0;
+            document.getElementById('metricActiveRides').innerText = s.active_rides || 0;
+            document.getElementById('metricCompleted').innerText = s.completed_rides || 0;
+        }
+
+        function renderUsersTable(users) {
+            const tbody = document.getElementById('usersTableBody');
+            if (!users || users.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-500">No users match criteria.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = users.map(u => {
+                const isCaptain = u.role === 'CAPTAIN';
+                const roleBadge = isCaptain 
+                    ? `<span class="bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded font-mono font-bold text-[10px]">CAPTAIN</span>`
+                    : `<span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded font-mono font-bold text-[10px]">PASSENGER</span>`;
+
+                const emailBadge = u.email_verified 
+                    ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[10px]" title="Email Verified: ${u.email}">
+                         <i class="fas fa-envelope"></i><i class="fas fa-check text-[8px]"></i>
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/30 text-[10px]" title="Email Unverified">
+                         <i class="fas fa-envelope"></i><i class="fas fa-xmark text-[8px]"></i>
+                       </span>`;
+
+                const phoneBadge = u.phone_verified 
+                    ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[10px]" title="Phone SMS Verified: ${u.phone}">
+                         <i class="fas fa-phone"></i><i class="fas fa-check text-[8px]"></i>
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/30 text-[10px]" title="Phone SMS Unverified">
+                         <i class="fas fa-phone"></i><i class="fas fa-xmark text-[8px]"></i>
+                       </span>`;
+
+                // Parse single or multiple images/documents (supports JSON array or comma-separated)
+                function parseMediaUrls(val) {
+                    if (!val) return [];
+                    if (Array.isArray(val)) return val.filter(Boolean);
+                    if (typeof val === 'string') {
+                        const trimmed = val.trim();
+                        if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+                            try {
+                                const arr = JSON.parse(trimmed);
+                                if (Array.isArray(arr)) return arr.filter(Boolean);
+                            } catch(e) {}
+                        }
+                        if (trimmed.includes(',')) {
+                            return trimmed.split(',').map(s => s.trim()).filter(Boolean);
+                        }
+                        return trimmed ? [trimmed] : [];
+                    }
+                    return [];
+                }
+
+                // Car Photos (Single or Multiple)
+                const carImages = parseMediaUrls(u.car_image);
+                let carBtn = `<span class="text-[10px] text-slate-600">No Photo</span>`;
+                if (carImages.length === 1) {
+                    carBtn = `<button onclick="inspectAsset('${carImages[0]}', '${u.name} - ${u.vehicle}', 'Vehicle Registration Photo', 'fa-car')" class="px-2 py-1 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-flex items-center gap-1 text-[10px]">
+                         <i class="fas fa-image"></i> Car Photo
+                       </button>`;
+                } else if (carImages.length > 1) {
+                    carBtn = `<div class="flex flex-wrap gap-1">` + carImages.map((url, idx) => `
+                        <button onclick="inspectAsset('${url}', '${u.name} - Vehicle Photo ${idx + 1}', 'Vehicle Angle ${idx + 1}', 'fa-car')" class="px-1.5 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-flex items-center gap-1 text-[10px]">
+                            <i class="fas fa-image"></i> Photo ${idx + 1}
+                        </button>
+                    `).join('') + `</div>`;
+                }
+
+                // CNIC Documents (Supports Front & Back or Multiple Docs)
+                const cnicDocs = parseMediaUrls(u.cnic_image);
+                let docBtn = `<span class="text-[10px] text-slate-600">No Doc</span>`;
+                if (cnicDocs.length === 1) {
+                    docBtn = `<button onclick="inspectAsset('${cnicDocs[0]}', '${u.name} - CNIC: ${u.cnic || 'N/A'}', 'Identity Document', 'fa-id-card')" class="px-2 py-1 rounded bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 inline-flex items-center gap-1 text-[10px]">
+                         <i class="fas fa-id-card"></i> CNIC Doc
+                       </button>`;
+                } else if (cnicDocs.length === 2) {
+                    docBtn = `<div class="flex flex-wrap gap-1">
+                        <button onclick="inspectAsset('${cnicDocs[0]}', '${u.name} - CNIC Front (${u.cnic || 'N/A'})', 'Identity Document (Front)', 'fa-id-card')" class="px-1.5 py-0.5 rounded bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 inline-flex items-center gap-1 text-[10px]">
+                            <i class="fas fa-id-card"></i> Front
+                        </button>
+                        <button onclick="inspectAsset('${cnicDocs[1]}', '${u.name} - CNIC Back (${u.cnic || 'N/A'})', 'Identity Document (Back)', 'fa-id-card')" class="px-1.5 py-0.5 rounded bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 inline-flex items-center gap-1 text-[10px]">
+                            <i class="fas fa-id-card"></i> Back
+                        </button>
+                    </div>`;
+                } else if (cnicDocs.length > 2) {
+                    docBtn = `<div class="flex flex-wrap gap-1">` + cnicDocs.map((url, idx) => `
+                        <button onclick="inspectAsset('${url}', '${u.name} - CNIC Document ${idx + 1}', 'Identity Document ${idx + 1}', 'fa-id-card')" class="px-1.5 py-0.5 rounded bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 inline-flex items-center gap-1 text-[10px]">
+                            <i class="fas fa-id-card"></i> Doc ${idx + 1}
+                        </button>
+                    `).join('') + `</div>`;
+                }
+
+                const dateStr = u.created_at ? u.created_at.split('T')[0] : 'N/A';
+
+                return `
+                <tr class="hover:bg-slate-900/50 transition">
+                    <td class="py-3 px-4 flex items-center space-x-3">
+                        <img src="${u.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=80&q=80'}" class="w-8 h-8 rounded-full border border-slate-700 object-cover">
+                        <div>
+                            <div class="font-bold text-white">${u.name}</div>
+                            <div class="text-[10px] text-slate-500 font-mono">${u.id}</div>
+                        </div>
+                    </td>
+                    <td class="py-3 px-4">${roleBadge}</td>
+                    <td class="py-3 px-4">
+                        <div class="text-slate-200 font-mono text-[11px]">${u.phone}</div>
+                        <div class="text-slate-400 text-[10px]">${u.email}</div>
+                    </td>
+                    <td class="py-3 px-4 text-slate-300">${u.city || 'Lahore'}</td>
+                    <td class="py-3 px-4">
+                        <div class="flex items-center gap-1.5">
+                            ${phoneBadge}
+                            ${emailBadge}
+                        </div>
+                    </td>
+                    <td class="py-3 px-4">
+                        ${isCaptain ? `
+                            <div class="space-y-1">
+                                <div class="font-bold text-white text-xs">${u.vehicle || 'Not Specified'}</div>
+                                <div class="text-amber-400 font-mono text-[11px] font-semibold">${u.plate_number ? 'Plate: ' + u.plate_number : 'No Plate'}</div>
+                                <div class="pt-0.5">${carBtn}</div>
+                            </div>
+                        ` : '<span class="text-slate-600 font-mono">—</span>'}
+                    </td>
+                    <td class="py-3 px-4">
+                        ${isCaptain ? `
+                            <div class="space-y-1">
+                                <div class="font-mono text-slate-200 text-xs font-bold">${u.cnic || 'Not Registered'}</div>
+                                <div class="pt-0.5">${docBtn}</div>
+                            </div>
+                        ` : '<span class="text-slate-600 font-mono">—</span>'}
+                    </td>
+                    <td class="py-3 px-4 font-mono text-slate-400 text-[11px]">${dateStr}</td>
+                    <td class="py-3 px-4 text-right">
+                        <span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/20 font-mono">Active</span>
+                    </td>
+                </tr>
+                `;
+            }).join('');
+        }
+
+        function filterUsersTable() {
+            const query = (document.getElementById('userSearchInput').value || '').toLowerCase();
+            const role = document.getElementById('userRoleFilter').value;
+
+            const filtered = allUsers.filter(u => {
+                const matchesRole = role === 'ALL' || u.role === role;
+                const matchesQuery = !query || 
+                    (u.name && u.name.toLowerCase().includes(query)) ||
+                    (u.phone && u.phone.toLowerCase().includes(query)) ||
+                    (u.email && u.email.toLowerCase().includes(query)) ||
+                    (u.city && u.city.toLowerCase().includes(query)) ||
+                    (u.vehicle && u.vehicle.toLowerCase().includes(query));
+                return matchesRole && matchesQuery;
+            });
+            renderUsersTable(filtered);
+        }
+
+        function renderRidesTable(rides) {
+            const tbody = document.getElementById('ridesTableBody');
+            if (!rides || rides.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-500">No rides broadcasted yet.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rides.map(r => {
+                const orig = r.pickup?.name || r.origin?.name || 'Origin';
+                const dest = r.destination?.name || 'Destination';
+                const bidsCount = r.bids ? r.bids.length : 0;
+                const fare = r.proposed_fare || r.passenger_offer || 0;
+
+                let statusBadge = `<span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded text-[10px] font-mono">${r.status}</span>`;
+                if (r.status === 'ACCEPTED' || r.status === 'EN_ROUTE') {
+                    statusBadge = `<span class="bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 px-2 py-0.5 rounded text-[10px] font-mono">${r.status}</span>`;
+                }
+
+                return `
+                <tr class="hover:bg-slate-900/50 transition">
+                    <td class="py-3 px-4 font-mono font-bold text-amber-400">${r.id}</td>
+                    <td class="py-3 px-4 font-bold text-white">${orig} ➔ ${dest}</td>
+                    <td class="py-3 px-4">
+                        <div class="text-slate-200">${r.passenger_name}</div>
+                        <div class="text-[10px] text-slate-500 font-mono">${r.passenger_phone}</div>
+                    </td>
+                    <td class="py-3 px-4 font-black font-mono text-emerald-400">PKR ${fare}</td>
+                    <td class="py-3 px-4 font-mono text-[11px] text-slate-300">${r.vehicle_category}</td>
+                    <td class="py-3 px-4">${statusBadge}</td>
+                    <td class="py-3 px-4 font-mono text-amber-300 font-bold">${bidsCount} Bids</td>
+                    <td class="py-3 px-4 text-slate-300">
+                        ${r.accepted_bid ? `<span class="text-teal-400 font-bold">${r.accepted_bid.captain_name}</span>` : '<span class="text-slate-600">Pending</span>'}
+                    </td>
+                </tr>
+                `;
+            }).join('');
+        }
+
+        function renderAuditTable(logs) {
+            const tbody = document.getElementById('auditTableBody');
+            if (!logs || logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-8 text-slate-500">No regulatory logs recorded.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = logs.map(l => `
+                <tr class="hover:bg-slate-900/50 transition">
+                    <td class="py-2.5 px-4 text-slate-400">${l.timestamp}</td>
+                    <td class="py-2.5 px-4">
+                        <span class="text-emerald-400 bg-emerald-950 px-1.5 py-0.5 rounded border border-emerald-800">${l.event_type}</span>
+                    </td>
+                    <td class="py-2.5 px-4 text-amber-300 font-bold">${l.user_id || l.ride_id || '—'}</td>
+                    <td class="py-2.5 px-4 text-slate-300">${l.details || '—'}</td>
+                    <td class="py-2.5 px-4 text-slate-500">${l.ip_address || '127.0.0.1'}</td>
+                </tr>
+            `).join('');
+        }
+
+        function switchTab(tab) {
+            const tabs = ['users', 'rides', 'audit'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+                const view = document.getElementById(`view${t.charAt(0).toUpperCase() + t.slice(1)}`);
+                if (t === tab) {
+                    btn.className = 'px-4 py-2 rounded-xl bg-emerald-500 text-black font-extrabold text-xs transition flex items-center gap-2 shadow';
+                    view.classList.remove('hidden');
+                } else {
+                    btn.className = 'px-4 py-2 rounded-xl text-slate-400 hover:text-white font-extrabold text-xs transition flex items-center gap-2';
+                    view.classList.add('hidden');
+                }
+            });
+
+            const filterBar = document.getElementById('usersFilterToolbar');
+            if (tab === 'users') filterBar.classList.remove('hidden');
+            else filterBar.classList.add('hidden');
+        }
+
+        function inspectAsset(url, title, subtitle, icon) {
+            document.getElementById('inspectImage').src = url;
+            document.getElementById('inspectTitle').innerText = title;
+            document.getElementById('inspectSubtitle').innerText = subtitle;
+            document.getElementById('inspectIcon').className = `fas ${icon}`;
+            document.getElementById('inspectDownloadBtn').href = url;
+            document.getElementById('inspectorModal').classList.remove('hidden');
+        }
+
+        function closeInspectorModal() {
+            document.getElementById('inspectorModal').classList.add('hidden');
+        }
+
+        function exportAuditCsv() {
+            if (!allAuditLogs || allAuditLogs.length === 0) return alert('No logs to export');
+            let csv = "Timestamp,Event Type,User/Ride ID,Details,IP Address\n";
+            allAuditLogs.forEach(l => {
+                csv += `"${l.timestamp}","${l.event_type}","${l.user_id || l.ride_id || ''}","${(l.details || '').replace(/"/g, '""')}","${l.ip_address || ''}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `safar_audit_report_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+        }
+
+        // Auto-refresh telemetry every 15 seconds
+        setInterval(fetchAdminData, 15000);
+
+        // Run check on initial load
+        window.addEventListener('DOMContentLoaded', checkAuth);
+    </script>
+</body>
+</html>
+

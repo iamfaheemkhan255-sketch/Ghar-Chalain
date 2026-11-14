@@ -513,8 +513,8 @@
                             <div class="flex items-center space-x-3 pb-3 border-b border-slate-800/80">
                                 <img id="dropUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-11 h-11 rounded-full object-cover border-2 border-emerald-500">
                                 <div class="overflow-hidden">
-                                    <h4 id="dropUserName" class="text-sm font-bold text-white truncate">Faheem Khan</h4>
-                                    <p id="dropUserPhone" class="text-xs text-slate-400 font-mono truncate">+92 300 8899776</p>
+                                    <h4 id="dropUserName" class="text-sm font-bold text-white truncate">User</h4>
+                                    <p id="dropUserPhone" class="text-xs text-slate-400 font-mono truncate"></p>
                                     <span id="dropUserBadge" class="inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-full mt-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">PASSENGER</span>
                                 </div>
                             </div>
@@ -523,15 +523,15 @@
                             <div id="dropCaptainDetails" class="hidden space-y-1.5 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800 text-[11px]">
                                 <div class="flex justify-between text-slate-400">
                                     <span>Vehicle:</span>
-                                    <span id="dropVehicleName" class="text-white font-semibold">Toyota Corolla</span>
+                                    <span id="dropVehicleName" class="text-white font-semibold">Vehicle</span>
                                 </div>
                                 <div class="flex justify-between text-slate-400">
                                     <span>Plate:</span>
-                                    <span id="dropPlateNumber" class="text-amber-400 font-mono font-semibold">LEA-2024</span>
+                                    <span id="dropPlateNumber" class="text-amber-400 font-mono font-semibold">Plate</span>
                                 </div>
                                 <div class="flex justify-between text-slate-400">
                                     <span>Rating:</span>
-                                    <span id="dropCaptainRating" class="text-amber-400 font-semibold">★ 4.90</span>
+                                    <span id="dropCaptainRating" class="text-amber-400 font-semibold">★ 5.0</span>
                                 </div>
                             </div>
 
@@ -771,15 +771,15 @@
                         </div>
 
                         <!-- CAPTAIN PROFILE BANNER -->
-                        <div class="p-4 bg-slate-950 border border-slate-800 rounded-2xl flex items-center justify-between">
+                        <div id="captainRouteProfileBanner" class="p-4 bg-slate-950 border border-slate-800 rounded-2xl flex items-center justify-between">
                             <div class="flex items-center space-x-3">
-                                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80" class="w-12 h-12 rounded-2xl border-2 border-amber-400 object-cover shadow-md">
+                                <img id="captainBannerAvatar" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80" class="w-12 h-12 rounded-2xl border-2 border-amber-400 object-cover shadow-md">
                                 <div>
-                                    <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                                        Captain Tariq Khan
-                                        <span class="text-amber-400 text-xs font-semibold">★ 4.9</span>
+                                    <h4 id="captainBannerName" class="text-sm font-bold text-white flex items-center gap-2">
+                                        Captain Profile
+                                        <span id="captainBannerRating" class="text-amber-400 text-xs font-semibold">★ 5.0</span>
                                     </h4>
-                                    <p class="text-xs text-slate-400">Toyota Corolla • SE-412 • Executive AC Comfort</p>
+                                    <p id="captainBannerVehicle" class="text-xs text-slate-400">Registered Vehicle • Verified Captain</p>
                                 </div>
                             </div>
                             <span class="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full font-mono font-bold">ONLINE</span>
@@ -1938,11 +1938,11 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        captain_id: currentUser.id || "CAP-101",
-                        captain_name: currentUser.name || "Captain",
-                        captain_phone: currentUser.phone || "+92 301 5544332",
-                        vehicle: currentUser.vehicle || "Toyota Corolla (SE-412)",
-                        rating: currentUser.rating || 4.9,
+                        captain_id: currentUser ? currentUser.id : "CAP-USER",
+                        captain_name: currentUser ? currentUser.name : "Captain",
+                        captain_phone: (currentUser && currentUser.phone) ? currentUser.phone : "",
+                        vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : "Vehicle",
+                        rating: (currentUser && currentUser.rating) ? currentUser.rating : 5.0,
                         amount: amount
                     })
                 });
@@ -1989,8 +1989,8 @@
                         dest_city: d,
                         seat_price: p,
                         departure_time: t,
-                        vehicle: currentUser.vehicle || "Toyota Corolla (AC)",
-                        rating: currentUser.rating || 4.9,
+                        vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : "Car",
+                        rating: (currentUser && currentUser.rating) ? currentUser.rating : 5.0,
                         available_seats: 3
                     })
                 });
@@ -2006,21 +2006,21 @@
                 navigator.geolocation.getCurrentPosition(pos => {
                     ws.send(JSON.stringify({
                         type: 'UPDATE_CAPTAIN_LOCATION',
-                        captain_id: 'CAP-101',
-                        captain_name: 'Captain Tariq Khan',
+                        captain_id: currentUser ? currentUser.id : 'CAP-USER',
+                        captain_name: currentUser ? currentUser.name : 'Captain',
                         lat: pos.coords.latitude,
                         lng: pos.coords.longitude,
-                        vehicle: 'Toyota Corolla'
+                        vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : 'Vehicle'
                     }));
                     showToast("Live Captain GPS Transmitted!", 'fa-location-arrow');
                 }, () => {
                     ws.send(JSON.stringify({
                         type: 'UPDATE_CAPTAIN_LOCATION',
-                        captain_id: 'CAP-101',
-                        captain_name: 'Captain Tariq Khan',
+                        captain_id: currentUser ? currentUser.id : 'CAP-USER',
+                        captain_name: currentUser ? currentUser.name : 'Captain',
                         lat: 31.5204,
                         lng: 74.3587,
-                        vehicle: 'Toyota Corolla'
+                        vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : 'Vehicle'
                     }));
                     showToast("Simulated GPS Location Transmitted!", 'fa-location-arrow');
                 });
@@ -2450,6 +2450,14 @@
                 if (subnavCapt) subnavCapt.classList.remove('hidden');
                 if (subnavPass) subnavPass.classList.add('hidden');
                 switchAppTab('CAPTAIN-POST');
+
+                // Update Captain Route Posting Banner
+                const bName = document.getElementById('captainBannerName');
+                const bVeh = document.getElementById('captainBannerVehicle');
+                const bAvatar = document.getElementById('captainBannerAvatar');
+                if (bName) bName.innerHTML = `${user.name} <span class="text-amber-400 text-xs font-semibold">★ ${(user.rating || 5.0).toFixed(1)}</span>`;
+                if (bVeh) bVeh.innerText = `${user.vehicle || 'Vehicle'} • ${user.plate_number || 'Registered'} • Verified Captain`;
+                if (bAvatar && user.avatar) bAvatar.src = user.avatar;
             }
 
             // Reminder popup if user registered with an unverified email

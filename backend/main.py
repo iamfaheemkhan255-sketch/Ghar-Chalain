@@ -410,11 +410,11 @@ async def websocket_endpoint(websocket: WebSocket):
                     destination_name=data["destination_name"],
                     destination_lat=float(data["destination_lat"]),
                     destination_lng=float(data["destination_lng"]),
-                    captain_name=data.get("captain_name", "Captain Tariq Mehmood"),
-                    phone=data.get("phone", "+92 300 4455667"),
-                    vehicle=data.get("vehicle", "Toyota Corolla 2021 (SE-412)"),
+                    captain_name=data.get("captain_name", "Captain"),
+                    phone=data.get("phone", ""),
+                    vehicle=data.get("vehicle", "Vehicle"),
                     car_image=data.get("car_image"),
-                    departure_time=data.get("departure_time", "Today @ 5:00 PM"),
+                    departure_time=data.get("departure_time", "Scheduled"),
                     available_seats=int(data.get("available_seats", 3)),
                     seat_price=int(data["seat_price"]),
                     notes=data.get("notes", "")
@@ -431,12 +431,12 @@ async def websocket_endpoint(websocket: WebSocket):
                 ride_id = data["ride_id"]
                 bid = store.add_bid(
                     ride_id=ride_id,
-                    captain_name=data.get("captain_name", "Captain Tariq"),
+                    captain_name=data.get("captain_name", "Captain"),
                     captain_avatar=data.get("captain_avatar", "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80"),
-                    phone=data.get("phone", "+92 300 9988776"),
-                    vehicle=data.get("vehicle", "Toyota Corolla (SE-412)"),
-                    rating=float(data.get("rating", 4.9)),
-                    trips_count=int(data.get("trips_count", 1250)),
+                    phone=data.get("phone", ""),
+                    vehicle=data.get("vehicle", "Vehicle"),
+                    rating=float(data.get("rating", 5.0)),
+                    trips_count=int(data.get("trips_count", 0)),
                     amount=int(data["amount"]),
                     eta_mins=int(data.get("eta_mins", 5)),
                     distance_km=float(data.get("distance_km", 3.2)),
@@ -484,7 +484,7 @@ async def websocket_endpoint(websocket: WebSocket):
             # 6. CAPTAIN LIVE GPS LOCATION TRANSMISSION
             elif msg_type == "UPDATE_CAPTAIN_LOCATION":
                 c_id = data["captain_id"]
-                c_name = data.get("captain_name", "Captain Tariq")
+                c_name = data.get("captain_name", "Captain")
                 lat = float(data["lat"])
                 lng = float(data["lng"])
                 vehicle = data.get("vehicle", "Toyota Corolla")
