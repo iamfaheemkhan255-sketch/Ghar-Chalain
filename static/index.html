@@ -1608,14 +1608,14 @@
                             <i class="fas fa-rotate-right mr-1"></i> Resend Verification Code
                         </button>
                     </div>
-
-                    <!-- Invisible Recaptcha for Firebase (when live) -->
-                    <div id="recaptcha-container"></div>
                 </div>
             </div>
             </div>
         </div>
     </div>
+
+    <!-- Invisible Recaptcha for Firebase (Always present at top level) -->
+    <div id="recaptcha-container"></div>
 
     <!-- TRACKING MODAL FOR ACCEPTED RIDES -->
     <div id="trackingModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden flex items-center justify-center p-4">
@@ -2724,6 +2724,36 @@
             }
         }
 
+        function formatFirebaseError(e) {
+            let msg = e.message || String(e);
+            if (e.code === 'auth/unauthorized-domain' || (msg && msg.includes('auth/unauthorized-domain'))) {
+                return 'This domain is not authorized in Firebase! In Firebase Console -> Authentication -> Settings -> Authorized domains, add <b>127.0.0.1</b> (or browse to <a href="http://localhost:8000" class="underline text-emerald-400 font-bold">http://localhost:8000</a>).';
+            }
+            if (e.code === 'auth/quota-exceeded') {
+                return 'Daily SMS quota exceeded for today (10 SMS/day on free plan). You can add your phone as a Test Phone in Firebase Console for unlimited free logins.';
+            }
+            if (e.code === 'auth/invalid-phone-number') {
+                return 'Invalid phone number format. Please ensure phone starts with 03xx (e.g. 0313 8787255).';
+            }
+            if (e.code === 'auth/too-many-requests') {
+                return 'Too many requests. Please wait a minute before requesting another code.';
+            }
+            return msg;
+        }
+
+        async function getOrCreateRecaptchaVerifier() {
+            if (window.recaptchaVerifier) {
+                try { window.recaptchaVerifier.clear(); } catch(err) {}
+                window.recaptchaVerifier = null;
+            }
+            const container = document.getElementById('recaptcha-container');
+            if (container) container.innerHTML = '';
+            window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+                'size': 'invisible'
+            });
+            return window.recaptchaVerifier;
+        }
+
         async function sendLoginPhoneSmsOtpDirect(phone) {
             const banner = document.getElementById('loginOtpDevHelperBanner');
             const otpInput = document.getElementById('loginOtpInput');
@@ -2733,19 +2763,17 @@
             }
 
             if (window.firebaseConfig && window.firebaseConfig.apiKey) {
+                banner.innerHTML = `<span class="text-amber-400 font-semibold"><i class="fas fa-spinner fa-spin mr-1"></i> Sending SMS via Google Firebase...</span>`;
                 try {
-                    if (!window.recaptchaVerifier) {
-                        window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
-                            'size': 'invisible'
-                        });
-                    }
-                    const confirmationResult = await firebase.auth().signInWithPhoneNumber(phone, window.recaptchaVerifier);
+                    const verifier = await getOrCreateRecaptchaVerifier();
+                    const confirmationResult = await firebase.auth().signInWithPhoneNumber(phone, verifier);
                     window.firebaseConfirmationResult = confirmationResult;
-                    banner.innerHTML = `<span class="text-emerald-400 font-semibold">SMS sent via Firebase! Check your phone messages.</span>`;
+                    banner.innerHTML = `<span class="text-emerald-400 font-semibold"><i class="fas fa-check-circle mr-1"></i> SMS sent via Firebase! Check your phone messages.</span>`;
                     showToast(`Login SMS sent to ${phone}!`, 'fa-sms');
                 } catch (e) {
                     console.error('Firebase SMS error:', e);
-                    banner.innerHTML = `<span class="text-rose-400">Firebase SMS error: ${e.message || e}</span>`;
+                    const formatted = formatFirebaseError(e);
+                    banner.innerHTML = `<div class="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs text-left mt-1"><i class="fas fa-exclamation-triangle mr-1 text-rose-400"></i> ${formatted}</div>`;
                 }
             } else {
                 // Dev simulation mode
@@ -2956,19 +2984,17 @@
             }
 
             if (window.firebaseConfig && window.firebaseConfig.apiKey) {
+                banner.innerHTML = `<span class="text-amber-400 font-semibold"><i class="fas fa-spinner fa-spin mr-1"></i> Sending SMS via Google Firebase...</span>`;
                 try {
-                    if (!window.recaptchaVerifier) {
-                        window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
-                            'size': 'invisible'
-                        });
-                    }
-                    const confirmationResult = await firebase.auth().signInWithPhoneNumber(phone, window.recaptchaVerifier);
+                    const verifier = await getOrCreateRecaptchaVerifier();
+                    const confirmationResult = await firebase.auth().signInWithPhoneNumber(phone, verifier);
                     window.firebaseConfirmationResult = confirmationResult;
-                    banner.innerHTML = `<span class="text-emerald-400 font-semibold">SMS sent via Firebase! Check your phone messages.</span>`;
+                    banner.innerHTML = `<span class="text-emerald-400 font-semibold"><i class="fas fa-check-circle mr-1"></i> SMS sent via Firebase! Check your phone messages.</span>`;
                     showToast(`SMS sent to ${phone}!`, 'fa-sms');
                 } catch (e) {
                     console.error('Firebase SMS error:', e);
-                    banner.innerHTML = `<span class="text-rose-400">Firebase SMS error: ${e.message || e}</span>`;
+                    const formatted = formatFirebaseError(e);
+                    banner.innerHTML = `<div class="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs text-left mt-1"><i class="fas fa-exclamation-triangle mr-1 text-rose-400"></i> ${formatted}</div>`;
                 }
             } else {
                 // Simulation mode when Firebase credentials are not in .env yet
