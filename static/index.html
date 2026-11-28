@@ -553,6 +553,72 @@
             justify-content: center;
             font-weight: 900;
         }
+        /* ===== SUPER HD COLORS & MODERN SMOOTH ANIMATIONS ===== */
+        .svc-tab-btn,
+        .nav-tab,
+        .cat-btn,
+        button {
+            transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        }
+
+        .cat-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.12), inset 0 1px 0 #ffffff !important;
+        }
+
+        /* Smooth spring entrance when switching tabs, modules, or modals */
+        @keyframes hdFadeSlide {
+            0%   { opacity: 0; transform: translateY(10px) scale(0.99); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .tab-page:not(.hidden),
+        [id^="module-"]:not(.hidden),
+        .animate-slide-up {
+            animation: hdFadeSlide 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        }
+
+        /* Live radar pulse ring on the Live badge */
+        @keyframes livePulseRing {
+            0%   { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.65); }
+            70%  { transform: scale(1);   box-shadow: 0 0 0 7px rgba(15, 118, 110, 0); }
+            100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); }
+        }
+        #wsDot {
+            background-color: #0f766e !important;
+            animation: livePulseRing 1.8s infinite !important;
+        }
+
+        /* Live subtle shimmer on primary CTA buttons */
+        button[onclick="broadcastRide()"],
+        button[onclick="postCaptainTrip()"],
+        #btnLoginStep1,
+        #signupSubmitBtn {
+            position: relative;
+            overflow: hidden;
+        }
+        button[onclick="broadcastRide()"]::after,
+        button[onclick="postCaptainTrip()"]::after,
+        #btnLoginStep1::after,
+        #signupSubmitBtn::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -120%;
+            width: 60%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+            transition: left 0.6s ease;
+            pointer-events: none;
+        }
+        button[onclick="broadcastRide()"]:hover::after,
+        button[onclick="postCaptainTrip()"]:hover::after,
+        #btnLoginStep1:hover::after,
+        #signupSubmitBtn:hover::after {
+            left: 140%;
+        }
+
+        /* Live Bids badge subtle pulse */
+        #bidsCountBadge {
+            animation: hdFadeSlide 0.3s ease;
+        }
     </style>
 </head>
 <body class="antialiased selection:bg-emerald-500 selection:text-black overflow-x-hidden w-full">
@@ -660,6 +726,10 @@
                     <div class="shrink-0">
                         <div class="flex items-center space-x-2">
                             <span class="font-display font-black text-base sm:text-lg text-slate-900 tracking-wide whitespace-nowrap">Ghar Chalain</span>
+                            <div id="wsBadge" class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0">
+                                <span id="wsDot" class="w-2 h-2 rounded-full shrink-0"></span>
+                                <span id="wsText" class="text-slate-900 font-bold whitespace-nowrap">Live</span>
+                            </div>
                             <span id="roleHeaderBadge" class="hidden">PASSENGER</span>
                         </div>
                         <p class="text-[10px] text-slate-600 font-medium hidden lg:block whitespace-nowrap">Seat Hai? Chalo, Ghar Chalain</p>
@@ -748,17 +818,6 @@
                             </div>
                         </div>
                     </div>
-
-                    <!-- WS Signal Badge -->
-                    <div id="wsBadge" class="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-xs whitespace-nowrap shrink-0">
-                        <span id="wsDot" class="w-2 h-2 rounded-full animate-ping shrink-0"></span>
-                        <span id="wsText" class="text-slate-700 font-medium hidden sm:inline whitespace-nowrap">Connecting</span>
-                    </div>
-
-                    <!-- Sound FX Toggle (hidden on mobile, in drawer) -->
-                    <button id="soundBtn" onclick="toggleSound()" class="hidden md:flex w-8 h-8 rounded-xl items-center justify-center text-slate-900 text-xs transition active:scale-90 shrink-0" title="Toggle Audio Chimes">
-                        <i id="soundIcon" class="fas fa-volume-up"></i>
-                    </button>
 
                     <button id="themeToggleBtn" onclick="toggleTheme()" class="!hidden" aria-hidden="true"></button>
                 </div>
@@ -1926,7 +1985,7 @@
 
             ws.onopen = () => {
                 document.getElementById('wsDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-dot';
-                document.getElementById('wsText').innerText = 'Live WS';
+                document.getElementById('wsText').innerText = 'Live';
                 document.getElementById('wsBadge').className = 'flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-xs';
                 loadInitialData();
             };
