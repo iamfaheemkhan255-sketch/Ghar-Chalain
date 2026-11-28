@@ -343,24 +343,34 @@
             color: #0f172a !important;
         }
 
-        /* Raised Pills & Badges (Zero Yellow, Black Text) */
+        /* Raised Pills & Badges (Zero Yellow/Dark, Black Text) */
         .bg-emerald-500\/10,
         .bg-emerald-500\/15,
         .bg-emerald-500\/20,
+        .bg-emerald-950,
+        .bg-emerald-950\/30,
+        .bg-emerald-950\/60,
+        .bg-teal-950,
+        .bg-purple-950,
         .bg-amber-500\/10,
         .bg-amber-500\/15,
         .bg-amber-500\/20,
         .bg-amber-50,
         .bg-amber-100,
         .bg-amber-950,
+        .bg-amber-950\/30,
         .bg-cyan-500\/10,
         .bg-cyan-500\/15,
         .bg-cyan-950,
         .bg-blue-50,
+        #captainTripsCount,
         #bidsCountBadge {
-            background: #e8edf4 !important;
-            border: none !important;
-            box-shadow: 3px 3px 8px #c5cdd8, -3px -3px 8px #ffffff !important;
+            background: #eef2f6 !important;
+            border: 1px solid rgba(255, 255, 255, 0.9) !important;
+            box-shadow: 3px 3px 8px #cbd5e1, -3px -3px 8px #ffffff !important;
+            color: #0f172a !important;
+        }
+        .text-teal-300, .text-cyan-300, .text-amber-300, .text-purple-300, .text-emerald-300 {
             color: #0f172a !important;
         }
 
@@ -2039,14 +2049,14 @@
             ws.onopen = () => {
                 document.getElementById('wsDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-dot';
                 document.getElementById('wsText').innerText = 'Live';
-                document.getElementById('wsBadge').className = 'flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-xs';
+                document.getElementById('wsBadge').className = 'flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-xs whitespace-nowrap shrink-0';
                 loadInitialData();
             };
 
             ws.onclose = () => {
                 document.getElementById('wsDot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
                 document.getElementById('wsText').innerText = 'Offline';
-                document.getElementById('wsBadge').className = 'flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-rose-950/60 border border-rose-500/30 text-xs';
+                document.getElementById('wsBadge').className = 'flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-xs whitespace-nowrap shrink-0';
                 setTimeout(connectWebSocket, 3000);
             };
 
