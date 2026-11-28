@@ -35,7 +35,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("safar.main")
 
 app = FastAPI(
-    title="Safar Real-Time Ride-Sharing & Live Fare Bidding Engine",
+    title="Ghar Chalain - Real-Time Intercity Ride-Sharing & Fare Marketplace",
     description="Production Python FastAPI + WebSockets Marketplace Platform",
     version="2.3.0"
 )
@@ -62,7 +62,7 @@ DOCS_DIR.mkdir(parents=True, exist_ok=True)
 
 @app.get("/health")
 def health_check():
-    return {"status": "healthy", "service": "Safar Mobility Engine"}
+    return {"status": "healthy", "service": "Ghar Chalain Mobility Engine"}
 
 @app.get("/api/config/firebase")
 def get_firebase_config():
@@ -176,7 +176,7 @@ def auth_signup(req: SignupRequest):
         "id": user_id,
         "role": role_val,
         "name": req.name,
-        "email": clean_email or f"{user_id.lower()}@safar.pk",
+        "email": clean_email or f"{user_id.lower()}@gharchalain.com",
         "phone": clean_phone,
         "password_hash": hash_password(req.password),
         "city": req.city,
@@ -603,7 +603,7 @@ def serve_admin_portal():
                 "Expires": "0"
             }
         )
-    return HTMLResponse("<h1>Safar Operations Portal</h1><p>admin.html missing.</p>")
+    return HTMLResponse("<h1>Ghar Chalain Operations Portal</h1><p>admin.html missing.</p>")
 
 @app.get("/", response_class=HTMLResponse)
 def index():
@@ -617,4 +617,4 @@ def index():
                 "Expires": "0"
             }
         )
-    return HTMLResponse("<h1>Safar Real-Time Ride-Sharing Engine</h1><p>Frontend file missing.</p>")
+    return HTMLResponse("<h1>Ghar Chalain Real-Time Carpool Engine</h1><p>Frontend file missing.</p>")

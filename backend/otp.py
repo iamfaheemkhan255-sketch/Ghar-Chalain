@@ -17,7 +17,7 @@ SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "").strip()
 SMTP_PASS = os.getenv("SMTP_PASS", "").strip()
-SMTP_FROM = os.getenv("SMTP_FROM", "Safar Mobility <no-reply@safar.pk>").strip()
+SMTP_FROM = os.getenv("SMTP_FROM", "Ghar Chalain <no-reply@gharchalain.com>").strip()
 
 def generate_otp(length: int = 6) -> str:
     """Generate a cryptographic-grade 6-digit numeric OTP."""
@@ -89,7 +89,7 @@ def send_email_otp(to_email: str, otp_code: str) -> dict:
 
     try:
         msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"{otp_code} is your Safar Verification Code"
+        msg["Subject"] = f"{otp_code} is your Ghar Chalain Verification Code"
         msg["From"] = SMTP_FROM
         msg["To"] = clean_email
 
@@ -101,24 +101,24 @@ def send_email_otp(to_email: str, otp_code: str) -> dict:
           <style>
             body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0b0f19; margin: 0; padding: 24px; color: #f1f5f9; }}
             .card {{ max-width: 480px; margin: 0 auto; background: #131b2e; border: 1px solid #1e293b; border-radius: 20px; padding: 36px 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); text-align: center; }}
-            .brand {{ font-size: 26px; font-weight: 800; color: #10b981; letter-spacing: -0.5px; margin-bottom: 6px; }}
+            .brand {{ font-size: 26px; font-weight: 800; color: #F4A62A; letter-spacing: -0.5px; margin-bottom: 6px; }}
             .subtitle {{ font-size: 13px; color: #94a3b8; margin-bottom: 24px; text-transform: uppercase; letter-spacing: 1px; }}
-            .otp-box {{ background: #0f172a; border: 2px dashed #10b981; border-radius: 14px; padding: 18px 24px; margin: 24px 0; }}
-            .otp-code {{ font-size: 38px; font-weight: 800; letter-spacing: 8px; color: #34d399; font-family: 'SF Mono', Monaco, Consolas, monospace; }}
+            .otp-box {{ background: #0f172a; border: 2px dashed #F4A62A; border-radius: 14px; padding: 18px 24px; margin: 24px 0; }}
+            .otp-code {{ font-size: 38px; font-weight: 800; letter-spacing: 8px; color: #F4A62A; font-family: 'SF Mono', Monaco, Consolas, monospace; }}
             .note {{ font-size: 13px; color: #94a3b8; line-height: 1.6; margin-top: 16px; }}
             .footer {{ font-size: 11px; color: #64748b; margin-top: 32px; border-top: 1px solid #1e293b; padding-top: 16px; }}
           </style>
         </head>
         <body>
           <div class="card">
-            <div class="brand">SAFAR MOBILITY</div>
-            <div class="subtitle">Intercity Ride-Sharing & Live Bidding</div>
+            <div class="brand">GHAR CHALAIN</div>
+            <div class="subtitle">Seat Hai? Chalo, Ghar Chalain.</div>
             <p style="font-size: 15px; color: #cbd5e1; margin-bottom: 8px;">Your verification code is ready</p>
             <div class="otp-box">
               <span class="otp-code">{otp_code}</span>
             </div>
             <p class="note">This code will expire in <strong>10 minutes</strong>.<br>If you did not request this code, you can safely ignore this email.</p>
-            <div class="footer">Safar Mobility Technologies • National Highway & Motorway Intercity Network</div>
+            <div class="footer">Ghar Chalain Technologies • National Intercity Carpool Network</div>
           </div>
         </body>
         </html>
