@@ -163,18 +163,43 @@
             padding: 5px !important;
         }
 
-        /* Active Nav Tab Pill (Raised Neumorphic) */
+        /* Active Top Nav Tab Pill (High-Contrast Dark Ink -> Teal, Zero Blue/Yellow) */
         #desktopServiceNav .svc-tab-btn.bg-emerald-500,
-        #desktopServiceNav .svc-tab-btn[style*="linear-gradient"],
+        #desktopServiceNav .svc-tab-btn[style*="linear-gradient"] {
+            background: linear-gradient(135deg, #14323B 0%, #0f766e 100%) !important;
+            color: #ffffff !important;
+            border: none !important;
+            border-radius: 9999px !important;
+            box-shadow: 5px 5px 14px #bec8d4, -3px -3px 10px #ffffff !important;
+            font-weight: 800 !important;
+        }
+        #desktopServiceNav .svc-tab-btn.bg-emerald-500 *,
+        #desktopServiceNav .svc-tab-btn[style*="linear-gradient"] * {
+            color: #ffffff !important;
+        }
+
+        /* Active Subnav Tab Pill (Crisp Bottom Accent, Black Text) */
         .nav-tab.bg-amber-100,
         .nav-tab.bg-emerald-500\/20,
         .nav-tab.bg-amber-500\/20 {
             background: #e8edf4 !important;
             color: #0f172a !important;
             border: none !important;
+            border-bottom: 3px solid #0f766e !important;
             border-radius: 15px !important;
             box-shadow: 5px 5px 12px #c5cdd8, -5px -5px 12px #ffffff !important;
             font-weight: 800 !important;
+        }
+        .nav-tab.bg-amber-100 *,
+        .nav-tab.bg-emerald-500\/20 *,
+        .nav-tab.bg-amber-500\/20 * {
+            color: #0f172a !important;
+        }
+
+        /* Selected Vehicle Category Card */
+        .cat-btn.glass-card-glow {
+            border: 2px solid #0f766e !important;
+            box-shadow: inset 3px 3px 8px #c5cdd8, inset -3px -3px 8px #ffffff, 0 0 0 3px rgba(15, 118, 110, 0.12) !important;
         }
 
         .svc-tab-btn,
@@ -209,8 +234,8 @@
             color: #64748b !important;
         }
 
-        /* Primary CTA Buttons (Teal -> Cyan, Zero Yellow) */
-        button.bg-emerald-500,
+        /* Primary CTA Buttons (Dark Ink -> Deep Teal, Zero Blue/Yellow) */
+        button.bg-emerald-500:not(.svc-tab-btn),
         #btnLoginStep1,
         #signupSubmitBtn,
         #loginTriggerBtn,
@@ -218,7 +243,7 @@
         #btnCompleteLogin,
         #btnCompleteSignup,
         #drawerSignInBtn {
-            background: linear-gradient(135deg, #0f766e 0%, #0e7490 100%) !important;
+            background: linear-gradient(135deg, #14323B 0%, #0f766e 100%) !important;
             color: #ffffff !important;
             border: none !important;
             border-radius: 18px !important;
@@ -227,17 +252,17 @@
             transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
 
-        button.bg-emerald-500:hover,
+        button.bg-emerald-500:not(.svc-tab-btn):hover,
         #btnLoginStep1:hover,
         #signupSubmitBtn:hover,
         #loginTriggerBtn:hover,
         #postRideBtn:hover {
-            background: linear-gradient(135deg, #115e59 0%, #155e75 100%) !important;
+            background: linear-gradient(135deg, #1c4552 0%, #115e59 100%) !important;
             transform: translateY(-1.5px) !important;
             box-shadow: 8px 8px 20px #bec8d4, -5px -5px 15px #ffffff !important;
         }
 
-        button.bg-emerald-500 *,
+        button.bg-emerald-500:not(.svc-tab-btn) *,
         #btnLoginStep1 *,
         #signupSubmitBtn *,
         #loginTriggerBtn *,
@@ -621,7 +646,7 @@
                     <img src="/static/logo.svg" alt="Ghar Chalain" class="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl shadow-md cursor-pointer active:scale-95 transition">
                     <div>
                         <div class="flex items-center space-x-2">
-                            <span class="font-display font-black text-lg sm:text-xl text-slate-900 tracking-wide">Ghar Chalain</span>
+                            <span class="font-display font-black text-lg sm:text-xl text-slate-900 tracking-wide whitespace-nowrap">Ghar Chalain</span>
                             <span id="roleHeaderBadge" class="hidden text-[10px] sm:text-xs px-2 sm:px-3 py-0.5 rounded-full font-mono font-bold text-slate-900">
                                 PASSENGER
                             </span>
