@@ -633,25 +633,25 @@
     <div id="mainRootWrapper" class="min-h-screen flex flex-col justify-start overflow-x-hidden w-full" style="background-color:#e8edf4;">
 
         <!-- TOP WEBSITE GLOBAL HEADER & NAVIGATION -->
-        <header class="sticky top-0 z-40 backdrop-blur-xl px-3 sm:px-8 py-3" style="background:rgba(232,237,244,0.92);">
-            <div class="max-w-7xl mx-auto flex items-center justify-between">
+        <header class="sticky top-0 z-40 backdrop-blur-xl px-3 sm:px-6 py-3" style="background:rgba(232,237,244,0.92);">
+            <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
                 
                 <!-- BRAND LOGO, MOBILE HAMBURGER & TITLE -->
-                <div class="flex items-center space-x-2.5 sm:space-x-4">
+                <div class="flex items-center space-x-2.5 sm:space-x-3 shrink-0">
                     <!-- Mobile Hamburger Button -->
                     <button onclick="toggleMobileDrawer(true)" class="md:hidden w-9 h-9 rounded-xl flex items-center justify-center text-slate-900 transition active:scale-90" style="background:#e8edf4;box-shadow:4px 4px 10px #c5cdd8,-4px -4px 10px #ffffff;" aria-label="Open Navigation Menu">
                         <i class="fas fa-bars text-sm"></i>
                     </button>
 
-                    <img src="/static/logo.svg" alt="Ghar Chalain" class="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl shadow-md cursor-pointer active:scale-95 transition">
-                    <div>
+                    <img src="/static/logo.svg" alt="Ghar Chalain" class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl shadow-md cursor-pointer active:scale-95 transition shrink-0">
+                    <div class="shrink-0">
                         <div class="flex items-center space-x-2">
-                            <span class="font-display font-black text-lg sm:text-xl text-slate-900 tracking-wide whitespace-nowrap">Ghar Chalain</span>
-                            <span id="roleHeaderBadge" class="hidden text-[10px] sm:text-xs px-2 sm:px-3 py-0.5 rounded-full font-mono font-bold text-slate-900">
+                            <span class="font-display font-black text-base sm:text-lg text-slate-900 tracking-wide whitespace-nowrap">Ghar Chalain</span>
+                            <span id="roleHeaderBadge" class="hidden xl:inline-block text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold text-slate-900">
                                 PASSENGER
                             </span>
                         </div>
-                        <p class="text-xs text-slate-600 font-medium hidden sm:block">Seat Hai? Chalo, Ghar Chalain • Intercity Carpool</p>
+                        <p class="text-[11px] text-slate-600 font-medium hidden lg:block whitespace-nowrap">Seat Hai? Chalo, Ghar Chalain</p>
                     </div>
                 </div>
 
@@ -867,9 +867,9 @@
                         </div>
 
                         <!-- BROADCAST ACTION BUTTON -->
-                        <button onclick="broadcastRide()" class="w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 hover:from-emerald-400 hover:to-cyan-300 text-black font-black py-4 rounded-2xl shadow-xl shadow-emerald-500/20 text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base">
-                            <i class="fas fa-paper-plane"></i>
-                            <span>Broadcast Fare Request</span>
+                        <button onclick="broadcastRide()" class="w-full font-black py-4 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;box-shadow:6px 6px 16px #bec8d4,-4px -4px 12px #ffffff;">
+                            <i class="fas fa-paper-plane" style="color:#ffffff !important;"></i>
+                            <span style="color:#ffffff !important;">Broadcast Fare Request</span>
                         </button>
                     </div>
 
@@ -1011,9 +1011,9 @@
                         </div>
 
                         <!-- PUBLISH ACTION BUTTON -->
-                        <button onclick="postCaptainTrip()" class="w-full bg-gradient-to-r from-amber-500 via-yellow-400 to-orange-400 hover:from-amber-400 hover:to-orange-300 text-black font-black py-4 rounded-2xl shadow-xl shadow-amber-500/20 text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base">
-                            <i class="fas fa-plus-circle"></i>
-                            <span>Publish Scheduled Route</span>
+                        <button onclick="postCaptainTrip()" class="w-full font-black py-4 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;box-shadow:6px 6px 16px #bec8d4,-4px -4px 12px #ffffff;">
+                            <i class="fas fa-plus-circle" style="color:#ffffff !important;"></i>
+                            <span style="color:#ffffff !important;">Publish Scheduled Route</span>
                         </button>
                     </div>
 
