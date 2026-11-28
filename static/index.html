@@ -99,16 +99,16 @@
         }
 
         html, html.light, body, #mainRootWrapper {
-            background-color: #eef3f7 !important;
+            background-color: #eef2f6 !important;
             background-image:
-                radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.09) 0%, transparent 420px),
-                radial-gradient(circle at 88% 18%, rgba(13, 148, 136, 0.08) 0%, transparent 450px),
-                radial-gradient(circle at 50% 90%, rgba(255, 255, 255, 0.9) 0%, transparent 550px) !important;
+                radial-gradient(circle at 15% 15%, rgba(255, 255, 255, 0.85) 0%, transparent 480px),
+                radial-gradient(circle at 85% 85%, rgba(20, 50, 59, 0.04) 0%, transparent 500px) !important;
             background-attachment: fixed !important;
             color: #0f172a !important;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif !important;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
         }
 
         /* Never show role badge beside brand logo */
@@ -175,14 +175,14 @@
             padding: 5px !important;
         }
 
-        /* Active Top Nav Tab Pill (Shiny Emerald-Teal, Zero Blue/Yellow) */
+        /* Active Top Nav Tab Pill (Dark Ink -> Deep Teal, Crisp & Clear) */
         #desktopServiceNav .svc-tab-btn.bg-emerald-500,
         #desktopServiceNav .svc-tab-btn[style*="linear-gradient"] {
-            background: linear-gradient(135deg, #0d9488 0%, #10b981 100%) !important;
+            background: linear-gradient(135deg, #14323B 0%, #0f766e 100%) !important;
             color: #ffffff !important;
             border: none !important;
             border-radius: 9999px !important;
-            box-shadow: 0 6px 16px -2px rgba(13, 148, 136, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+            box-shadow: 0 6px 16px -2px rgba(20, 50, 59, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
             font-weight: 800 !important;
         }
         #desktopServiceNav .svc-tab-btn.bg-emerald-500 *,
@@ -190,14 +190,14 @@
             color: #ffffff !important;
         }
 
-        /* Active Subnav Tab Pill (Crisp Emerald-Teal Bottom Accent, Black Text) */
+        /* Active Subnav Tab Pill (Crisp Deep Teal Bottom Accent, Black Text) */
         .nav-tab.bg-amber-100,
         .nav-tab.bg-emerald-500\/20,
         .nav-tab.bg-amber-500\/20 {
             background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%) !important;
             color: #0f172a !important;
             border: 1px solid rgba(255, 255, 255, 0.95) !important;
-            border-bottom: 3px solid #0d9488 !important;
+            border-bottom: 3px solid #0f766e !important;
             border-radius: 15px !important;
             box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.1) !important;
             font-weight: 800 !important;
@@ -210,9 +210,9 @@
 
         /* Selected Vehicle Category Card */
         .cat-btn.glass-card-glow {
-            background: linear-gradient(145deg, #ffffff 0%, #ecfdf5 100%) !important;
-            border: 2px solid #0d9488 !important;
-            box-shadow: 0 8px 20px -4px rgba(13, 148, 136, 0.2), inset 0 1px 0 #ffffff !important;
+            background: linear-gradient(145deg, #ffffff 0%, #f0f7f6 100%) !important;
+            border: 2px solid #0f766e !important;
+            box-shadow: 0 8px 20px -4px rgba(20, 50, 59, 0.14), inset 0 1px 0 #ffffff !important;
         }
 
         .svc-tab-btn,
@@ -247,7 +247,7 @@
             color: #64748b !important;
         }
 
-        /* Primary CTA Buttons (Shiny Emerald-Teal Gloss, Zero Blue/Yellow) */
+        /* Primary CTA Buttons (Dark Ink -> Deep Teal Gloss) */
         button.bg-emerald-500:not(.svc-tab-btn),
         #btnLoginStep1,
         #signupSubmitBtn,
@@ -256,12 +256,12 @@
         #btnCompleteLogin,
         #btnCompleteSignup,
         #drawerSignInBtn {
-            background: linear-gradient(135deg, #0d9488 0%, #10b981 100%) !important;
+            background: linear-gradient(135deg, #14323B 0%, #0f766e 100%) !important;
             color: #ffffff !important;
             border: none !important;
             border-radius: 18px !important;
             font-weight: 800 !important;
-            box-shadow: 0 10px 24px -4px rgba(13, 148, 136, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+            box-shadow: 0 10px 24px -4px rgba(20, 50, 59, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
             transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
 
@@ -270,9 +270,9 @@
         #signupSubmitBtn:hover,
         #loginTriggerBtn:hover,
         #postRideBtn:hover {
-            background: linear-gradient(135deg, #0f766e 0%, #059669 100%) !important;
+            background: linear-gradient(135deg, #1b4350 0%, #115e59 100%) !important;
             transform: translateY(-1.5px) !important;
-            box-shadow: 0 14px 28px -4px rgba(13, 148, 136, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+            box-shadow: 0 14px 28px -4px rgba(20, 50, 59, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
         }
 
         button.bg-emerald-500:not(.svc-tab-btn) *,
@@ -878,7 +878,7 @@
                         </div>
 
                         <!-- BROADCAST ACTION BUTTON -->
-                        <button onclick="broadcastRide()" class="w-full font-black py-3 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-sm" style="background:linear-gradient(135deg,#0d9488 0%,#10b981 100%);color:#ffffff;box-shadow:0 10px 24px -4px rgba(13,148,136,0.42),inset 0 1px 0 rgba(255,255,255,0.35);">
+                        <button onclick="broadcastRide()" class="w-full font-black py-3 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-sm" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;box-shadow:0 10px 24px -4px rgba(20,50,59,0.34),inset 0 1px 0 rgba(255,255,255,0.25);">
                             <i class="fas fa-paper-plane" style="color:#ffffff !important;"></i>
                             <span style="color:#ffffff !important;">Broadcast Fare Request</span>
                         </button>
@@ -1022,7 +1022,7 @@
                         </div>
 
                         <!-- PUBLISH ACTION BUTTON -->
-                        <button onclick="postCaptainTrip()" class="w-full font-black py-3.5 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base" style="background:linear-gradient(135deg,#0d9488 0%,#10b981 100%);color:#ffffff;box-shadow:0 10px 24px -4px rgba(13,148,136,0.42),inset 0 1px 0 rgba(255,255,255,0.35);">
+                        <button onclick="postCaptainTrip()" class="w-full font-black py-3.5 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;box-shadow:0 10px 24px -4px rgba(20,50,59,0.34),inset 0 1px 0 rgba(255,255,255,0.25);">
                             <i class="fas fa-plus-circle" style="color:#ffffff !important;"></i>
                             <span style="color:#ffffff !important;">Publish Scheduled Route</span>
                         </button>
