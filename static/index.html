@@ -9,17 +9,12 @@
     <title>Ghar Chalain - Seat Hai? Chalo, Ghar Chalain</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 
-    <!-- Theme Initializer (Defaults to Light, remembers preference) -->
+    <!-- Theme Initializer (Apple/Mac White Premium Theme) -->
     <script>
         (function() {
-            const savedTheme = localStorage.getItem('safar_theme') || 'light';
-            if (savedTheme === 'dark') {
-                document.documentElement.classList.add('dark');
-                document.documentElement.classList.remove('light');
-            } else {
-                document.documentElement.classList.remove('dark');
-                document.documentElement.classList.add('light');
-            }
+            document.documentElement.classList.add('light');
+            document.documentElement.classList.remove('dark');
+            localStorage.setItem('safar_theme', 'light');
         })();
     </script>
     
@@ -86,258 +81,525 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <style>
-        /* Base Dark Theme (Default CSS Variables) */
-        body {
-            background-color: #080c14;
-            color: #f8fafc;
-            font-family: 'Inter', sans-serif;
-            min-height: 100vh;
-            transition: background-color 0.2s ease, color 0.2s ease;
-        }
-        .glass-card {
-            background: rgba(15, 23, 42, 0.8);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 1.25rem;
-        }
-        .glass-card-glow {
-            background: rgba(15, 23, 42, 0.9);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(16, 185, 129, 0.35);
-            box-shadow: 0 0 25px rgba(16, 185, 129, 0.12);
-        }
-        .glass-card-amber {
-            background: rgba(15, 23, 42, 0.9);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(245, 158, 11, 0.35);
-            box-shadow: 0 0 25px rgba(245, 158, 11, 0.12);
-        }
-        .pulse-dot {
-            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-            animation: pulse-dot 2s infinite;
-        }
-        @keyframes pulse-dot {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-        }
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-
         /* ========================================================
-           LIGHT MODE STYLES (CLEAN, BRIGHT & CONTEMPORARY)
+           APPLE / macOS PREMIUM WHITE DESIGN SYSTEM
+           (Neumorphic, Clean, Floating Surfaces, Soft Depth)
            ======================================================== */
-        html.light body {
-            background-color: #f8fafc !important;
+        html, html.light, body {
+            background-color: #f1f4f9 !important;
             color: #0f172a !important;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif !important;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
 
-        html.light #mainRootWrapper {
-            background: radial-gradient(ellipse at top, #eef2f6 0%, #f8fafc 50%, #ffffff 100%) !important;
+        /* Ambient Apple background with floating soft luminous highlights */
+        body, html.light body, #mainRootWrapper {
+            background-color: #f1f4f9 !important;
+            background-image: 
+                radial-gradient(circle at 10% 15%, rgba(244, 166, 42, 0.08) 0%, transparent 400px),
+                radial-gradient(circle at 90% 20%, rgba(59, 130, 246, 0.07) 0%, transparent 450px),
+                radial-gradient(circle at 50% 85%, rgba(16, 185, 129, 0.06) 0%, transparent 500px),
+                radial-gradient(circle at 75% 60%, rgba(139, 92, 246, 0.05) 0%, transparent 400px) !important;
+            background-attachment: fixed !important;
+            min-height: 100vh;
         }
 
-        html.light header {
-            background: rgba(255, 255, 255, 0.92) !important;
-            border-bottom: 1px solid #e2e8f0 !important;
-            box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05) !important;
+        /* macOS Frosted Header */
+        header {
+            background: rgba(255, 255, 255, 0.88) !important;
+            backdrop-filter: blur(24px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+            border-bottom: 1px solid rgba(226, 232, 240, 0.85) !important;
+            box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.02) !important;
         }
 
-        html.light footer {
-            background-color: #f8fafc !important;
-            border-color: #e2e8f0 !important;
-        }
-
-        html.light .glass-card {
+        /* macOS Floating Cards & Panels */
+        .glass-card,
+        .glass-card-glow,
+        .glass-card-amber,
+        .info-grid-card {
             background: #ffffff !important;
-            border: 1px solid #e2e8f0 !important;
-            box-shadow: 0 4px 15px -1px rgba(0, 0, 0, 0.04), 0 2px 6px -2px rgba(0, 0, 0, 0.02) !important;
+            border: 1px solid rgba(226, 232, 240, 0.9) !important;
+            border-radius: 1.5rem !important;
+            box-shadow: 
+                0 12px 30px -4px rgba(0, 0, 0, 0.04),
+                0 4px 12px -2px rgba(0, 0, 0, 0.02),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
 
-        html.light .glass-card-glow {
-            background: #ffffff !important;
-            border: 1.5px solid rgba(16, 185, 129, 0.45) !important;
-            box-shadow: 0 10px 25px -4px rgba(16, 185, 129, 0.12), 0 4px 6px -2px rgba(0, 0, 0, 0.03) !important;
+        .glass-card-glow {
+            border: 1.5px solid rgba(244, 166, 42, 0.45) !important;
+            box-shadow: 
+                0 15px 35px -5px rgba(244, 166, 42, 0.12),
+                0 6px 15px -2px rgba(0, 0, 0, 0.03),
+                inset 0 1px 0 rgba(255, 255, 255, 1) !important;
         }
 
-        html.light .glass-card-amber {
-            background: #ffffff !important;
-            border: 1.5px solid rgba(245, 158, 11, 0.45) !important;
-            box-shadow: 0 10px 25px -4px rgba(245, 158, 11, 0.12), 0 4px 6px -2px rgba(0, 0, 0, 0.03) !important;
+        .glass-card-amber {
+            border: 1.5px solid rgba(244, 166, 42, 0.5) !important;
+            box-shadow: 
+                0 15px 35px -5px rgba(244, 166, 42, 0.15),
+                0 6px 15px -2px rgba(0, 0, 0, 0.03),
+                inset 0 1px 0 rgba(255, 255, 255, 1) !important;
         }
 
-        /* Light Mode Surface Containers */
-        html.light .bg-slate-950,
-        html.light .bg-slate-950\/90,
-        html.light .bg-slate-950\/95 {
+        /* macOS Surface Containers */
+        .bg-slate-950,
+        .bg-slate-950\/90,
+        .bg-slate-950\/95,
+        .bg-slate-900,
+        .bg-slate-900\/80,
+        .bg-slate-900\/90,
+        .bg-slate-900\/60,
+        .bg-slate-900\/40,
+        .bg-slate-900\/50,
+        .bg-black,
+        .bg-black\/50,
+        .bg-black\/40 {
             background-color: #ffffff !important;
             border-color: #e2e8f0 !important;
         }
 
-        html.light .bg-slate-900,
-        html.light .bg-slate-900\/80,
-        html.light .bg-slate-900\/90,
-        html.light .bg-slate-900\/60 {
+        /* Secondary subtle surface */
+        .bg-slate-900\/30,
+        .bg-slate-800\/40,
+        .bg-slate-800\/50,
+        .bg-slate-800\/60,
+        #desktopServiceNav,
+        #subnav-PASSENGER,
+        #subnav-CAPTAIN {
             background-color: #f1f5f9 !important;
             border-color: #e2e8f0 !important;
         }
 
-        html.light .bg-black,
-        html.light .bg-black\/50,
-        html.light .bg-black\/40 {
+        /* Inset Neumorphic Input Fields (Exact match to the user photo) */
+        input,
+        select,
+        textarea {
             background-color: #f8fafc !important;
-            border-color: #e2e8f0 !important;
-        }
-
-        /* Light Mode Typography */
-        html.light .text-white {
             color: #0f172a !important;
-        }
-        html.light .text-slate-200,
-        html.light .text-slate-300 {
-            color: #334155 !important;
-        }
-        html.light .text-slate-400,
-        html.light .text-slate-500 {
-            color: #64748b !important;
+            border: 1.5px solid #e2e8f0 !important;
+            border-radius: 14px !important;
+            box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.03) !important;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
 
-        /* Light Mode Borders */
-        html.light .border-slate-800,
-        html.light .border-slate-800\/80,
-        html.light .border-slate-700,
-        html.light .border-slate-700\/80,
-        html.light .border-slate-900 {
-            border-color: #e2e8f0 !important;
+        input:focus,
+        select:focus,
+        textarea:focus {
+            background-color: #ffffff !important;
+            border-color: #F4A62A !important;
+            box-shadow: 
+                0 0 0 3.5px rgba(244, 166, 42, 0.18),
+                inset 0 1px 2px 0 rgba(0, 0, 0, 0.01) !important;
+            outline: none !important;
         }
 
-        /* Light Mode Inputs, Selects & Textareas */
-        html.light input,
-        html.light select,
-        html.light textarea {
-            background-color: #ffffff !important;
-            color: #0f172a !important;
-            border-color: #cbd5e1 !important;
-        }
-        html.light input:focus,
-        html.light select:focus,
-        html.light textarea:focus {
-            border-color: #10b981 !important;
-            background-color: #ffffff !important;
-            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15) !important;
-        }
-        html.light input::placeholder,
-        html.light textarea::placeholder {
+        input::placeholder,
+        textarea::placeholder {
             color: #94a3b8 !important;
         }
 
-        /* Light Mode Pill Badges */
-        html.light .bg-emerald-950,
-        html.light .bg-emerald-950\/30,
-        html.light .bg-emerald-950\/60 {
+        /* Primary Action Buttons (Mac Pill / Smooth Depth) */
+        button.bg-emerald-500,
+        #btnLoginStep1,
+        #signupSubmitBtn,
+        #loginTriggerBtn,
+        #postRideBtn,
+        #btnCompleteLogin,
+        #btnCompleteSignup {
+            background: linear-gradient(135deg, #F4A62A 0%, #e08b14 100%) !important;
+            color: #ffffff !important;
+            border: none !important;
+            border-radius: 14px !important;
+            font-weight: 800 !important;
+            box-shadow: 0 8px 20px -4px rgba(244, 166, 42, 0.42) !important;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        }
+
+        button.bg-emerald-500:hover,
+        #btnLoginStep1:hover,
+        #signupSubmitBtn:hover,
+        #loginTriggerBtn:hover,
+        #postRideBtn:hover {
+            transform: translateY(-1.5px) !important;
+            box-shadow: 0 12px 26px -4px rgba(244, 166, 42, 0.52) !important;
+        }
+
+        /* Clean Mac Typography */
+        h1, h2, h3, h4, h5, h6,
+        .text-white {
+            color: #0f172a !important;
+            letter-spacing: -0.02em !important;
+        }
+
+        p, span, label,
+        .text-slate-200,
+        .text-slate-300 {
+            color: #334155 !important;
+        }
+
+        .text-slate-400,
+        .text-slate-500 {
+            color: #64748b !important;
+        }
+
+        /* Accent text colors */
+        .text-emerald-400 { color: #059669 !important; }
+        .text-amber-400 { color: #d97706 !important; }
+        .text-cyan-400 { color: #0284c7 !important; }
+        .text-purple-400 { color: #7c3aed !important; }
+        .text-teal-400 { color: #0d9488 !important; }
+        .text-rose-400, .text-rose-500 { color: #e11d48 !important; }
+
+        /* Borders across the board */
+        .border-slate-800,
+        .border-slate-800\/80,
+        .border-slate-800\/90,
+        .border-slate-700,
+        .border-slate-700\/80,
+        .border-slate-900 {
+            border-color: #e2e8f0 !important;
+        }
+
+        /* Modals & Overlays (No overlapping, smooth backdrop blur) */
+        #authModal,
+        #trackingModal,
+        #legalModal {
+            background-color: rgba(15, 23, 42, 0.4) !important;
+            backdrop-filter: blur(14px) !important;
+            -webkit-backdrop-filter: blur(14px) !important;
+            z-index: 50 !important;
+        }
+
+        #authModal .glass-card-glow,
+        #trackingModal .glass-card {
+            background: #ffffff !important;
+            border: 1px solid rgba(226, 232, 240, 0.95) !important;
+            border-radius: 28px !important;
+            box-shadow: 
+                0 25px 60px -15px rgba(0, 0, 0, 0.15),
+                0 0 1px 1px rgba(0, 0, 0, 0.05) !important;
+        }
+
+        /* Auth Left Branding Panel (Mac Cream/Soft Grey) */
+        #authModal .md\:w-5\/12 {
+            background: linear-gradient(155deg, #fbfcfe 0%, #f1f5f9 60%, #fffbeb 100%) !important;
+            border-right: 1px solid #e2e8f0 !important;
+        }
+
+        /* Dropdowns & Popovers */
+        #profileDropdown {
+            background-color: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 20px !important;
+            box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+            z-index: 50 !important;
+        }
+
+        /* Mobile Drawer */
+        #mobileDrawer {
+            background-color: #ffffff !important;
+            border-right: 1px solid #e2e8f0 !important;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25) !important;
+        }
+
+        /* Pill badges */
+        .bg-emerald-500\/10,
+        .bg-emerald-500\/15,
+        .bg-emerald-500\/20 {
             background-color: #ecfdf5 !important;
             border-color: #a7f3d0 !important;
             color: #047857 !important;
         }
-        html.light .bg-amber-950,
-        html.light .bg-amber-950\/30,
-        html.light .bg-amber-950\/50 {
+
+        .bg-amber-500\/10,
+        .bg-amber-500\/15,
+        .bg-amber-500\/20 {
             background-color: #fffbeb !important;
             border-color: #fde68a !important;
             color: #b45309 !important;
         }
-        html.light .bg-teal-950 {
-            background-color: #f0fdfa !important;
-            border-color: #99f6e4 !important;
-            color: #0f766e !important;
+
+        .bg-cyan-500\/10,
+        .bg-cyan-500\/15 {
+            background-color: #f0f9ff !important;
+            border-color: #bae6fd !important;
+            color: #0369a1 !important;
         }
-        html.light .bg-rose-950\/60,
-        html.light .bg-rose-950 {
+
+        .bg-rose-500\/10,
+        .bg-rose-500\/15,
+        .bg-rose-500\/20 {
             background-color: #fff1f2 !important;
             border-color: #fecdd3 !important;
             color: #be123c !important;
         }
 
-        /* Modals & Popovers in Light Mode */
-        html.light #authModal,
-        html.light #trackingModal {
-            background-color: rgba(15, 23, 42, 0.5) !important;
+        /* Footer in Mac White */
+        footer {
+            background-color: #ffffff !important;
+            border-top: 1px solid #e2e8f0 !important;
         }
-        html.light #profileDropdown {
+        footer p, footer span, footer a {
+            color: #64748b !important;
+        }
+
+        /* Ensure clean alignment & no overlaps */
+        .svc-tab-btn,
+        .nav-tab {
+            white-space: nowrap !important;
+        }
+
+        .pulse-dot {
+            box-shadow: 0 0 0 0 rgba(244, 166, 42, 0.7);
+            animation: pulse-dot 2s infinite;
+        }
+        @keyframes pulse-dot {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(244, 166, 42, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(244, 166, 42, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(244, 166, 42, 0); }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+        /* Dark mode toggle disabled */
+        #themeToggleBtn, #drawerThemeToggleBtn {
+            display: none !important;
+        }
+
+        /* ===== COMPREHENSIVE LIGHT MODE FIX: Remaining dark inline classes ===== */
+
+        /* All dark slate surfaces → clean white */
+        .bg-slate-800, .bg-slate-800\/40, .bg-slate-800\/50, .bg-slate-800\/60,
+        .bg-slate-800\/70, .bg-slate-800\/80, .bg-slate-900\/80, .bg-slate-900\/90,
+        .bg-slate-950, .bg-slate-950\/95, .bg-slate-950\/90 {
+            background-color: #f8fafc !important;
+        }
+
+        /* Subnav border in light mode */
+        .border-slate-800\/80 {
+            border-color: #e2e8f0 !important;
+        }
+
+        /* Signup captain fields — fix dark backgrounds on inputs */
+        #signupCaptainFields input,
+        #signupCaptainFields select {
+            background-color: #f8fafc !important;
+            color: #0f172a !important;
+            border: 1.5px solid #e2e8f0 !important;
+        }
+
+        /* Role radio cards — white in light mode */
+        .peer-checked\:border-emerald-500 ~ div,
+        label:has(input[name="signupRole"]) div {
             background-color: #ffffff !important;
             border-color: #e2e8f0 !important;
-            box-shadow: 0 20px 40px -4px rgba(0, 0, 0, 0.12) !important;
-        }
-
-        /* Hover transitions */
-        html.light .svc-tab-btn.text-slate-400:hover,
-        html.light .nav-tab.text-slate-400:hover {
-            color: #0f172a !important;
-            background-color: #e2e8f0 !important;
-        }
-
-        /* Professional Typography & Layout Fixes */
-        html.light h1, html.light h2, html.light h3, html.light h4, html.light h5, html.light h6 {
             color: #0f172a !important;
         }
-        html.light p {
+
+        /* Captain fields section header */
+        #signupCaptainFields {
+            border-top-color: #e2e8f0 !important;
+        }
+
+        /* Profile dropdown → white card */
+        #profileDropdown { color: #0f172a !important; }
+        #profileDropdown .bg-slate-900\/60 {
+            background-color: #f1f5f9 !important;
+        }
+
+        /* Mobile drawer → clean white surfaces */
+        #mobileDrawer .bg-slate-900,
+        #mobileDrawer .bg-slate-900\/40,
+        #mobileDrawer .bg-slate-900\/60 {
+            background-color: #f8fafc !important;
+        }
+        #mobileDrawer .text-white,
+        #mobileDrawer h3, #mobileDrawer h4 {
+            color: #0f172a !important;
+        }
+        #mobileDrawer .text-slate-300,
+        #mobileDrawer .text-slate-400 {
+            color: #64748b !important;
+        }
+        #mobileDrawer .text-amber-400 { color: #d97706 !important; }
+        #mobileDrawer .border-slate-800,
+        #mobileDrawer .border-slate-800\/80,
+        #mobileDrawer .border-slate-800\/90 {
+            border-color: #e2e8f0 !important;
+        }
+        #mobileDrawer button:not(.bg-emerald-500):not(.bg-rose-500\/20) {
+            background-color: #f1f5f9 !important;
+            border-color: #e2e8f0 !important;
             color: #334155 !important;
         }
-        html.light .font-display {
-            letter-spacing: -0.01em;
+
+        /* Header right side — user pill */
+        #userProfilePill {
+            background-color: #f8fafc !important;
+            border-color: #e2e8f0 !important;
         }
-        html.light .text-emerald-400 {
-            color: #059669 !important;
+        #headerUserName { color: #0f172a !important; }
+        #headerUserRole { color: #059669 !important; }
+
+        /* WS Signal badge */
+        #wsBadge {
+            background-color: #f8fafc !important;
+            border-color: #e2e8f0 !important;
+            color: #334155 !important;
         }
-        html.light .text-amber-400 {
-            color: #d97706 !important;
-        }
-        html.light .text-cyan-400 {
-            color: #0891b2 !important;
-        }
-        html.light .text-purple-400 {
-            color: #7c3aed !important;
-        }
-        html.light .text-teal-400 {
-            color: #0d9488 !important;
-        }
-        html.light .text-rose-500, html.light .text-rose-400 {
-            color: #e11d48 !important;
-        }
-        html.light footer h4 {
-            color: #0f172a !important;
-        }
-        html.light footer p,
-        html.light footer li,
-        html.light footer span,
-        html.light footer a,
-        html.light footer button {
-            color: #475569 !important;
-        }
-        html.light footer a:hover,
-        html.light footer button:hover {
-            color: #059669 !important;
-        }
-        html.light footer {
-            background-color: #f1f5f9 !important;
+        #soundBtn {
+            background-color: #f8fafc !important;
             border-color: #e2e8f0 !important;
         }
 
-        /* Light mode legal modal text readability */
-        html.light #legalBody p,
-        html.light #legalBody li,
-        html.light #legalBody span {
+        /* Desktop service nav pills */
+        #desktopServiceNav button:not(.bg-emerald-500):not(.svc-tab-btn.bg-emerald-500) {
             color: #334155 !important;
         }
-        html.light #legalBody strong {
+        #desktopServiceNav button:hover {
+            background-color: #f1f5f9 !important;
+        }
+
+        /* Subnav tab buttons */
+        .nav-tab:not(.bg-emerald-500\/20):not(.bg-amber-500\/20) {
+            color: #334155 !important;
+        }
+        .nav-tab:hover { background-color: #f1f5f9 !important; }
+
+        /* Tab section sub-borders */
+        .border-b.border-slate-800\/80 { border-color: #e2e8f0 !important; }
+
+        /* Tracking modal inner dark elements */
+        #trackingModal .bg-slate-950,
+        #trackingModal .bg-slate-900 {
+            background-color: #f8fafc !important;
+            border-color: #e2e8f0 !important;
+        }
+        #trackingModal [id^="step-"] {
+            border: 1px solid #e2e8f0;
+        }
+        #trackingModal [id^="step-"].bg-emerald-500 {
+            background-color: #F4A62A !important;
+            color: #ffffff !important;
+            border-color: transparent !important;
+        }
+
+        /* Live Bids / Captain feed inner cards */
+        #passengerBidsList .bg-slate-950,
+        #passengerBidsList .bg-slate-900,
+        #captainFeedList .bg-slate-950,
+        #captainFeedList .bg-slate-900,
+        #captainTripsList .bg-slate-950,
+        #captainTripsList .bg-slate-900 {
+            background-color: #ffffff !important;
+            border-color: #e2e8f0 !important;
+        }
+
+        /* Post ride/captain bottom hint card */
+        .bg-slate-950.border.border-slate-800\/80 {
+            background-color: #f8fafc !important;
+            border-color: #e2e8f0 !important;
+        }
+
+        /* Recommended fare box */
+        #fareRecommendation, #fareRecommendationBox {
+            background-color: #fffbeb !important;
+            border-color: #fde68a !important;
+            color: #92400e !important;
+        }
+
+        /* Toast notifications */
+        #toastContainer > div {
+            background-color: #0f172a !important;
+            color: #f8fafc !important;
+            border: 1px solid #1e293b !important;
+        }
+
+        /* OTP & step2 inputs: keep clear contrast */
+        #loginOtpInput, #signupOtpInput {
+            background-color: #f0fdf4 !important;
+            border-color: #86efac !important;
+            color: #15803d !important;
+        }
+
+        /* Login / Signup Step 2 phone display text */
+        #loginOtpTargetDisplay, #otpTargetDisplay {
             color: #0f172a !important;
         }
 
-        /* Prevent overlap in guide/info cards */
-        .info-grid-card {
-            position: relative;
-            z-index: 1;
-            overflow: hidden;
+        /* Back button in Step 2 */
+        button[onclick="backToLoginStep1()"],
+        button[onclick="backToSignupStep1()"] {
+            color: #64748b !important;
+            background: transparent !important;
+        }
+
+        /* Resend OTP links */
+        #btnResendLoginOtp, #btnResendOtpStep2 {
+            background: transparent !important;
+            color: #64748b !important;
+        }
+
+        /* Section dividers */
+        hr { border-color: #e2e8f0 !important; }
+
+        /* Misc leftover dark text in body */
+        .text-slate-100 { color: #0f172a !important; }
+
+        /* SOS button stays rose */
+        button.bg-rose-500\/20 {
+            background-color: #fff1f2 !important;
+            border-color: #fecdd3 !important;
+            color: #be123c !important;
+        }
+
+        /* Sign-out logout button in dropdown */
+        button.bg-rose-500\/10 {
+            background-color: #fff1f2 !important;
+            border-color: #fecdd3 !important;
+            color: #be123c !important;
+        }
+
+        /* Transmit GPS button */
+        button.bg-emerald-500\/20 {
+            background-color: #ecfdf5 !important;
+            border-color: #a7f3d0 !important;
+            color: #047857 !important;
+        }
+
+        /* Bids count badge */
+        #bidsCountBadge {
+            background-color: #f8fafc !important;
+            border-color: #e2e8f0 !important;
+        }
+
+        /* "Soon" / "Fixed" label badges on nav */
+        .bg-cyan-950 { background-color: #ecfeff !important; }
+        .bg-amber-950 { background-color: #fffbeb !important; }
+
+        /* Legal modal */
+        #legalModal .bg-slate-900,
+        #legalModal .bg-slate-950 {
+            background-color: #ffffff !important;
+            border-color: #e2e8f0 !important;
+        }
+
+        /* Overall: any remaining dark text in white containers */
+        .glass-card *, .glass-card-glow *, .glass-card-amber * {
+            /* Only override where text would be invisible */
+        }
+
+        /* Status steps in tracking: not-active ones */
+        #step-EN_ROUTE, #step-TRIP_STARTED, #step-COMPLETED {
+            background-color: #f1f5f9 !important;
+            color: #64748b !important;
+            border: 1px solid #e2e8f0 !important;
         }
     </style>
 </head>
@@ -347,32 +609,32 @@
     <div id="mobileDrawerBackdrop" onclick="toggleMobileDrawer(false)" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden transition-opacity duration-300"></div>
 
     <!-- MOBILE APP SLIDE-OUT DRAWER -->
-    <aside id="mobileDrawer" class="fixed top-0 left-0 bottom-0 w-80 max-w-[85vw] bg-slate-950 border-r border-slate-800/90 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out flex flex-col justify-between overflow-y-auto shadow-2xl">
+    <aside id="mobileDrawer" class="fixed top-0 left-0 bottom-0 w-80 max-w-[85vw] bg-white border-r border-slate-200 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out flex flex-col justify-between overflow-y-auto shadow-2xl">
         <!-- Top Drawer Header -->
-        <div class="p-5 border-b border-slate-800/80 flex items-center justify-between">
+        <div class="p-5 border-b border-slate-200 flex items-center justify-between">
             <div class="flex items-center space-x-3">
                 <img src="/static/logo.svg" alt="Ghar Chalain" class="w-10 h-10 rounded-2xl shadow-lg shadow-amber-500/25">
                 <div>
-                    <h3 class="font-display font-black text-base text-white">Ghar Chalain</h3>
-                    <p class="text-[10px] text-amber-400 font-mono">Seat Hai? Chalo, Ghar Chalain.</p>
+                    <h3 class="font-display font-black text-base text-slate-900">Ghar Chalain</h3>
+                    <p class="text-[10px] text-amber-600 font-mono">Seat Hai? Chalo, Ghar Chalain.</p>
                 </div>
             </div>
-            <button onclick="toggleMobileDrawer(false)" class="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition">
+            <button onclick="toggleMobileDrawer(false)" class="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-900 flex items-center justify-center transition">
                 <i class="fas fa-times"></i>
             </button>
         </div>
 
         <!-- User Profile Card in Drawer (Hidden for guests, shown when logged in) -->
-        <div class="p-4 border-b border-slate-800/80 bg-slate-900/40">
+        <div class="p-4 border-b border-slate-200 bg-slate-50">
             <div id="drawerUserLoggedIn" class="hidden flex items-center space-x-3">
-                <img id="drawerUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-11 h-11 rounded-full object-cover border-2 border-emerald-500">
+                <img id="drawerUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-11 h-11 rounded-full object-cover border-2 border-amber-400">
                 <div class="overflow-hidden flex-1">
-                    <h4 id="drawerUserName" class="text-xs font-bold text-white truncate">User</h4>
-                    <p id="drawerUserPhone" class="text-[11px] text-slate-400 font-mono truncate"></p>
-                    <span id="drawerUserBadge" class="inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded-full mt-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">PASSENGER</span>
+                    <h4 id="drawerUserName" class="text-xs font-bold text-slate-900 truncate">User</h4>
+                    <p id="drawerUserPhone" class="text-[11px] text-slate-500 font-mono truncate"></p>
+                    <span id="drawerUserBadge" class="inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded-full mt-1 bg-amber-100 text-amber-700 border border-amber-200">PASSENGER</span>
                 </div>
             </div>
-            <button id="drawerSignInBtn" onclick="toggleMobileDrawer(false); openAuthModal('LOGIN');" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition flex items-center justify-center space-x-2 shadow">
+            <button id="drawerSignInBtn" onclick="toggleMobileDrawer(false); openAuthModal('LOGIN');" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold text-xs transition flex items-center justify-center space-x-2 shadow-lg shadow-amber-500/25 active:scale-95">
                 <i class="fas fa-sign-in-alt"></i>
                 <span>Sign In / Register</span>
             </button>
@@ -380,51 +642,47 @@
 
         <!-- Navigation Links in Drawer -->
         <div class="p-4 flex-1 space-y-1 text-xs">
-            <div class="text-[10px] font-mono text-slate-500 uppercase tracking-wider px-3 pb-1">Mobility Services</div>
-            <button id="d-svc-INTERCITY" onclick="selectDrawerService('INTERCITY')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-emerald-400 bg-emerald-500/15 font-bold border border-emerald-500/30 transition">
-                <span class="flex items-center gap-3"><i class="fas fa-route text-emerald-400 w-4"></i> Intercity Bidding</span>
-                <span class="text-[9px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/30 font-bold">Active</span>
+            <div class="text-[10px] font-mono text-slate-400 uppercase tracking-wider px-3 pb-1">Mobility Services</div>
+            <button id="d-svc-INTERCITY" onclick="selectDrawerService('INTERCITY')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-amber-700 bg-amber-50 font-bold border border-amber-200 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-route text-amber-500 w-4"></i> Intercity Bidding</span>
+                <span class="text-[9px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded border border-amber-200 font-bold">Active</span>
             </button>
-            <button id="d-svc-INTRACITY" onclick="selectDrawerService('INTRACITY')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-900 transition">
-                <span class="flex items-center gap-3"><i class="fas fa-city text-cyan-400 w-4"></i> City Rides</span>
-                <span class="text-[9px] bg-cyan-950 text-cyan-400 px-1.5 py-0.5 rounded border border-cyan-800/50">Soon</span>
+            <button id="d-svc-INTRACITY" onclick="selectDrawerService('INTRACITY')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-city text-blue-500 w-4"></i> City Rides</span>
+                <span class="text-[9px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded border border-blue-200 font-bold">Soon</span>
             </button>
-            <button id="d-svc-OFFICE" onclick="selectDrawerService('OFFICE')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-900 transition">
-                <span class="flex items-center gap-3"><i class="fas fa-building text-amber-400 w-4"></i> Office Routes</span>
-                <span class="text-[9px] bg-amber-950 text-amber-400 px-1.5 py-0.5 rounded border border-amber-800/50">Fixed</span>
+            <button id="d-svc-OFFICE" onclick="selectDrawerService('OFFICE')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-building text-amber-500 w-4"></i> Office Routes</span>
+                <span class="text-[9px] bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded border border-amber-200 font-bold">Fixed</span>
             </button>
-            <button id="d-svc-COMMUNITY" onclick="selectDrawerService('COMMUNITY')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-900 transition">
-                <span class="flex items-center gap-3"><i class="fas fa-comments text-purple-400 w-4"></i> Community Chat</span>
+            <button id="d-svc-COMMUNITY" onclick="selectDrawerService('COMMUNITY')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-comments text-purple-500 w-4"></i> Community Chat</span>
             </button>
-            <button id="d-svc-COMPLIANCE" onclick="selectDrawerService('COMPLIANCE')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-900 transition">
-                <span class="flex items-center gap-3"><i class="fas fa-shield-halved text-emerald-400 w-4"></i> Safety & PECA</span>
+            <button id="d-svc-COMPLIANCE" onclick="selectDrawerService('COMPLIANCE')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition">
+                <span class="flex items-center gap-3"><i class="fas fa-shield-halved text-green-600 w-4"></i> Safety & PECA</span>
             </button>
 
-            <div class="pt-3 border-t border-slate-900">
-                <div class="text-[10px] font-mono text-slate-500 uppercase tracking-wider px-3 pb-1">Legal & Regulatory</div>
-                <button onclick="toggleMobileDrawer(false); openLegalModal('PRIVACY');" class="w-full text-left px-3 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition flex items-center gap-3">
-                    <i class="fas fa-user-shield text-slate-500 w-4"></i> Privacy Policy
+            <div class="pt-3 border-t border-slate-200">
+                <div class="text-[10px] font-mono text-slate-400 uppercase tracking-wider px-3 pb-1">Legal & Regulatory</div>
+                <button onclick="toggleMobileDrawer(false); openLegalModal('PRIVACY');" class="w-full text-left px-3 py-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition flex items-center gap-3">
+                    <i class="fas fa-user-shield text-slate-400 w-4"></i> Privacy Policy
                 </button>
-                <button onclick="toggleMobileDrawer(false); openLegalModal('TERMS');" class="w-full text-left px-3 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition flex items-center gap-3">
-                    <i class="fas fa-file-contract text-slate-500 w-4"></i> Terms of Service
+                <button onclick="toggleMobileDrawer(false); openLegalModal('TERMS');" class="w-full text-left px-3 py-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition flex items-center gap-3">
+                    <i class="fas fa-file-contract text-slate-400 w-4"></i> Terms of Service
                 </button>
             </div>
         </div>
 
         <!-- Drawer Footer Controls -->
-        <div class="p-4 border-t border-slate-800/80 bg-slate-900/60 space-y-2.5">
-            <div class="grid grid-cols-2 gap-2 text-xs">
-                <button onclick="toggleTheme()" class="py-2 px-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 flex items-center justify-center gap-2">
-                    <i id="drawerThemeIcon" class="fas fa-moon text-indigo-400"></i>
-                    <span>Theme</span>
-                </button>
-                <button onclick="toggleSound()" class="py-2 px-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 flex items-center justify-center gap-2">
-                    <i id="drawerSoundIcon" class="fas fa-volume-up text-emerald-400"></i>
-                    <span>Audio</span>
+        <div class="p-4 border-t border-slate-200 bg-slate-50 space-y-2.5">
+            <div class="text-xs">
+                <button onclick="toggleSound()" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center gap-2 font-semibold shadow-sm">
+                    <i id="drawerSoundIcon" class="fas fa-volume-up text-amber-500"></i>
+                    <span>Audio Chimes</span>
                 </button>
             </div>
             <div id="drawerLogoutWrapper" class="hidden">
-                <button onclick="toggleMobileDrawer(false); logoutUser();" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center justify-center space-x-2 transition">
+                <button onclick="toggleMobileDrawer(false); logoutUser();" class="w-full py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center space-x-2 transition">
                     <i class="fas fa-sign-out-alt"></i>
                     <span>Sign Out</span>
                 </button>
@@ -433,10 +691,10 @@
     </aside>
 
     <!-- MAIN WEBSITE ROOT WRAPPER -->
-    <div id="mainRootWrapper" class="min-h-screen flex flex-col justify-start bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black overflow-x-hidden w-full">
+    <div id="mainRootWrapper" class="min-h-screen flex flex-col justify-start overflow-x-hidden w-full" style="background-color:#f1f4f9;">
 
         <!-- TOP WEBSITE GLOBAL HEADER & NAVIGATION -->
-        <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-xl border-b border-slate-800/80 px-3 sm:px-8 py-3 shadow-2xl">
+        <header class="sticky top-0 z-40 backdrop-blur-xl border-b px-3 sm:px-8 py-3 shadow-sm" style="background:rgba(255,255,255,0.88);border-color:#e2e8f0;">
             <div class="max-w-7xl mx-auto flex items-center justify-between">
                 
                 <!-- BRAND LOGO, MOBILE HAMBURGER & TITLE -->
@@ -459,27 +717,27 @@
                 </div>
 
                 <!-- DESKTOP TOP SERVICE NAVIGATION MODULES (hidden on mobile, shown md+) -->
-                <nav id="desktopServiceNav" class="hidden md:flex items-center space-x-1 bg-slate-900/80 p-1.5 rounded-2xl border border-slate-800/80" data-desktop-nav="true">
-                    <button onclick="switchServiceModule('INTERCITY')" id="svc-INTERCITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 bg-emerald-500 text-black shadow-md">
+                <nav id="desktopServiceNav" class="hidden md:flex items-center space-x-1 bg-slate-100 p-1.5 rounded-2xl border border-slate-200" data-desktop-nav="true">
+                    <button onclick="switchServiceModule('INTERCITY')" id="svc-INTERCITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow-md" style="background:linear-gradient(135deg,#F4A62A,#e08b14);color:#fff;">
                         <i class="fas fa-route"></i>
                         <span>Intercity Bidding</span>
                     </button>
-                    <button onclick="switchServiceModule('INTRACITY')" id="svc-INTRACITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-2 hover:bg-slate-800">
+                    <button onclick="switchServiceModule('INTRACITY')" id="svc-INTRACITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-2 hover:bg-white">
                         <i class="fas fa-city"></i>
                         <span>City Rides</span>
-                        <span class="text-[9px] bg-cyan-950 text-cyan-400 px-1.5 py-0.5 rounded border border-cyan-800/50">Soon</span>
+                        <span class="text-[9px] bg-blue-50 text-blue-500 px-1.5 py-0.5 rounded border border-blue-200">Soon</span>
                     </button>
-                    <button onclick="switchServiceModule('OFFICE')" id="svc-OFFICE" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-2 hover:bg-slate-800">
-                        <i class="fas fa-building text-amber-400"></i>
+                    <button onclick="switchServiceModule('OFFICE')" id="svc-OFFICE" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-2 hover:bg-white">
+                        <i class="fas fa-building text-amber-500"></i>
                         <span>Office Routes</span>
-                        <span class="text-[9px] bg-amber-950 text-amber-400 px-1.5 py-0.5 rounded border border-amber-800/50">Fixed</span>
+                        <span class="text-[9px] bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded border border-amber-200">Fixed</span>
                     </button>
-                    <button onclick="switchServiceModule('COMMUNITY')" id="svc-COMMUNITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-2 hover:bg-slate-800">
-                        <i class="fas fa-comments text-purple-400"></i>
+                    <button onclick="switchServiceModule('COMMUNITY')" id="svc-COMMUNITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-2 hover:bg-white">
+                        <i class="fas fa-comments text-purple-500"></i>
                         <span>Community Chat</span>
                     </button>
-                    <button onclick="switchServiceModule('COMPLIANCE')" id="svc-COMPLIANCE" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-2 hover:bg-slate-800">
-                        <i class="fas fa-shield-halved text-emerald-400"></i>
+                    <button onclick="switchServiceModule('COMPLIANCE')" id="svc-COMPLIANCE" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-2 hover:bg-white">
+                        <i class="fas fa-shield-halved text-green-600"></i>
                         <span>Compliance</span>
                     </button>
                 </nav>
@@ -496,44 +754,44 @@
                         </button>
 
                         <!-- Logged In Profile Pill & Dropdown (Hidden by default for guests) -->
-                        <div id="userProfilePill" class="hidden flex items-center space-x-2 bg-slate-900 border border-slate-800 hover:border-slate-700 py-1 px-2 rounded-2xl cursor-pointer transition select-none" onclick="toggleProfileDropdown()">
-                            <img id="headerUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-7 h-7 rounded-full object-cover border border-emerald-500/50">
+                        <div id="userProfilePill" class="hidden flex items-center space-x-2 bg-white border border-slate-200 hover:border-slate-300 py-1 px-2 rounded-2xl cursor-pointer transition select-none shadow-sm" onclick="toggleProfileDropdown()">
+                            <img id="headerUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-7 h-7 rounded-full object-cover border border-amber-400/50">
                             <div class="hidden sm:block text-left leading-tight pr-1">
-                                <div id="headerUserName" class="text-xs font-bold text-white max-w-[110px] truncate">User</div>
-                                <div id="headerUserRole" class="text-[10px] text-emerald-400 font-mono font-semibold">PASSENGER</div>
+                                <div id="headerUserName" class="text-xs font-bold text-slate-900 max-w-[110px] truncate">User</div>
+                                <div id="headerUserRole" class="text-[10px] text-amber-600 font-mono font-semibold">PASSENGER</div>
                             </div>
                             <i class="fas fa-chevron-down text-[9px] text-slate-400 pl-0.5"></i>
                         </div>
 
                         <!-- PROFILE DROPDOWN MENU -->
-                        <div id="profileDropdown" class="hidden absolute right-0 mt-2 w-72 bg-slate-950/95 backdrop-blur-2xl border border-slate-800 rounded-2xl shadow-2xl p-4 z-50 animate-slide-up space-y-3">
-                            <div class="flex items-center space-x-3 pb-3 border-b border-slate-800/80">
-                                <img id="dropUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-11 h-11 rounded-full object-cover border-2 border-emerald-500">
+                        <div id="profileDropdown" class="hidden absolute right-0 mt-2 w-72 bg-white backdrop-blur-2xl border border-slate-200 rounded-2xl shadow-2xl p-4 z-50 animate-slide-up space-y-3">
+                            <div class="flex items-center space-x-3 pb-3 border-b border-slate-200">
+                                <img id="dropUserAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80" class="w-11 h-11 rounded-full object-cover border-2 border-amber-400">
                                 <div class="overflow-hidden">
-                                    <h4 id="dropUserName" class="text-sm font-bold text-white truncate">User</h4>
-                                    <p id="dropUserPhone" class="text-xs text-slate-400 font-mono truncate"></p>
-                                    <span id="dropUserBadge" class="inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-full mt-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">PASSENGER</span>
+                                    <h4 id="dropUserName" class="text-sm font-bold text-slate-900 truncate">User</h4>
+                                    <p id="dropUserPhone" class="text-xs text-slate-500 font-mono truncate"></p>
+                                    <span id="dropUserBadge" class="inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-full mt-1 bg-amber-100 text-amber-700 border border-amber-200">PASSENGER</span>
                                 </div>
                             </div>
 
                             <!-- Extra Captain Info (hidden for passenger) -->
-                            <div id="dropCaptainDetails" class="hidden space-y-1.5 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800 text-[11px]">
-                                <div class="flex justify-between text-slate-400">
+                            <div id="dropCaptainDetails" class="hidden space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-[11px]">
+                                <div class="flex justify-between text-slate-500">
                                     <span>Vehicle:</span>
-                                    <span id="dropVehicleName" class="text-white font-semibold">Vehicle</span>
+                                    <span id="dropVehicleName" class="text-slate-900 font-semibold">Vehicle</span>
                                 </div>
-                                <div class="flex justify-between text-slate-400">
+                                <div class="flex justify-between text-slate-500">
                                     <span>Plate:</span>
-                                    <span id="dropPlateNumber" class="text-amber-400 font-mono font-semibold">Plate</span>
+                                    <span id="dropPlateNumber" class="text-amber-600 font-mono font-semibold">Plate</span>
                                 </div>
-                                <div class="flex justify-between text-slate-400">
+                                <div class="flex justify-between text-slate-500">
                                     <span>Rating:</span>
-                                    <span id="dropCaptainRating" class="text-amber-400 font-semibold">★ 5.0</span>
+                                    <span id="dropCaptainRating" class="text-amber-600 font-semibold">★ 5.0</span>
                                 </div>
                             </div>
 
                             <div class="pt-1">
-                                <button onclick="logoutUser()" class="w-full py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center justify-center space-x-2 transition active:scale-95">
+                                <button onclick="logoutUser()" class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center space-x-2 transition active:scale-95">
                                     <i class="fas fa-sign-out-alt"></i>
                                     <span>Sign Out / Switch Account</span>
                                 </button>
@@ -542,20 +800,17 @@
                     </div>
 
                     <!-- WS Signal Badge -->
-                    <div id="wsBadge" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs">
+                    <div id="wsBadge" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs shadow-sm">
                         <span id="wsDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
-                        <span id="wsText" class="text-slate-300 font-medium hidden sm:inline">Connecting</span>
+                        <span id="wsText" class="text-slate-500 font-medium hidden sm:inline">Connecting</span>
                     </div>
 
                     <!-- Sound FX Toggle (hidden on mobile, in drawer) -->
-                    <button id="soundBtn" onclick="toggleSound()" class="hidden md:flex w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 items-center justify-center text-emerald-400 text-sm transition active:scale-90" title="Toggle Audio Chimes">
+                    <button id="soundBtn" onclick="toggleSound()" class="hidden md:flex w-9 h-9 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 items-center justify-center text-amber-500 text-sm transition active:scale-90 shadow-sm" title="Toggle Audio Chimes">
                         <i id="soundIcon" class="fas fa-volume-up"></i>
                     </button>
 
-                    <!-- Dual Theme Toggle (Light / Dark) (hidden on mobile, in drawer) -->
-                    <button id="themeToggleBtn" onclick="toggleTheme()" class="hidden md:flex w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 items-center justify-center text-amber-500 text-sm transition active:scale-90" title="Toggle Light / Dark Mode">
-                        <i id="themeIcon" class="fas fa-moon"></i>
-                    </button>
+                    <button id="themeToggleBtn" onclick="toggleTheme()" class="!hidden" aria-hidden="true"></button>
                 </div>
             </div>
         </header>
@@ -570,15 +825,15 @@
             <div id="module-INTERCITY" class="space-y-4 sm:space-y-6">
                 
                 <!-- SUB NAVIGATION TABS FOR ACTIVE ROLE -->
-                <div class="flex items-center justify-between border-b border-slate-800/80 pb-3 gap-2 overflow-x-auto scrollbar-none">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3 gap-2 overflow-x-auto scrollbar-none">
                     
                     <!-- PASSENGER SPECIFIC SUB-NAV -->
                     <div id="subnav-PASSENGER" class="flex items-center space-x-2 shrink-0">
-                        <button id="nav-PASSENGER-BOOK" onclick="switchAppTab('PASSENGER-BOOK')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                        <button id="nav-PASSENGER-BOOK" onclick="switchAppTab('PASSENGER-BOOK')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-amber-100 text-amber-700 border border-amber-200 whitespace-nowrap">
                             <i class="fas fa-paper-plane text-xs"></i>
                             <span>Post Ride & Bids</span>
                         </button>
-                        <button id="nav-PASSENGER-ROUTES" onclick="switchAppTab('PASSENGER-ROUTES')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5 hover:bg-slate-900 border border-transparent whitespace-nowrap">
+                        <button id="nav-PASSENGER-ROUTES" onclick="switchAppTab('PASSENGER-ROUTES')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap">
                             <i class="fas fa-car-side text-xs"></i>
                             <span>Captain Routes</span>
                         </button>
@@ -586,11 +841,11 @@
 
                     <!-- CAPTAIN SPECIFIC SUB-NAV -->
                     <div id="subnav-CAPTAIN" class="flex items-center space-x-2 shrink-0 hidden">
-                        <button id="nav-CAPTAIN-POST" onclick="switchAppTab('CAPTAIN-POST')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-amber-500/20 text-amber-400 border border-amber-500/30 whitespace-nowrap">
+                        <button id="nav-CAPTAIN-POST" onclick="switchAppTab('CAPTAIN-POST')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-amber-100 text-amber-700 border border-amber-200 whitespace-nowrap">
                             <i class="fas fa-plus-circle text-xs"></i>
                             <span>Post Route</span>
                         </button>
-                        <button id="nav-CAPTAIN-FEED" onclick="switchAppTab('CAPTAIN-FEED')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5 hover:bg-slate-900 border border-transparent whitespace-nowrap">
+                        <button id="nav-CAPTAIN-FEED" onclick="switchAppTab('CAPTAIN-FEED')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap">
                             <i class="fas fa-radar text-xs"></i>
                             <span>Ride Requests</span>
                         </button>
@@ -1280,102 +1535,102 @@
         <div class="glass-card-glow w-full max-w-md md:max-w-4xl p-0 relative animate-slide-up shadow-2xl max-h-[94vh] overflow-hidden rounded-3xl border border-slate-800 flex flex-col md:flex-row">
             
             <!-- DESKTOP LEFT BRANDING PANEL (HIDDEN ON MOBILE) -->
-            <div class="hidden md:flex md:w-5/12 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/40 p-8 flex-col justify-between border-r border-slate-800/80 relative">
+            <div class="hidden md:flex md:w-5/12 bg-gradient-to-br from-slate-50 via-slate-100 to-amber-50/40 p-8 flex-col justify-between border-r border-slate-200 relative">
                 <div class="space-y-5">
                     <div class="flex items-center space-x-3.5">
                         <img src="/static/logo.svg" alt="Ghar Chalain" class="w-12 h-12 rounded-2xl shadow-lg shadow-amber-500/25">
                         <div>
-                            <h2 class="font-display font-black text-xl text-white">Ghar Chalain</h2>
-                            <p class="text-[11px] text-amber-400 font-mono font-bold">Seat Hai? Chalo, Ghar Chalain.</p>
+                            <h2 class="font-display font-black text-xl text-slate-900">Ghar Chalain</h2>
+                            <p class="text-[11px] text-amber-600 font-mono font-bold">Seat Hai? Chalo, Ghar Chalain.</p>
                         </div>
                     </div>
 
-                    <p class="text-xs text-slate-300 font-medium leading-relaxed">
+                    <p class="text-xs text-slate-600 font-medium leading-relaxed">
                         Pakistan's decentralized intercity mobility marketplace. Direct negotiation with zero commission fees.
                     </p>
 
                     <div class="space-y-4 pt-1">
                         <div class="flex items-start space-x-3">
-                            <div class="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0 text-xs">
+                            <div class="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 flex items-center justify-center shrink-0 text-xs">
                                 <i class="fas fa-hand-holding-dollar"></i>
                             </div>
                             <div>
-                                <h4 class="text-xs font-bold text-white">0% Platform Cut</h4>
-                                <p class="text-[11px] text-slate-400">Direct settlement between passenger and captain.</p>
+                                <h4 class="text-xs font-bold text-slate-800">0% Platform Cut</h4>
+                                <p class="text-[11px] text-slate-500">Direct settlement between passenger and captain.</p>
                             </div>
                         </div>
                         <div class="flex items-start space-x-3">
-                            <div class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0 text-xs">
+                            <div class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-600 flex items-center justify-center shrink-0 text-xs">
                                 <i class="fas fa-shield-halved"></i>
                             </div>
                             <div>
-                                <h4 class="text-xs font-bold text-white">Phone & CNIC Verification</h4>
-                                <p class="text-[11px] text-slate-400">Verified community for safe intercity travel.</p>
+                                <h4 class="text-xs font-bold text-slate-800">Phone & CNIC Verification</h4>
+                                <p class="text-[11px] text-slate-500">Verified community for safe intercity travel.</p>
                             </div>
                         </div>
                         <div class="flex items-start space-x-3">
-                            <div class="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0 text-xs">
+                            <div class="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 flex items-center justify-center shrink-0 text-xs">
                                 <i class="fas fa-bolt"></i>
                             </div>
                             <div>
-                                <h4 class="text-xs font-bold text-white">Live Highway Radar</h4>
-                                <p class="text-[11px] text-slate-400">Real-time counter-bidding on motorways M-1, M-2, M-3 & beyond.</p>
+                                <h4 class="text-xs font-bold text-slate-800">Live Highway Radar</h4>
+                                <p class="text-[11px] text-slate-500">Real-time counter-bidding on motorways M-1, M-2, M-3 & beyond.</p>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="pt-6 border-t border-slate-800/80">
-                    <p class="text-[10px] text-slate-500 font-mono">PECA 2016 Compliant • Motorway Police Standards</p>
+                <div class="pt-6 border-t border-slate-200">
+                    <p class="text-[10px] text-slate-400 font-mono">PECA 2016 Compliant • Motorway Police Standards</p>
                 </div>
             </div>
 
             <!-- RIGHT FORM PANEL (FULL WIDTH ON MOBILE, 7/12 ON DESKTOP) -->
-            <div class="w-full md:w-7/12 p-5 sm:p-8 space-y-4 overflow-y-auto max-h-[94vh] relative">
-                <button id="authModalCloseBtn" onclick="closeAuthModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg transition z-10">
+            <div class="w-full md:w-7/12 p-6 sm:p-9 space-y-4 overflow-y-auto max-h-[94vh] relative bg-white">
+                <button id="authModalCloseBtn" onclick="closeAuthModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-lg transition z-10 w-8 h-8 rounded-full flex items-center justify-center hover:bg-slate-100">
                     <i class="fas fa-times"></i>
                 </button>
 
                 <!-- Modal Brand Header (Compact on mobile) -->
                 <div class="text-center md:text-left space-y-1">
                     <img src="/static/logo.svg" alt="Ghar Chalain" class="w-12 h-12 rounded-2xl mx-auto md:mx-0 shadow-lg md:hidden">
-                    <h3 class="font-display font-black text-base sm:text-lg text-white">Welcome to Ghar Chalain</h3>
-                    <p class="text-xs text-slate-400">Sign in with phone or register your account</p>
+                    <h3 class="font-display font-black text-base sm:text-lg text-slate-900">Welcome to Ghar Chalain</h3>
+                    <p class="text-xs text-slate-500">Sign in with phone or register your account</p>
                 </div>
 
-            <!-- Auth Mode Switcher -->
-            <div class="grid grid-cols-2 p-1 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-center">
-                <button id="authTabLogin" onclick="switchAuthMode('LOGIN')" class="py-2 rounded-lg transition bg-emerald-500 text-black shadow">
-                    Sign In
-                </button>
-                <button id="authTabSignup" onclick="switchAuthMode('SIGNUP')" class="py-2 rounded-lg transition text-slate-400 hover:text-white">
-                    Create Account
-                </button>
-            </div>
+                <!-- Auth Mode Switcher -->
+                <div class="grid grid-cols-2 p-1.5 bg-slate-100 border border-slate-200 rounded-2xl text-xs font-bold text-center">
+                    <button id="authTabLogin" onclick="switchAuthMode('LOGIN')" class="py-2.5 rounded-xl transition bg-white text-slate-900 shadow-sm font-bold">
+                        Sign In
+                    </button>
+                    <button id="authTabSignup" onclick="switchAuthMode('SIGNUP')" class="py-2.5 rounded-xl transition text-slate-500 hover:text-slate-900 font-bold">
+                        Create Account
+                    </button>
+                </div>
 
 
 
             <!-- LOGIN SECTION (TWO-STEP: PHONE + PASSWORD -> PHONE OTP VERIFICATION) -->
             <div id="loginForm" class="space-y-4">
                 <!-- LOGIN STEP 1: PHONE & PASSWORD -->
-                <form id="loginStep1" onsubmit="handleLoginStep1Submit(event)" autocomplete="off" class="space-y-3.5">
+                <form id="loginStep1" onsubmit="handleLoginStep1Submit(event)" autocomplete="off" class="space-y-4">
                     <div>
-                        <label class="text-[11px] font-medium text-slate-300 block mb-1">
-                            Registered Phone Number <span class="text-emerald-400 font-bold">*</span>
+                        <label class="text-xs font-semibold text-slate-700 block mb-1.5">
+                            Registered Phone Number <span class="text-amber-500 font-bold">*</span>
                         </label>
-                        <input id="loginPhone" type="tel" required placeholder="0300 1234567" autocomplete="off" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
+                        <input id="loginPhone" type="tel" required placeholder="0300 1234567" autocomplete="off" class="w-full px-4 py-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none transition">
                     </div>
                     <div>
-                        <label class="text-[11px] font-medium text-slate-300 block mb-1">Account Password</label>
+                        <label class="text-xs font-semibold text-slate-700 block mb-1.5">Account Password</label>
                         <div class="relative">
-                            <input id="loginPassword" type="password" required placeholder="••••••••" autocomplete="new-password" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl pl-3.5 pr-10 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
-                            <button type="button" onclick="togglePasswordVisibility('loginPassword', 'loginPasswordEye')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition focus:outline-none p-1 cursor-pointer" title="Toggle password visibility">
+                            <input id="loginPassword" type="password" required placeholder="••••••••" autocomplete="new-password" class="w-full pl-4 pr-11 py-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none transition">
+                            <button type="button" onclick="togglePasswordVisibility('loginPassword', 'loginPasswordEye')" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition focus:outline-none p-1 cursor-pointer" title="Toggle password visibility">
                                 <i id="loginPasswordEye" class="fas fa-eye text-xs"></i>
                             </button>
                         </div>
                     </div>
-                    <div id="loginError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl"></div>
-                    <button type="submit" id="btnLoginStep1" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
+                    <div id="loginError" class="hidden text-xs text-rose-500 bg-rose-50 border border-rose-200 p-3 rounded-xl font-medium"></div>
+                    <button type="submit" id="btnLoginStep1" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/25 flex items-center justify-center space-x-2">
                         <span>Sign In</span>
                         <i class="fas fa-sign-in-alt"></i>
                     </button>
@@ -1426,22 +1681,22 @@
                 <form id="signupStep1" onsubmit="handleSignupStep1Submit(event)" class="space-y-3.5">
                     <!-- Choose Role (Radio Cards) -->
                     <div>
-                        <label class="text-[11px] font-medium text-slate-300 block mb-1.5">Select Account Type:</label>
+                        <label class="text-[11px] font-semibold text-slate-600 block mb-1.5">Select Account Type:</label>
                         <div class="grid grid-cols-2 gap-2">
                             <label class="cursor-pointer">
                                 <input type="radio" name="signupRole" value="PASSENGER" checked onchange="toggleSignupFields('PASSENGER')" class="peer sr-only">
-                                <div class="p-3 rounded-xl border border-slate-700 bg-slate-900/80 peer-checked:border-emerald-500 peer-checked:bg-emerald-500/10 text-center transition">
-                                    <i class="fas fa-user text-emerald-400 text-base mb-1 block"></i>
-                                    <span class="text-xs font-bold text-white block">Passenger</span>
-                                    <span class="text-[9px] text-slate-400 block">Post rides & book trips</span>
+                                <div class="p-3 rounded-xl border border-slate-200 bg-white peer-checked:border-amber-400 peer-checked:bg-amber-50 text-center transition shadow-sm">
+                                    <i class="fas fa-user text-amber-500 text-base mb-1 block"></i>
+                                    <span class="text-xs font-bold text-slate-900 block">Passenger</span>
+                                    <span class="text-[9px] text-slate-500 block">Post rides & book trips</span>
                                 </div>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" name="signupRole" value="CAPTAIN" onchange="toggleSignupFields('CAPTAIN')" class="peer sr-only">
-                                <div class="p-3 rounded-xl border border-slate-700 bg-slate-900/80 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 text-center transition">
-                                    <i class="fas fa-taxi text-amber-400 text-base mb-1 block"></i>
-                                    <span class="text-xs font-bold text-white block">Captain</span>
-                                    <span class="text-[9px] text-slate-400 block">Post routes & bid fares</span>
+                                <div class="p-3 rounded-xl border border-slate-200 bg-white peer-checked:border-amber-500 peer-checked:bg-amber-50 text-center transition shadow-sm">
+                                    <i class="fas fa-taxi text-amber-500 text-base mb-1 block"></i>
+                                    <span class="text-xs font-bold text-slate-900 block">Captain</span>
+                                    <span class="text-[9px] text-slate-500 block">Post routes & bid fares</span>
                                 </div>
                             </label>
                         </div>
@@ -1449,12 +1704,12 @@
 
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="text-[11px] font-medium text-slate-300 block mb-1">Full Name</label>
-                            <input id="signupName" type="text" required placeholder="e.g. Ali Ahmed" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">Full Name</label>
+                            <input id="signupName" type="text" required placeholder="e.g. Ali Ahmed" class="w-full px-3 py-2 text-xs focus:outline-none transition">
                         </div>
                         <div>
-                            <label class="text-[11px] font-medium text-slate-300 block mb-1">City</label>
-                            <select id="signupCity" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">City</label>
+                            <select id="signupCity" class="w-full px-3 py-2 text-xs focus:outline-none transition">
                                 <option value="Lahore">Lahore</option>
                                 <option value="Islamabad">Islamabad</option>
                                 <option value="Karachi">Karachi</option>
@@ -1468,62 +1723,62 @@
 
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="text-[11px] font-medium text-slate-300 block mb-1">
-                                Phone Number <span class="text-amber-400 font-bold">* (Compulsory)</span>
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">
+                                Phone Number <span class="text-amber-500 font-bold">* (Compulsory)</span>
                             </label>
-                            <input id="signupPhone" type="tel" required placeholder="0300 1234567" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                            <input id="signupPhone" type="tel" required placeholder="0300 1234567" class="w-full px-3 py-2 text-xs focus:outline-none transition">
                         </div>
                         <div>
-                            <label class="text-[11px] font-medium text-slate-300 block mb-1">
-                                Email Address <span class="text-slate-500 font-normal">(Optional)</span>
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">
+                                Email Address <span class="text-slate-400 font-normal">(Optional)</span>
                             </label>
-                            <input id="signupEmail" type="email" placeholder="ali@example.com (optional)" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                            <input id="signupEmail" type="email" placeholder="ali@example.com (optional)" class="w-full px-3 py-2 text-xs focus:outline-none transition">
                         </div>
                     </div>
 
                     <div>
-                        <label class="text-[11px] font-medium text-slate-300 block mb-1">Password</label>
+                        <label class="text-[11px] font-semibold text-slate-600 block mb-1">Password</label>
                         <div class="relative">
-                            <input id="signupPassword" type="password" required placeholder="Choose a password" autocomplete="new-password" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl pl-3 pr-10 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-                            <button type="button" onclick="togglePasswordVisibility('signupPassword', 'signupPasswordEye')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition focus:outline-none p-1 cursor-pointer" title="Toggle password visibility">
+                            <input id="signupPassword" type="password" required placeholder="Choose a password" autocomplete="new-password" class="w-full pl-3 pr-10 py-2 text-xs focus:outline-none transition">
+                            <button type="button" onclick="togglePasswordVisibility('signupPassword', 'signupPasswordEye')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition focus:outline-none p-1 cursor-pointer" title="Toggle password visibility">
                                 <i id="signupPasswordEye" class="fas fa-eye text-xs"></i>
                             </button>
                         </div>
                     </div>
 
                     <!-- CAPTAIN SPECIFIC EXTRA FIELDS -->
-                    <div id="signupCaptainFields" class="hidden space-y-3 pt-2 border-t border-slate-800/80">
-                        <div class="text-[11px] font-bold text-amber-400 flex items-center gap-1.5">
+                    <div id="signupCaptainFields" class="hidden space-y-3 pt-2 border-t border-slate-200">
+                        <div class="text-[11px] font-bold text-amber-600 flex items-center gap-1.5">
                             <i class="fas fa-id-card"></i>
                             <span>Captain & Vehicle Registration</span>
                         </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="text-[11px] font-medium text-slate-300 block mb-1">Vehicle Model</label>
-                                <input id="signupVehicle" type="text" placeholder="e.g. Toyota Corolla" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                                <label class="text-[11px] font-semibold text-slate-600 block mb-1">Vehicle Model</label>
+                                <input id="signupVehicle" type="text" placeholder="e.g. Toyota Corolla" class="w-full px-3 py-2 text-xs focus:outline-none transition">
                             </div>
                             <div>
-                                <label class="text-[11px] font-medium text-slate-300 block mb-1">Registration Plate</label>
-                                <input id="signupPlate" type="text" placeholder="e.g. LEA-2024" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                                <label class="text-[11px] font-semibold text-slate-600 block mb-1">Registration Plate</label>
+                                <input id="signupPlate" type="text" placeholder="e.g. LEA-2024" class="w-full px-3 py-2 text-xs focus:outline-none transition">
                             </div>
                         </div>
                         <div>
-                            <label class="text-[11px] font-medium text-slate-300 block mb-1">CNIC Number</label>
-                            <input id="signupCnic" type="text" placeholder="e.g. 35201-1234567-1" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">CNIC Number</label>
+                            <input id="signupCnic" type="text" placeholder="e.g. 35201-1234567-1" class="w-full px-3 py-2 text-xs focus:outline-none transition">
                         </div>
 
                         <!-- CAR IMAGE UPLOAD WITH PREVIEW -->
                         <div>
-                            <label class="text-[11px] font-medium text-slate-300 block mb-1">
-                                Vehicle Photo <span class="text-amber-400">(Live Bidding & Radar)</span>
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">
+                                Vehicle Photo <span class="text-amber-500">(Live Bidding & Radar)</span>
                             </label>
                             <div class="flex items-center gap-3">
-                                <label class="cursor-pointer flex-1 flex items-center justify-center gap-2 border border-dashed border-amber-500/50 hover:border-amber-400 bg-amber-500/5 hover:bg-amber-500/10 rounded-xl py-2 px-3 text-xs text-amber-300 transition">
+                                <label class="cursor-pointer flex-1 flex items-center justify-center gap-2 border border-dashed border-amber-300 hover:border-amber-500 bg-amber-50 hover:bg-amber-100 rounded-xl py-2 px-3 text-xs text-amber-600 transition">
                                     <i class="fas fa-camera"></i>
                                     <span id="carImageFileName">Upload Vehicle Photo</span>
                                     <input id="signupCarFileInput" type="file" accept="image/*" class="hidden" onchange="handleCarImageSelected(this)">
                                 </label>
-                                <div id="carImagePreviewContainer" class="hidden w-10 h-10 rounded-xl overflow-hidden border border-amber-500/50 shrink-0">
+                                <div id="carImagePreviewContainer" class="hidden w-10 h-10 rounded-xl overflow-hidden border border-amber-200 shrink-0">
                                     <img id="carImagePreview" class="w-full h-full object-cover">
                                 </div>
                             </div>
@@ -1532,12 +1787,12 @@
 
                         <!-- CNIC DOCUMENTS: FRONT & BACK SIDES -->
                         <div>
-                            <label class="text-[11px] font-medium text-slate-300 block mb-1">
-                                CNIC Identity Document <span class="text-teal-400">(Front & Back Sides)</span>
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">
+                                CNIC Identity Document <span class="text-teal-600">(Front & Back Sides)</span>
                             </label>
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
-                                    <label class="cursor-pointer flex items-center justify-center gap-1.5 border border-dashed border-teal-500/40 hover:border-teal-400 bg-teal-500/5 hover:bg-teal-500/10 rounded-xl py-2 px-2 text-[11px] text-teal-300 text-center transition">
+                                    <label class="cursor-pointer flex items-center justify-center gap-1.5 border border-dashed border-teal-300 hover:border-teal-500 bg-teal-50 hover:bg-teal-100 rounded-xl py-2 px-2 text-[11px] text-teal-600 text-center transition">
                                         <i class="fas fa-id-card"></i>
                                         <span id="cnicFrontFileName">Front Side</span>
                                         <input id="signupCnicFrontInput" type="file" accept="image/*,.pdf" class="hidden" onchange="handleCnicUpload(this, 'FRONT')">
@@ -1545,7 +1800,7 @@
                                     <input type="hidden" id="signupCnicFrontUrl" value="">
                                 </div>
                                 <div>
-                                    <label class="cursor-pointer flex items-center justify-center gap-1.5 border border-dashed border-teal-500/40 hover:border-teal-400 bg-teal-500/5 hover:bg-teal-500/10 rounded-xl py-2 px-2 text-[11px] text-teal-300 text-center transition">
+                                    <label class="cursor-pointer flex items-center justify-center gap-1.5 border border-dashed border-teal-300 hover:border-teal-500 bg-teal-50 hover:bg-teal-100 rounded-xl py-2 px-2 text-[11px] text-teal-600 text-center transition">
                                         <i class="fas fa-id-card"></i>
                                         <span id="cnicBackFileName">Back Side</span>
                                         <input id="signupCnicBackInput" type="file" accept="image/*,.pdf" class="hidden" onchange="handleCnicUpload(this, 'BACK')">
@@ -1556,8 +1811,8 @@
                         </div>
                     </div>
 
-                    <div id="signupError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl"></div>
-                    <button type="submit" id="signupSubmitBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2">
+                    <div id="signupError" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-xl"></div>
+                    <button type="submit" id="signupSubmitBtn" class="w-full py-3 rounded-xl font-extrabold text-xs transition active:scale-95 flex items-center justify-center space-x-2">
                         <span>Create Account</span>
                         <i class="fas fa-user-plus"></i>
                     </button>
@@ -2593,8 +2848,8 @@
             const signupForm = document.getElementById('signupForm');
 
             if (mode === 'LOGIN') {
-                loginTab.className = 'py-2 rounded-lg transition bg-emerald-500 text-black shadow font-bold';
-                signupTab.className = 'py-2 rounded-lg transition text-slate-400 hover:text-white font-bold';
+                loginTab.className = 'py-2.5 rounded-xl transition bg-white text-slate-900 shadow-sm font-bold';
+                signupTab.className = 'py-2.5 rounded-xl transition text-slate-500 hover:text-slate-900 font-bold';
                 loginForm.classList.remove('hidden');
                 signupForm.classList.add('hidden');
                 // Always reset Login to Step 1
@@ -2606,8 +2861,8 @@
                 window.pendingLoginPayload = null;
                 window.simulatedLoginOtp = null;
             } else {
-                signupTab.className = 'py-2 rounded-lg transition bg-emerald-500 text-black shadow font-bold';
-                loginTab.className = 'py-2 rounded-lg transition text-slate-400 hover:text-white font-bold';
+                signupTab.className = 'py-2.5 rounded-xl transition bg-white text-slate-900 shadow-sm font-bold';
+                loginTab.className = 'py-2.5 rounded-xl transition text-slate-500 hover:text-slate-900 font-bold';
                 signupForm.classList.remove('hidden');
                 loginForm.classList.add('hidden');
                 // Always reset Signup to Step 1
@@ -2630,19 +2885,16 @@
         function toggleSignupFields(role) {
             const captFields = document.getElementById('signupCaptainFields');
             const submitBtn = document.getElementById('signupSubmitBtn');
-            const signupTab = document.getElementById('authTabSignup');
             const completeBtn = document.getElementById('btnCompleteSignup');
 
             if (role === 'CAPTAIN') {
                 captFields.classList.remove('hidden');
-                if (submitBtn) submitBtn.className = 'w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2';
-                if (completeBtn) completeBtn.className = 'w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2';
-                signupTab.className = 'py-2 rounded-lg transition bg-amber-500 text-black shadow font-bold';
+                if (submitBtn) submitBtn.className = 'w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-white font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/25 flex items-center justify-center space-x-2';
+                if (completeBtn) completeBtn.className = 'w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-white font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/25 flex items-center justify-center space-x-2';
             } else {
                 captFields.classList.add('hidden');
-                if (submitBtn) submitBtn.className = 'w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2';
-                if (completeBtn) completeBtn.className = 'w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition active:scale-95 shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2';
-                signupTab.className = 'py-2 rounded-lg transition bg-emerald-500 text-black shadow font-bold';
+                if (submitBtn) submitBtn.className = 'w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/25 flex items-center justify-center space-x-2';
+                if (completeBtn) completeBtn.className = 'w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-extrabold text-xs transition active:scale-95 shadow-lg shadow-amber-500/25 flex items-center justify-center space-x-2';
             }
         }
 
@@ -3250,47 +3502,17 @@
             });
         }
 
-        let currentTheme = localStorage.getItem('safar_theme') || 'light';
+        let currentTheme = 'light';
 
         function applyTheme(theme) {
-            currentTheme = theme;
-            localStorage.setItem('safar_theme', theme);
-            const htmlEl = document.documentElement;
-            const icon = document.getElementById('themeIcon');
-            const btn = document.getElementById('themeToggleBtn');
-            const dIcon = document.getElementById('drawerThemeIcon');
-
-            if (theme === 'dark') {
-                htmlEl.classList.add('dark');
-                htmlEl.classList.remove('light');
-                if (icon) {
-                    icon.className = 'fas fa-sun text-amber-400';
-                }
-                if (btn) {
-                    btn.title = 'Switch to Light Mode';
-                }
-                if (dIcon) {
-                    dIcon.className = 'fas fa-sun text-amber-400';
-                }
-            } else {
-                htmlEl.classList.remove('dark');
-                htmlEl.classList.add('light');
-                if (icon) {
-                    icon.className = 'fas fa-moon text-indigo-500';
-                }
-                if (btn) {
-                    btn.title = 'Switch to Dark Mode';
-                }
-                if (dIcon) {
-                    dIcon.className = 'fas fa-moon text-indigo-400';
-                }
-            }
+            currentTheme = 'light';
+            localStorage.setItem('safar_theme', 'light');
+            document.documentElement.classList.add('light');
+            document.documentElement.classList.remove('dark');
         }
 
         function toggleTheme() {
-            const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
-            applyTheme(nextTheme);
-            showToast(nextTheme === 'dark' ? 'Dark Mode Activated' : 'Light Mode Activated', nextTheme === 'dark' ? 'fa-moon' : 'fa-sun');
+            applyTheme('light');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
