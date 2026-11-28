@@ -99,32 +99,44 @@
         }
 
         html, html.light, body, #mainRootWrapper {
-            background-color: #e8edf4 !important;
-            background-image: none !important;
+            background-color: #eef3f7 !important;
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.09) 0%, transparent 420px),
+                radial-gradient(circle at 88% 18%, rgba(13, 148, 136, 0.08) 0%, transparent 450px),
+                radial-gradient(circle at 50% 90%, rgba(255, 255, 255, 0.9) 0%, transparent 550px) !important;
+            background-attachment: fixed !important;
             color: #0f172a !important;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif !important;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
 
-        /* Neumorphic Header */
-        header {
-            background: rgba(232, 237, 244, 0.92) !important;
-            backdrop-filter: blur(20px) saturate(160%) !important;
-            -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.7) !important;
-            box-shadow: 0 6px 24px rgba(190, 200, 212, 0.45) !important;
+        /* Never show role badge beside brand logo */
+        #roleHeaderBadge {
+            display: none !important;
         }
 
-        /* Neumorphic 32px Floating Cards & Panels */
+        /* Glossy Frosted Header */
+        header {
+            background: rgba(248, 250, 252, 0.88) !important;
+            backdrop-filter: blur(24px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.9) !important;
+            box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.07) !important;
+        }
+
+        /* Shiny Luminous Pearl Cards (32px, Glossy Specular Rim) */
         .glass-card,
         .glass-card-glow,
         .glass-card-amber,
         .info-grid-card {
-            background: #e8edf4 !important;
-            border: none !important;
-            border-radius: 32px !important;
-            box-shadow: 10px 10px 28px #bec8d4, -10px -10px 28px #ffffff !important;
+            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.95) !important;
+            border-radius: 28px !important;
+            box-shadow:
+                0 16px 36px -8px rgba(15, 23, 42, 0.08),
+                0 4px 12px -2px rgba(15, 23, 42, 0.04),
+                inset 0 1px 0 rgba(255, 255, 255, 1) !important;
             transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
 
@@ -163,14 +175,14 @@
             padding: 5px !important;
         }
 
-        /* Active Top Nav Tab Pill (High-Contrast Dark Ink -> Teal, Zero Blue/Yellow) */
+        /* Active Top Nav Tab Pill (Shiny Emerald-Teal, Zero Blue/Yellow) */
         #desktopServiceNav .svc-tab-btn.bg-emerald-500,
         #desktopServiceNav .svc-tab-btn[style*="linear-gradient"] {
-            background: linear-gradient(135deg, #14323B 0%, #0f766e 100%) !important;
+            background: linear-gradient(135deg, #0d9488 0%, #10b981 100%) !important;
             color: #ffffff !important;
             border: none !important;
             border-radius: 9999px !important;
-            box-shadow: 5px 5px 14px #bec8d4, -3px -3px 10px #ffffff !important;
+            box-shadow: 0 6px 16px -2px rgba(13, 148, 136, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
             font-weight: 800 !important;
         }
         #desktopServiceNav .svc-tab-btn.bg-emerald-500 *,
@@ -178,16 +190,16 @@
             color: #ffffff !important;
         }
 
-        /* Active Subnav Tab Pill (Crisp Bottom Accent, Black Text) */
+        /* Active Subnav Tab Pill (Crisp Emerald-Teal Bottom Accent, Black Text) */
         .nav-tab.bg-amber-100,
         .nav-tab.bg-emerald-500\/20,
         .nav-tab.bg-amber-500\/20 {
-            background: #e8edf4 !important;
+            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%) !important;
             color: #0f172a !important;
-            border: none !important;
-            border-bottom: 3px solid #0f766e !important;
+            border: 1px solid rgba(255, 255, 255, 0.95) !important;
+            border-bottom: 3px solid #0d9488 !important;
             border-radius: 15px !important;
-            box-shadow: 5px 5px 12px #c5cdd8, -5px -5px 12px #ffffff !important;
+            box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.1) !important;
             font-weight: 800 !important;
         }
         .nav-tab.bg-amber-100 *,
@@ -198,8 +210,9 @@
 
         /* Selected Vehicle Category Card */
         .cat-btn.glass-card-glow {
-            border: 2px solid #0f766e !important;
-            box-shadow: inset 3px 3px 8px #c5cdd8, inset -3px -3px 8px #ffffff, 0 0 0 3px rgba(15, 118, 110, 0.12) !important;
+            background: linear-gradient(145deg, #ffffff 0%, #ecfdf5 100%) !important;
+            border: 2px solid #0d9488 !important;
+            box-shadow: 0 8px 20px -4px rgba(13, 148, 136, 0.2), inset 0 1px 0 #ffffff !important;
         }
 
         .svc-tab-btn,
@@ -234,7 +247,7 @@
             color: #64748b !important;
         }
 
-        /* Primary CTA Buttons (Dark Ink -> Deep Teal, Zero Blue/Yellow) */
+        /* Primary CTA Buttons (Shiny Emerald-Teal Gloss, Zero Blue/Yellow) */
         button.bg-emerald-500:not(.svc-tab-btn),
         #btnLoginStep1,
         #signupSubmitBtn,
@@ -243,12 +256,12 @@
         #btnCompleteLogin,
         #btnCompleteSignup,
         #drawerSignInBtn {
-            background: linear-gradient(135deg, #14323B 0%, #0f766e 100%) !important;
+            background: linear-gradient(135deg, #0d9488 0%, #10b981 100%) !important;
             color: #ffffff !important;
             border: none !important;
             border-radius: 18px !important;
             font-weight: 800 !important;
-            box-shadow: 6px 6px 16px #bec8d4, -4px -4px 12px #ffffff !important;
+            box-shadow: 0 10px 24px -4px rgba(13, 148, 136, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
             transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
 
@@ -257,9 +270,9 @@
         #signupSubmitBtn:hover,
         #loginTriggerBtn:hover,
         #postRideBtn:hover {
-            background: linear-gradient(135deg, #1c4552 0%, #115e59 100%) !important;
+            background: linear-gradient(135deg, #0f766e 0%, #059669 100%) !important;
             transform: translateY(-1.5px) !important;
-            box-shadow: 8px 8px 20px #bec8d4, -5px -5px 15px #ffffff !important;
+            box-shadow: 0 14px 28px -4px rgba(13, 148, 136, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
         }
 
         button.bg-emerald-500:not(.svc-tab-btn) *,
@@ -633,56 +646,54 @@
     <div id="mainRootWrapper" class="min-h-screen flex flex-col justify-start overflow-x-hidden w-full" style="background-color:#e8edf4;">
 
         <!-- TOP WEBSITE GLOBAL HEADER & NAVIGATION -->
-        <header class="sticky top-0 z-40 backdrop-blur-xl px-3 sm:px-6 py-3" style="background:rgba(232,237,244,0.92);">
-            <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+        <header class="sticky top-0 z-40 backdrop-blur-xl px-3 sm:px-5 py-2" style="background:rgba(248,250,252,0.88);">
+            <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
                 
                 <!-- BRAND LOGO, MOBILE HAMBURGER & TITLE -->
-                <div class="flex items-center space-x-2.5 sm:space-x-3 shrink-0">
+                <div class="flex items-center space-x-2.5 shrink-0">
                     <!-- Mobile Hamburger Button -->
-                    <button onclick="toggleMobileDrawer(true)" class="md:hidden w-9 h-9 rounded-xl flex items-center justify-center text-slate-900 transition active:scale-90" style="background:#e8edf4;box-shadow:4px 4px 10px #c5cdd8,-4px -4px 10px #ffffff;" aria-label="Open Navigation Menu">
+                    <button onclick="toggleMobileDrawer(true)" class="md:hidden w-9 h-9 rounded-xl flex items-center justify-center text-slate-900 transition active:scale-90" style="background:#f1f5f9;box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;" aria-label="Open Navigation Menu">
                         <i class="fas fa-bars text-sm"></i>
                     </button>
 
-                    <img src="/static/logo.svg" alt="Ghar Chalain" class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl shadow-md cursor-pointer active:scale-95 transition shrink-0">
+                    <img src="/static/logo.svg" alt="Ghar Chalain" class="w-9 h-9 rounded-2xl shadow-md cursor-pointer active:scale-95 transition shrink-0">
                     <div class="shrink-0">
                         <div class="flex items-center space-x-2">
                             <span class="font-display font-black text-base sm:text-lg text-slate-900 tracking-wide whitespace-nowrap">Ghar Chalain</span>
-                            <span id="roleHeaderBadge" class="hidden xl:inline-block text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold text-slate-900">
-                                PASSENGER
-                            </span>
+                            <span id="roleHeaderBadge" class="hidden">PASSENGER</span>
                         </div>
-                        <p class="text-[11px] text-slate-600 font-medium hidden lg:block whitespace-nowrap">Seat Hai? Chalo, Ghar Chalain</p>
+                        <p class="text-[10px] text-slate-600 font-medium hidden lg:block whitespace-nowrap">Seat Hai? Chalo, Ghar Chalain</p>
                     </div>
                 </div>
 
                 <!-- DESKTOP TOP SERVICE NAVIGATION MODULES (hidden on mobile, shown md+) -->
-                <nav id="desktopServiceNav" class="hidden md:flex items-center space-x-1 p-1.5 rounded-2xl" data-desktop-nav="true">
-                    <button onclick="switchServiceModule('INTERCITY')" id="svc-INTERCITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 bg-emerald-500">
+                <nav id="desktopServiceNav" class="hidden md:flex items-center gap-0.5 p-1 rounded-2xl" data-desktop-nav="true">
+                    <button onclick="switchServiceModule('INTERCITY')" id="svc-INTERCITY" class="svc-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-emerald-500">
                         <i class="fas fa-route"></i>
                         <span>Intercity Bidding</span>
                     </button>
-                    <button onclick="switchServiceModule('INTRACITY')" id="svc-INTRACITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 transition flex items-center space-x-2">
+                    <button onclick="switchServiceModule('INTRACITY')" id="svc-INTRACITY" class="svc-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 transition flex items-center space-x-1.5">
                         <i class="fas fa-city"></i>
                         <span>City Rides</span>
                         <span class="text-[9px] px-1.5 py-0.5 rounded font-bold">Soon</span>
                     </button>
-                    <button onclick="switchServiceModule('OFFICE')" id="svc-OFFICE" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 transition flex items-center space-x-2">
+                    <button onclick="switchServiceModule('OFFICE')" id="svc-OFFICE" class="svc-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 transition flex items-center space-x-1.5">
                         <i class="fas fa-building"></i>
                         <span>Office Routes</span>
                         <span class="text-[9px] px-1.5 py-0.5 rounded font-bold">Fixed</span>
                     </button>
-                    <button onclick="switchServiceModule('COMMUNITY')" id="svc-COMMUNITY" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 transition flex items-center space-x-2">
+                    <button onclick="switchServiceModule('COMMUNITY')" id="svc-COMMUNITY" class="svc-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 transition flex items-center space-x-1.5">
                         <i class="fas fa-comments"></i>
                         <span>Community Chat</span>
                     </button>
-                    <button onclick="switchServiceModule('COMPLIANCE')" id="svc-COMPLIANCE" class="svc-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 transition flex items-center space-x-2">
+                    <button onclick="switchServiceModule('COMPLIANCE')" id="svc-COMPLIANCE" class="svc-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 transition flex items-center space-x-1.5">
                         <i class="fas fa-shield-halved"></i>
                         <span>Compliance</span>
                     </button>
                 </nav>
 
                 <!-- RIGHT CONTROLS: ROLE SWITCHER, LIVE BADGE, SOUND -->
-                <div class="flex items-center space-x-2 sm:space-x-3">
+                <div class="flex items-center space-x-2 shrink-0">
                     
                     <!-- USER PROFILE / AUTH BUTTON (NO SWITCH TOGGLE) -->
                     <div id="headerAuthContainer" class="relative">
@@ -739,13 +750,13 @@
                     </div>
 
                     <!-- WS Signal Badge -->
-                    <div id="wsBadge" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs shadow-sm">
-                        <span id="wsDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
-                        <span id="wsText" class="text-slate-500 font-medium hidden sm:inline">Connecting</span>
+                    <div id="wsBadge" class="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-xs whitespace-nowrap shrink-0">
+                        <span id="wsDot" class="w-2 h-2 rounded-full animate-ping shrink-0"></span>
+                        <span id="wsText" class="text-slate-700 font-medium hidden sm:inline whitespace-nowrap">Connecting</span>
                     </div>
 
                     <!-- Sound FX Toggle (hidden on mobile, in drawer) -->
-                    <button id="soundBtn" onclick="toggleSound()" class="hidden md:flex w-9 h-9 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 items-center justify-center text-amber-500 text-sm transition active:scale-90 shadow-sm" title="Toggle Audio Chimes">
+                    <button id="soundBtn" onclick="toggleSound()" class="hidden md:flex w-8 h-8 rounded-xl items-center justify-center text-slate-900 text-xs transition active:scale-90 shrink-0" title="Toggle Audio Chimes">
                         <i id="soundIcon" class="fas fa-volume-up"></i>
                     </button>
 
@@ -758,21 +769,21 @@
         <div id="toastContainer" class="fixed top-20 right-4 z-50 pointer-events-none max-w-sm w-full space-y-2"></div>
 
         <!-- MAIN WEBSITE CONTENT AREA -->
-        <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6 pb-28 md:pb-8">
+        <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-5 py-2.5 sm:py-3 space-y-2.5 pb-24 md:pb-6">
 
             <!-- SERVICE MODULE 1: INTERCITY RIDE-SHARING & BIDDING (PRIMARY MARKETPLACE) -->
-            <div id="module-INTERCITY" class="space-y-4 sm:space-y-6">
+            <div id="module-INTERCITY" class="space-y-2.5">
                 
                 <!-- SUB NAVIGATION TABS FOR ACTIVE ROLE -->
-                <div class="flex items-center justify-between border-b border-slate-200 pb-3 gap-2 overflow-x-auto scrollbar-none">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2 gap-2 overflow-x-auto scrollbar-none">
                     
                     <!-- PASSENGER SPECIFIC SUB-NAV -->
                     <div id="subnav-PASSENGER" class="flex items-center space-x-2 shrink-0">
-                        <button id="nav-PASSENGER-BOOK" onclick="switchAppTab('PASSENGER-BOOK')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-amber-100 text-amber-700 border border-amber-200 whitespace-nowrap">
+                        <button id="nav-PASSENGER-BOOK" onclick="switchAppTab('PASSENGER-BOOK')" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-amber-100 text-amber-700 border border-amber-200 whitespace-nowrap">
                             <i class="fas fa-paper-plane text-xs"></i>
                             <span>Post Ride & Bids</span>
                         </button>
-                        <button id="nav-PASSENGER-ROUTES" onclick="switchAppTab('PASSENGER-ROUTES')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap">
+                        <button id="nav-PASSENGER-ROUTES" onclick="switchAppTab('PASSENGER-ROUTES')" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap">
                             <i class="fas fa-car-side text-xs"></i>
                             <span>Captain Routes</span>
                         </button>
@@ -780,11 +791,11 @@
 
                     <!-- CAPTAIN SPECIFIC SUB-NAV -->
                     <div id="subnav-CAPTAIN" class="flex items-center space-x-2 shrink-0 hidden">
-                        <button id="nav-CAPTAIN-POST" onclick="switchAppTab('CAPTAIN-POST')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-amber-100 text-amber-700 border border-amber-200 whitespace-nowrap">
+                        <button id="nav-CAPTAIN-POST" onclick="switchAppTab('CAPTAIN-POST')" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-amber-100 text-amber-700 border border-amber-200 whitespace-nowrap">
                             <i class="fas fa-plus-circle text-xs"></i>
                             <span>Post Route</span>
                         </button>
-                        <button id="nav-CAPTAIN-FEED" onclick="switchAppTab('CAPTAIN-FEED')" class="nav-tab px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap">
+                        <button id="nav-CAPTAIN-FEED" onclick="switchAppTab('CAPTAIN-FEED')" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap">
                             <i class="fas fa-radar text-xs"></i>
                             <span>Ride Requests</span>
                         </button>
@@ -798,35 +809,35 @@
                 </div>
 
                 <!-- TAB 1: PASSENGER BOOK FARE REQUEST (DESKTOP 2-COLUMN GRID) -->
-                <div id="tab-PASSENGER-BOOK" class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-6 animate-slide-up">
+                <div id="tab-PASSENGER-BOOK" class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-4 animate-slide-up">
                     
                     <!-- LEFT COLUMN: PASSENGER REQUEST FORM (7 COLS ON DESKTOP) -->
-                    <div class="lg:col-span-7 glass-card-glow p-5 sm:p-6 space-y-5">
-                        <div class="flex items-center justify-between border-b border-slate-800/80 pb-4">
+                    <div class="lg:col-span-7 glass-card-glow p-4 sm:p-5 space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
                             <div>
-                                <h2 class="font-display font-black text-lg text-emerald-400 flex items-center gap-2">
+                                <h2 class="font-display font-black text-base sm:text-lg text-emerald-400 flex items-center gap-2">
                                     <i class="fas fa-paper-plane"></i> Book Intercity Trip & Set Your Fare
                                 </h2>
-                                <p class="text-xs text-slate-400">Specify your route details and negotiate live counter-bids with captains across Pakistan</p>
+                                <p class="text-[11px] text-slate-400">Specify your route details and negotiate live counter-bids with captains across Pakistan</p>
                             </div>
-                            <span class="text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full font-mono font-bold hidden sm:inline-block">PASSENGER</span>
+                            <span class="text-[11px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full font-mono font-bold hidden sm:inline-block">PASSENGER</span>
                         </div>
 
                         <!-- PICKUP & DESTINATION DROPDOWNS -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label class="text-xs text-slate-300 font-semibold block mb-1.5">
+                                <label class="text-xs text-slate-300 font-semibold block mb-1">
                                     <i class="fas fa-circle text-emerald-400 text-[10px] mr-1.5"></i> Pickup City
                                 </label>
-                                <select id="pickupCity" onchange="calculateRecommendedFare()" class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl p-3 text-sm text-white focus:outline-none transition shadow-inner">
+                                <select id="pickupCity" onchange="calculateRecommendedFare()" class="w-full rounded-xl py-2 px-3 text-sm focus:outline-none transition">
                                     <!-- Populated dynamically -->
                                 </select>
                             </div>
                             <div>
-                                <label class="text-xs text-slate-300 font-semibold block mb-1.5">
+                                <label class="text-xs text-slate-300 font-semibold block mb-1">
                                     <i class="fas fa-location-dot text-rose-500 text-[10px] mr-1.5"></i> Destination City
                                 </label>
-                                <select id="destCity" onchange="calculateRecommendedFare()" class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl p-3 text-sm text-white focus:outline-none transition shadow-inner">
+                                <select id="destCity" onchange="calculateRecommendedFare()" class="w-full rounded-xl py-2 px-3 text-sm focus:outline-none transition">
                                     <!-- Populated dynamically -->
                                 </select>
                             </div>
@@ -834,47 +845,47 @@
 
                         <!-- VEHICLE CATEGORY CARDS -->
                         <div>
-                            <label class="text-xs text-slate-300 font-semibold block mb-2">Select Vehicle Category</label>
+                            <label class="text-xs text-slate-300 font-semibold block mb-1.5">Select Vehicle Category</label>
                             <div class="grid grid-cols-3 gap-3">
-                                <button id="cat-COMFORT" onclick="selectCategory('COMFORT')" class="cat-btn glass-card-glow p-3 rounded-2xl text-center cursor-pointer transition active:scale-95">
-                                    <i class="fas fa-car text-emerald-400 text-lg mb-1 block"></i>
+                                <button id="cat-COMFORT" onclick="selectCategory('COMFORT')" class="cat-btn glass-card-glow p-2.5 rounded-2xl text-center cursor-pointer transition active:scale-95">
+                                    <i class="fas fa-car text-emerald-400 text-base mb-0.5 block"></i>
                                     <span class="text-xs font-bold text-white block">Comfort</span>
-                                    <span class="text-[10px] text-slate-400 block mt-0.5">Corolla / Civic</span>
+                                    <span class="text-[10px] text-slate-400 block">Corolla / Civic</span>
                                 </button>
-                                <button id="cat-ECONOMY" onclick="selectCategory('ECONOMY')" class="cat-btn glass-card p-3 rounded-2xl text-center cursor-pointer hover:border-emerald-500/30 transition active:scale-95">
-                                    <i class="fas fa-car-side text-slate-400 text-lg mb-1 block"></i>
+                                <button id="cat-ECONOMY" onclick="selectCategory('ECONOMY')" class="cat-btn glass-card p-2.5 rounded-2xl text-center cursor-pointer transition active:scale-95">
+                                    <i class="fas fa-car-side text-slate-400 text-base mb-0.5 block"></i>
                                     <span class="text-xs font-bold text-white block">Economy</span>
-                                    <span class="text-[10px] text-slate-400 block mt-0.5">Alto / Cultus</span>
+                                    <span class="text-[10px] text-slate-400 block">Alto / Cultus</span>
                                 </button>
-                                <button id="cat-EXECUTIVE" onclick="selectCategory('EXECUTIVE')" class="cat-btn glass-card p-3 rounded-2xl text-center cursor-pointer hover:border-emerald-500/30 transition active:scale-95">
-                                    <i class="fas fa-shuttle-van text-cyan-400 text-lg mb-1 block"></i>
+                                <button id="cat-EXECUTIVE" onclick="selectCategory('EXECUTIVE')" class="cat-btn glass-card p-2.5 rounded-2xl text-center cursor-pointer transition active:scale-95">
+                                    <i class="fas fa-shuttle-van text-cyan-400 text-base mb-0.5 block"></i>
                                     <span class="text-xs font-bold text-white block">Executive</span>
-                                    <span class="text-[10px] text-slate-400 block mt-0.5">Revo / SUV</span>
+                                    <span class="text-[10px] text-slate-400 block">Revo / SUV</span>
                                 </button>
                             </div>
                         </div>
 
                         <!-- OFFER FARE INPUT -->
-                        <div class="bg-slate-950 border border-emerald-900/40 p-4 rounded-2xl space-y-2">
+                        <div class="bg-slate-950 border border-emerald-900/40 p-3 rounded-2xl space-y-1.5">
                             <div class="flex justify-between items-center">
                                 <label class="text-xs text-slate-200 font-bold">Your Proposed Offer Fare (PKR)</label>
                                 <span id="recFareBadge" class="text-xs text-emerald-400 font-mono font-semibold">Rec: PKR 3200</span>
                             </div>
                             <div class="relative flex items-center">
-                                <span class="absolute left-4 text-emerald-400 font-extrabold text-base">PKR</span>
-                                <input id="offerAmount" type="number" value="3200" step="50" class="w-full bg-black border border-emerald-500/40 focus:border-emerald-400 rounded-xl py-3 pl-16 pr-4 text-xl font-black text-emerald-400 focus:outline-none transition shadow-inner">
+                                <span class="absolute left-4 text-emerald-400 font-extrabold text-sm">PKR</span>
+                                <input id="offerAmount" type="number" value="3200" step="50" class="w-full rounded-xl py-2 pl-14 pr-4 text-lg font-black focus:outline-none transition">
                             </div>
                         </div>
 
                         <!-- BROADCAST ACTION BUTTON -->
-                        <button onclick="broadcastRide()" class="w-full font-black py-4 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;box-shadow:6px 6px 16px #bec8d4,-4px -4px 12px #ffffff;">
+                        <button onclick="broadcastRide()" class="w-full font-black py-3 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-sm" style="background:linear-gradient(135deg,#0d9488 0%,#10b981 100%);color:#ffffff;box-shadow:0 10px 24px -4px rgba(13,148,136,0.42),inset 0 1px 0 rgba(255,255,255,0.35);">
                             <i class="fas fa-paper-plane" style="color:#ffffff !important;"></i>
                             <span style="color:#ffffff !important;">Broadcast Fare Request</span>
                         </button>
                     </div>
 
                     <!-- RIGHT COLUMN: LIVE COUNTER-BIDS RECEIVED (5 COLS ON DESKTOP) -->
-                    <div class="lg:col-span-5 glass-card p-5 sm:p-6 flex flex-col justify-between space-y-4">
+                    <div class="lg:col-span-5 glass-card p-4 sm:p-5 flex flex-col justify-between space-y-3">
                         <div>
                             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                                 <div>
@@ -1011,7 +1022,7 @@
                         </div>
 
                         <!-- PUBLISH ACTION BUTTON -->
-                        <button onclick="postCaptainTrip()" class="w-full font-black py-4 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;box-shadow:6px 6px 16px #bec8d4,-4px -4px 12px #ffffff;">
+                        <button onclick="postCaptainTrip()" class="w-full font-black py-3.5 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base" style="background:linear-gradient(135deg,#0d9488 0%,#10b981 100%);color:#ffffff;box-shadow:0 10px 24px -4px rgba(13,148,136,0.42),inset 0 1px 0 rgba(255,255,255,0.35);">
                             <i class="fas fa-plus-circle" style="color:#ffffff !important;"></i>
                             <span style="color:#ffffff !important;">Publish Scheduled Route</span>
                         </button>
