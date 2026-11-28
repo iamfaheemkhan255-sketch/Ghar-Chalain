@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" class="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,13 +24,13 @@
                     },
                     colors: {
                         ops: {
-                            bg: '#06090f',
-                            card: '#0c1322',
-                            border: '#1a2438',
-                            emerald: '#10b981',
-                            amber: '#f59e0b',
-                            rose: '#f43f5e',
-                            cyan: '#06b6d4',
+                            bg: '#eef2f6',
+                            card: '#ffffff',
+                            border: '#e2e8f0',
+                            emerald: '#0f766e',
+                            amber: '#14323B',
+                            rose: '#dc2626',
+                            cyan: '#0f766e',
                         }
                     }
                 }
@@ -42,29 +42,143 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <style>
-        body {
-            background-color: #06090f;
-            color: #f1f5f9;
-            font-family: 'Inter', sans-serif;
+        /* ========================================================
+           GHAR CHALAIN HQ — iOS 18 PEARL-WHITE NEUMORPHIC DESIGN
+           ======================================================== */
+        html, body {
+            background-color: #eef2f6 !important;
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(255, 255, 255, 0.85) 0%, transparent 480px),
+                radial-gradient(circle at 85% 85%, rgba(20, 50, 59, 0.04) 0%, transparent 500px) !important;
+            background-attachment: fixed !important;
+            color: #0f172a !important;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif !important;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
         }
+
+        header {
+            background: rgba(248, 250, 252, 0.88) !important;
+            backdrop-filter: blur(24px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.9) !important;
+            box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.07) !important;
+        }
+
         .glass-panel {
-            background: rgba(12, 19, 34, 0.75);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(26, 36, 56, 0.9);
+            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%) !important;
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.95) !important;
+            border-radius: 26px !important;
+            box-shadow:
+                0 16px 36px -8px rgba(15, 23, 42, 0.08),
+                0 4px 12px -2px rgba(15, 23, 42, 0.04),
+                inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1) !important;
         }
-        .glow-emerald {
-            box-shadow: 0 0 25px rgba(16, 185, 129, 0.15);
+
+        .glow-emerald, .glow-amber {
+            box-shadow:
+                0 16px 36px -8px rgba(20, 50, 59, 0.12),
+                0 4px 12px -2px rgba(15, 23, 42, 0.04),
+                inset 0 1px 0 rgba(255, 255, 255, 1) !important;
         }
-        .glow-amber {
-            box-shadow: 0 0 25px rgba(245, 158, 11, 0.15);
+
+        /* Dark surface overrides → clean pearl light */
+        .bg-slate-950, .bg-slate-950\/80, .bg-slate-900, .bg-slate-800 {
+            background-color: #f8fafc !important;
+            border-color: #e2e8f0 !important;
         }
+        .border-slate-800, .border-slate-700, .divide-slate-800\/60 > :not([hidden]) ~ :not([hidden]) {
+            border-color: #e2e8f0 !important;
+        }
+
+        /* Black Typography */
+        h1, h2, h3, h4, .text-white, .text-slate-200, .text-slate-300,
+        .text-emerald-400, .text-amber-400, .text-cyan-400 {
+            color: #0f172a !important;
+        }
+        .text-slate-400, .text-slate-500 {
+            color: #475569 !important;
+        }
+        .text-rose-400 { color: #dc2626 !important; }
+
+        /* Inset Neumorphic Inputs */
+        input, select {
+            background: #eef2f6 !important;
+            color: #0f172a !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: inset 3px 3px 8px #cbd5e1, inset -3px -3px 8px #ffffff !important;
+            transition: box-shadow 0.2s ease !important;
+        }
+        input:focus, select:focus {
+            box-shadow: inset 3px 3px 8px #cbd5e1, inset -3px -3px 8px #ffffff, 0 0 0 2.5px rgba(15, 118, 110, 0.25) !important;
+            outline: none !important;
+        }
+
+        /* Primary CTA Buttons & Active Tabs (Dark Ink -> Deep Teal) */
+        button.bg-emerald-500, #loginBtn {
+            background: linear-gradient(135deg, #14323B 0%, #0f766e 100%) !important;
+            color: #ffffff !important;
+            border: none !important;
+            border-radius: 16px !important;
+            box-shadow: 0 8px 20px -4px rgba(20, 50, 59, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+        }
+        button.bg-emerald-500 *, #loginBtn * {
+            color: #ffffff !important;
+        }
+
+        /* Badges */
+        .bg-emerald-500\/10, .bg-emerald-500\/15, .bg-emerald-500\/20,
+        .bg-amber-500\/15 {
+            background: #f1f5f9 !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        .bg-rose-500\/10 {
+            background: #fee2e2 !important;
+            border-color: #fecaca !important;
+            color: #dc2626 !important;
+        }
+
+        /* Modals */
+        #loginBarrier, #inspectorModal {
+            background-color: rgba(238, 242, 246, 0.78) !important;
+            backdrop-filter: blur(18px) !important;
+        }
+
+        /* iOS Spring & Live Animations */
+        button, .glass-panel {
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        button:active { transform: scale(0.96) !important; }
+
+        @keyframes iosFadeSlide {
+            0%   { opacity: 0; transform: translateY(10px) scale(0.99); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        section:not(.hidden), .animate-fade-in, .animate-scale-up {
+            animation: iosFadeSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+
+        @keyframes livePulseRing {
+            0%   { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.65); }
+            70%  { transform: scale(1);   box-shadow: 0 0 0 7px rgba(15, 118, 110, 0); }
+            100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); }
+        }
+        .animate-ping, .animate-pulse {
+            background-color: #0f766e !important;
+            animation: livePulseRing 1.8s infinite !important;
+        }
+
         /* Custom scrollbar */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #06090f; }
-        ::-webkit-scrollbar-thumb { background: #1a2438; border-radius: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-black">
+<body class="min-h-screen flex flex-col antialiased">
 
     <!-- ADMIN LOGIN OVERLAY (Shows when unauthenticated) -->
     <div id="loginBarrier" class="fixed inset-0 z-50 bg-[#06090f]/95 backdrop-blur-xl flex items-center justify-center p-4">
