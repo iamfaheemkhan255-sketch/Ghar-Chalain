@@ -726,10 +726,6 @@
                     <div class="shrink-0">
                         <div class="flex items-center space-x-2">
                             <span class="font-display font-black text-base sm:text-lg text-slate-900 tracking-wide whitespace-nowrap">Ghar Chalain</span>
-                            <div id="wsBadge" class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0">
-                                <span id="wsDot" class="w-2 h-2 rounded-full shrink-0"></span>
-                                <span id="wsText" class="text-slate-900 font-bold whitespace-nowrap">Live</span>
-                            </div>
                             <span id="roleHeaderBadge" class="hidden">PASSENGER</span>
                         </div>
                         <p class="text-[10px] text-slate-600 font-medium hidden lg:block whitespace-nowrap">Seat Hai? Chalo, Ghar Chalain</p>
@@ -817,6 +813,12 @@
                                 </button>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- Live Status Badge -->
+                    <div id="wsBadge" class="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-xs whitespace-nowrap shrink-0">
+                        <span id="wsDot" class="w-2 h-2 rounded-full shrink-0"></span>
+                        <span id="wsText" class="text-slate-900 font-bold hidden sm:inline whitespace-nowrap">Live</span>
                     </div>
 
                     <button id="themeToggleBtn" onclick="toggleTheme()" class="!hidden" aria-hidden="true"></button>
