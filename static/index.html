@@ -3232,6 +3232,21 @@
             renderCaptainOwnRoutes();
         }
 
+
+        function getPassengerTripBidState(tripId) {
+            const key = `passengerTripBid_${tripId}`;
+            const raw = sessionStorage.getItem(key);
+            if (!raw) return null;
+            try {
+                const d = JSON.parse(raw);
+                const elapsed = (Date.now() - d.startTime) / 1000;
+                if (elapsed >= BID_EXPIRY_SECONDS) {
+                    sessionStorage.removeItem(key);
+                    return null;
+                }
+                return { amount: d.amount, seats: d.seats, remaining: BID_EXPIRY_SECONDS - elapsed };
+            } catch(e) { return null; }
+        }
         function renderCaptainTrips() {
             const container = document.getElementById('captainTripsList');
             const trips = Object.values(captainTripsState);
@@ -3242,20 +3257,29 @@
                 return;
             }
 
-            container.innerHTML = trips.map(t => `
-                <div class="p-4 bg-slate-950 border border-teal-900/50 rounded-2xl space-y-3 shadow-md flex flex-col justify-between">
-                    <div>
-                        <div class="flex items-center justify-between border-b border-slate-900 pb-2">
-                            <span class="text-xs text-teal-400 font-mono font-bold">${t.id}</span>
-                            <span class="text-[10px] bg-teal-950 text-teal-300 px-2 py-0.5 rounded border border-teal-800/50 font-semibold">${t.vehicle || 'COMFORT'}</span>
+            container.innerHTML = trips.map(t => {
+                const myTripBid = getPassengerTripBidState(t.id);
+                let actionHtml = '';
+
+                if (myTripBid) {
+                    const pct = Math.max(0, Math.min(100, (myTripBid.remaining / BID_EXPIRY_SECONDS) * 100));
+                    const secs = Math.ceil(myTripBid.remaining);
+                    actionHtml = `
+                    <div class="space-y-1.5 pt-1">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="text-amber-400 font-bold flex items-center gap-1.5">
+                                <i class="fas fa-paper-plane text-[10px]"></i> Your Counter-Bid: PKR ${myTripBid.amount} (${myTripBid.seats} seat)
+                            </span>
+                            <span class="text-slate-400 font-mono" id="pass-trip-action-secs-${t.id}">${secs}s</span>
                         </div>
-                        <div class="mt-2 space-y-0.5">
-                            <h4 class="text-sm font-bold text-white">${t.origin.name} ➔ ${t.destination.name}</h4>
-                            <p class="text-xs text-slate-300">Captain: <span class="font-bold text-white">${t.captain_name}</span> <span class="text-teal-400 text-[10px]">★ ${(t.rating || 5.0).toFixed(1)}</span> • <span class="text-slate-400 font-mono text-[11px]">${t.departure_time}</span></p>
-                            <div class="text-xs font-mono font-extrabold text-emerald-400">Asking Price: PKR ${t.seat_price} <span class="text-slate-400 font-normal font-sans text-[11px]">/ seat (${t.available_seats} seats left)</span></div>
+                        <p class="text-[10px] text-slate-500">Waiting for captain response. Expires in ${BID_EXPIRY_SECONDS}s.</p>
+                        <div class="relative h-1 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="pass-trip-action-bar-${t.id}" class="absolute left-0 top-0 h-full bg-amber-500 rounded-full transition-all" style="width:${pct}%"></div>
                         </div>
                     </div>
-
+                    `;
+                } else {
+                    actionHtml = `
                     <div class="space-y-2 pt-1">
                         <button onclick="submitPassengerDirectBooking('${t.id}', ${t.seat_price})"
                             class="w-full py-2 px-3 bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs rounded-xl transition active:scale-95 shadow flex items-center justify-center gap-1.5 cursor-pointer">
@@ -3277,8 +3301,25 @@
                             </div>
                         </div>
                     </div>
+                    `;
+                }
+
+                return `
+                <div class="p-4 bg-slate-950 border border-teal-900/50 rounded-2xl space-y-3 shadow-md flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-slate-900 pb-2">
+                            <span class="text-xs text-teal-400 font-mono font-bold">${t.id}</span>
+                            <span class="text-[10px] bg-teal-950 text-teal-300 px-2 py-0.5 rounded border border-teal-800/50 font-semibold">${t.vehicle || 'COMFORT'}</span>
+                        </div>
+                        <div class="mt-2 space-y-0.5">
+                            <h4 class="text-sm font-bold text-white">${t.origin.name} ➔ ${t.destination.name}</h4>
+                            <p class="text-xs text-slate-300">Captain: <span class="font-bold text-white">${t.captain_name}</span> <span class="text-teal-400 text-[10px]">★ ${(t.rating || 5.0).toFixed(1)}</span> • <span class="text-slate-400 font-mono text-[11px]">${t.departure_time}</span></p>
+                            <div class="text-xs font-mono font-extrabold text-emerald-400">Asking Price: PKR ${t.seat_price} <span class="text-slate-400 font-normal font-sans text-[11px]">/ seat (${t.available_seats} seats left)</span></div>
+                        </div>
+                    </div>
+                    ${actionHtml}
                 </div>
-            `).join('');
+            `; }).join('');
         }
 
         function isUserRideOwner(ride, user) {
@@ -3329,40 +3370,63 @@
                 const acceptedBids = bookings.filter(b => b.status === 'ACCEPTED');
 
                 let bidsHtml = '';
-                if (pendingBids.length > 0) {
+                const now = Date.now();
+                const activePendingBids = pendingBids.filter(b => {
+                    if (!b.created_at) return true;
+                    const created = typeof b.created_at === 'number' ? b.created_at * 1000 : new Date(b.created_at).getTime();
+                    return (now - created) / 1000 < BID_EXPIRY_SECONDS;
+                });
+
+                if (activePendingBids.length > 0) {
                     bidsHtml = `
                     <div class="mt-3 pt-2.5 border-t border-slate-800 space-y-2">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between pb-1">
                             <span class="text-[11px] font-bold text-amber-400 flex items-center gap-1.5">
                                 <i class="fas fa-hand-holding-dollar"></i> Live Passenger Counter-Bids
                             </span>
-                            <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-mono font-bold">${pendingBids.length} Bid(s)</span>
+                            <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-mono font-bold">${activePendingBids.length} Bid(s)</span>
                         </div>
-                        ${pendingBids.map(b => `
-                            <div class="p-2.5 rounded-xl border border-slate-700 space-y-2" style="background:#0f172a;">
+                        ${activePendingBids.map(b => {
+                            const timeStr = b.timestamp ? (b.timestamp.includes('T') ? b.timestamp.split('T')[1].split('.')[0] : b.timestamp) : '';
+                            let pct = 100, secs = BID_EXPIRY_SECONDS;
+                            if (b.created_at) {
+                                const created = typeof b.created_at === 'number' ? b.created_at * 1000 : new Date(b.created_at).getTime();
+                                const elapsed = (now - created) / 1000;
+                                secs = Math.max(0, Math.ceil(BID_EXPIRY_SECONDS - elapsed));
+                                pct = Math.max(0, Math.min(100, (secs / BID_EXPIRY_SECONDS) * 100));
+                            }
+                            return `
+                            <div class="p-3 border border-slate-200 rounded-2xl shadow-sm overflow-hidden" style="background:#f8fafc;">
                                 <div class="flex items-center justify-between">
-                                    <div class="flex items-center gap-2">
-                                        <img src="${b.passenger_avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80'}" class="w-7 h-7 rounded-full object-cover border border-slate-600">
+                                    <div class="flex items-center space-x-2.5">
+                                        <img src="${b.passenger_avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80'}" class="w-9 h-9 rounded-full border-2 border-emerald-400 object-cover">
                                         <div>
-                                            <h5 class="text-xs font-bold text-white">${b.passenger_name}</h5>
-                                            <p class="text-[10px] text-slate-400 font-mono">${b.passenger_phone || ''} • ${b.seats} seat(s)</p>
+                                            <h4 class="text-xs font-bold text-slate-900">${b.passenger_name}</h4>
+                                            <p class="text-[10px] text-slate-500 font-mono">${b.seats} seat(s) • ${b.passenger_phone || ''}</p>
+                                            <p class="text-[9px] text-slate-400 font-mono">${timeStr}</p>
                                         </div>
                                     </div>
                                     <div class="text-right">
-                                        <div class="text-xs font-black text-emerald-400 font-mono">PKR ${b.amount}</div>
-                                        <span class="text-[9px] text-slate-400">proposed fare</span>
+                                        <div class="text-sm font-black text-emerald-600 font-mono">PKR ${b.amount}</div>
+                                        <div class="flex items-center gap-1 justify-end mt-0.5">
+                                            <span class="text-[9px] text-slate-400 font-mono" id="captain-pending-bid-secs-${b.id}">${secs}s</span>
+                                        </div>
+                                        <div class="flex items-center gap-1.5 mt-1 justify-end">
+                                            <button onclick="acceptPassengerSeatBid('${t.id}', '${b.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shadow cursor-pointer">
+                                                Accept Bid
+                                            </button>
+                                            <button onclick="declinePassengerSeatBid('${t.id}', '${b.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2.5 py-1 rounded-xl text-xs transition active:scale-95 cursor-pointer">
+                                                Decline
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-2 pt-1 border-t border-slate-800">
-                                    <button onclick="acceptPassengerSeatBid('${t.id}', '${b.id}')" class="flex-1 py-1 px-2 text-[11px] font-bold bg-emerald-500 hover:bg-emerald-400 text-black rounded-lg transition active:scale-95 flex items-center justify-center gap-1 cursor-pointer shadow">
-                                        <i class="fas fa-check"></i> Accept Bid
-                                    </button>
-                                    <button onclick="declinePassengerSeatBid('${t.id}', '${b.id}')" class="py-1 px-2.5 text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition active:scale-95 cursor-pointer">
-                                        Decline
-                                    </button>
+                                <div class="relative h-0.5 bg-slate-200 rounded-full overflow-hidden mt-2">
+                                    <div id="captain-pending-bid-bar-${b.id}" class="absolute left-0 top-0 h-full bg-emerald-500 rounded-full transition-all" style="width:${pct}%"></div>
                                 </div>
                             </div>
-                        `).join('')}
+                            `;
+                        }).join('')}
                     </div>
                     `;
                 }
@@ -4821,6 +4885,13 @@
             const seats = countEl ? (parseInt(countEl.value) || 1) : 1;
             if (!amount || amount <= 0) return;
 
+            // Check if passenger already has active counter-bid on this route
+            const existingTripBid = getPassengerTripBidState(tripId);
+            if (existingTripBid) {
+                showToast(`Bid already placed — expires in ${Math.ceil(existingTripBid.remaining)}s`, "fa-clock");
+                return;
+            }
+
             try {
                 const resp = await fetch(`/api/captain-trips/${tripId}/book`, {
                     method: 'POST',
@@ -4834,9 +4905,14 @@
                         amount: amount
                     })
                 });
-                const data = await resp.json();
-                if (!resp.ok) throw new Error(data.detail || 'Failed to submit bid');
+                const rawBookingText = await resp.text();
+                let data;
+                try { data = JSON.parse(rawBookingText); } catch(je) { throw new Error(rawBookingText.substring(0, 120)); }
+                if (!resp.ok) throw new Error(data.detail || rawBookingText.substring(0, 120));
+
+                sessionStorage.setItem(`passengerTripBid_${tripId}`, JSON.stringify({ amount, seats, startTime: Date.now() }));
                 showToast(`Counter-Bid of PKR ${amount} (${seats} seat) sent to Captain!`, 'fa-paper-plane');
+                renderCaptainTrips();
             } catch (err) {
                 showToast("Error: " + (err.message || err), "fa-exclamation-circle");
             }
@@ -5087,7 +5163,6 @@
                 const rideId = bar.id.replace('capt-bid-bar-', '');
                 const bidState = getCaptainBidState(rideId);
                 if (!bidState) {
-                    // Bid expired — re-render captain feed to show bid form again
                     renderCaptainFeed();
                     return;
                 }
@@ -5095,6 +5170,39 @@
                 bar.style.width = pct + '%';
                 const secsEl = document.getElementById('capt-bid-secs-' + rideId);
                 if (secsEl) secsEl.textContent = Math.ceil(bidState.remaining) + 's';
+            });
+
+            // Update passenger trip counter-bid bars (Passenger View -> Captain Routes)
+            document.querySelectorAll('[id^="pass-trip-action-bar-"]').forEach(bar => {
+                const tripId = bar.id.replace('pass-trip-action-bar-', '');
+                const tripBidState = getPassengerTripBidState(tripId);
+                if (!tripBidState) {
+                    renderCaptainTrips();
+                    return;
+                }
+                const pct = Math.max(0, Math.min(100, (tripBidState.remaining / BID_EXPIRY_SECONDS) * 100));
+                bar.style.width = pct + '%';
+                const secsEl = document.getElementById('pass-trip-action-secs-' + tripId);
+                if (secsEl) secsEl.textContent = Math.ceil(tripBidState.remaining) + 's';
+            });
+
+            // Update captain view pending passenger bids timer bars (Captain View -> Live Passenger Counter-Bids)
+            document.querySelectorAll('[id^="captain-pending-bid-bar-"]').forEach(bar => {
+                const bidId = bar.id.replace('captain-pending-bid-bar-', '');
+                let foundBooking = null;
+                for (const trip of Object.values(captainTripsState)) {
+                    const b = (trip.bookings || []).find(x => x.id === bidId);
+                    if (b) { foundBooking = b; break; }
+                }
+                if (!foundBooking || !foundBooking.created_at) return;
+                const created = typeof foundBooking.created_at === 'number' ? foundBooking.created_at * 1000 : new Date(foundBooking.created_at).getTime();
+                const elapsed = (now - created) / 1000;
+                const remaining = BID_EXPIRY_SECONDS - elapsed;
+                const pct = Math.max(0, Math.min(100, (remaining / BID_EXPIRY_SECONDS) * 100));
+                bar.style.width = pct + '%';
+                const secsEl = document.getElementById('captain-pending-bid-secs-' + bidId);
+                if (secsEl) secsEl.textContent = Math.max(0, Math.ceil(remaining)) + 's';
+                if (remaining <= 0) { renderCaptainOwnRoutes(); }
             });
         }, 1000);
         // ===== END GLOBAL BID TIMER TICKER =====
