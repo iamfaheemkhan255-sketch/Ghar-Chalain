@@ -508,8 +508,9 @@
         #toastContainer>div {
             background: #0f172a !important;
             color: #ffffff !important;
-            border: none !important;
-            border-radius: 16px !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-radius: 12px !important;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
         }
 
         #toastContainer>div * {
@@ -1091,7 +1092,7 @@
         </header>
 
         <!-- FLOATING TOAST NOTIFICATION CONTAINER -->
-        <div id="toastContainer" class="fixed top-20 right-4 z-50 pointer-events-none max-w-sm w-full space-y-2"></div>
+        <div id="toastContainer" class="fixed top-20 right-4 z-50 pointer-events-none flex flex-col items-end space-y-1.5"></div>
 
         <!-- MAIN WEBSITE CONTENT AREA -->
         <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-5 py-2.5 sm:py-3 space-y-2.5 pb-24 md:pb-6">
@@ -2724,14 +2725,15 @@
 
         function showToast(msg, icon = 'fa-info-circle') {
             const container = document.getElementById('toastContainer');
+            if (!container) return;
             const toast = document.createElement('div');
-            toast.className = 'glass-card p-4 text-xs flex items-center space-x-3 text-white border-l-4 border-emerald-400 shadow-2xl animate-toast pointer-events-auto';
-            toast.innerHTML = `<i class="fas ${icon} text-emerald-400 text-base"></i><span class="font-semibold">${msg}</span>`;
+            toast.className = 'px-3 py-2 text-[11px] max-w-xs flex items-center space-x-2 text-white shadow-lg animate-toast pointer-events-auto';
+            toast.innerHTML = `<i class="fas ${icon} text-emerald-400 text-xs shrink-0"></i><span class="font-medium leading-tight">${msg}</span>`;
             container.appendChild(toast);
             setTimeout(() => {
                 toast.classList.add('opacity-0', 'transition-opacity');
                 setTimeout(() => toast.remove(), 300);
-            }, 5000);
+            }, 3500);
         }
 
         function connectWebSocket() {
@@ -2769,9 +2771,6 @@
                 ridesState[data.ride.id] = data.ride;
                 if (currentRole === 'CAPTAIN') {
                     playChimeNewRide();
-                    const orig = data.ride?.origin?.name || data.ride?.pickup?.name || 'Origin';
-                    const dest = data.ride?.destination?.name || 'Destination';
-                    showToast(`New Ride Request! ${orig} ➔ ${dest}`, 'fa-paper-plane');
                 }
                 renderAll();
             }
@@ -2838,9 +2837,6 @@
             }
             else if (data.type === 'NEW_CAPTAIN_TRIP' || data.type === 'CAPTAIN_TRIP_CREATED') {
                 captainTripsState[data.trip.id] = data.trip;
-                const orig = data.trip?.origin?.name || data.trip?.origin_city || 'Origin';
-                const dest = data.trip?.destination?.name || data.trip?.dest_city || 'Destination';
-                showToast(`New Captain Route: ${orig} ➔ ${dest}`, 'fa-car-side');
                 renderAll();
             }
             else if (data.type === 'RIDE_CANCELLED') {
