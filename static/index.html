@@ -1075,7 +1075,7 @@
                             <span id="captainTripsCount" class="text-xs px-3 py-1 rounded-full font-mono font-bold" style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;">0 Routes</span>
                         </div>
 
-                        <div id="captainTripsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 min-h-[200px]">
+                        <div id="captainTripsList" class="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[200px]">
                             <!-- Populated dynamically -->
                         </div>
                     </div>
@@ -2669,23 +2669,39 @@
             }
 
             container.innerHTML = trips.map(t => `
-                <div class="p-4 bg-slate-950 border border-teal-900/50 rounded-2xl flex flex-col justify-between space-y-3 shadow-md">
-                    <div class="flex items-center space-x-3">
-                        <img src="${t.captain_avatar}" class="w-10 h-10 rounded-full border-2 border-teal-400 object-cover shadow">
-                        <div>
-                            <h4 class="text-xs font-bold text-white">${t.captain_name} <span class="text-teal-400 text-[10px]">★ ${t.rating}</span></h4>
-                            <p class="text-xs font-bold text-slate-200">${t.origin.name} ➔ ${t.destination.name}</p>
-                            <p class="text-[10px] text-slate-400">${t.vehicle} • ${t.departure_time}</p>
+                <div class="p-4 bg-slate-950 border border-teal-900/50 rounded-2xl space-y-3 shadow-md flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-slate-900 pb-2">
+                            <span class="text-xs text-teal-400 font-mono font-bold">${t.id}</span>
+                            <span class="text-[10px] bg-teal-950 text-teal-300 px-2 py-0.5 rounded border border-teal-800/50 font-semibold">${t.vehicle || 'COMFORT'}</span>
+                        </div>
+                        <div class="mt-2 space-y-0.5">
+                            <h4 class="text-sm font-bold text-white">${t.origin.name} ➔ ${t.destination.name}</h4>
+                            <p class="text-xs text-slate-300">Captain: <span class="font-bold text-white">${t.captain_name}</span> <span class="text-teal-400 text-[10px]">★ ${(t.rating || 5.0).toFixed(1)}</span> • <span class="text-slate-400 font-mono text-[11px]">${t.departure_time}</span></p>
+                            <div class="text-xs font-mono font-extrabold text-emerald-400">Asking Price: PKR ${t.seat_price} <span class="text-slate-400 font-normal font-sans text-[11px]">/ seat (${t.available_seats} seats left)</span></div>
                         </div>
                     </div>
-                    <div class="flex items-center justify-between border-t border-slate-900 pt-2">
-                        <div>
-                            <div class="text-sm font-black text-emerald-400">PKR ${t.seat_price}</div>
-                            <span class="text-[9px] text-teal-300 bg-teal-950 px-2 py-0.5 rounded border border-teal-800 font-mono">${t.available_seats} seats left</span>
-                        </div>
-                        <button onclick="openSeatBidModal('${t.id}')" class="bg-teal-500 hover:bg-teal-400 text-black font-extrabold px-3 py-1.5 rounded-xl text-xs transition active:scale-95 shadow cursor-pointer">
-                            Book / Bid Seat
+
+                    <div class="space-y-2 pt-1">
+                        <button onclick="submitPassengerDirectBooking('${t.id}', ${t.seat_price})" class="w-full py-2 px-3 bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs rounded-xl transition active:scale-95 shadow flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fas fa-check-circle"></i>
+                            <span>Accept Offer: PKR ${t.seat_price}</span>
                         </button>
+
+                        <div class="bg-black/50 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+                            <div class="flex items-center justify-between text-[10px] text-slate-400 font-medium">
+                                <span>Or Propose Counter-Bid (PKR)</span>
+                                <span class="text-slate-400">Seats: <select id="seatCountInput-${t.id}" class="bg-slate-900 text-white rounded px-1.5 py-0.5 text-[10px] border border-slate-700 focus:outline-none">
+                                    ${Array.from({length: Math.min(t.available_seats || 1, 4)}, (_, i) => `<option value="${i+1}">${i+1}</option>`).join('')}
+                                </select></span>
+                            </div>
+                            <div class="flex space-x-2">
+                                <input id="passengerBidInput-${t.id}" type="number" value="${Math.max(100, t.seat_price - 100)}" step="50" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1 text-xs text-amber-400 font-bold focus:outline-none font-mono">
+                                <button onclick="submitPassengerTripBid('${t.id}')" class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
+                                    Counter-Bid
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             `).join('');
@@ -4063,6 +4079,69 @@
             } catch (e) {
                 alert('Document network error: ' + e);
                 labelSpan.innerText = isFront ? 'Front Side' : 'Back Side';
+            }
+        }
+
+        async function submitPassengerDirectBooking(tripId, price) {
+            if (!currentUser) {
+                openAuthModal('LOGIN');
+                return;
+            }
+            const countEl = document.getElementById(`seatCountInput-${tripId}`);
+            const seats = countEl ? (parseInt(countEl.value) || 1) : 1;
+            const totalAmount = price * seats;
+
+            try {
+                const resp = await fetch(`/api/captain-trips/${tripId}/book`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        passenger_id: currentUser.id,
+                        passenger_name: currentUser.name,
+                        passenger_phone: currentUser.phone,
+                        passenger_avatar: currentUser.avatar,
+                        seats: seats,
+                        amount: totalAmount
+                    })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || 'Failed to reserve seat');
+                showToast(`Asking Price Accepted: PKR ${totalAmount} (${seats} seat) sent to Captain!`, 'fa-check-circle');
+            } catch (err) {
+                alert("Error: " + err.message);
+            }
+        }
+
+        async function submitPassengerTripBid(tripId) {
+            if (!currentUser) {
+                openAuthModal('LOGIN');
+                return;
+            }
+            const input = document.getElementById(`passengerBidInput-${tripId}`);
+            const countEl = document.getElementById(`seatCountInput-${tripId}`);
+            if (!input) return;
+            const amount = parseFloat(input.value);
+            const seats = countEl ? (parseInt(countEl.value) || 1) : 1;
+            if (!amount || amount <= 0) return;
+
+            try {
+                const resp = await fetch(`/api/captain-trips/${tripId}/book`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        passenger_id: currentUser.id,
+                        passenger_name: currentUser.name,
+                        passenger_phone: currentUser.phone,
+                        passenger_avatar: currentUser.avatar,
+                        seats: seats,
+                        amount: amount
+                    })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || 'Failed to submit bid');
+                showToast(`Counter-Bid of PKR ${amount} (${seats} seat) sent to Captain!`, 'fa-paper-plane');
+            } catch (err) {
+                alert("Error: " + err.message);
             }
         }
 
