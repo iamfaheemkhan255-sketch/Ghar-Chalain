@@ -4,7 +4,7 @@ import random
 import logging
 from typing import Dict, List, Optional
 from backend.models import Ride, Bid, Location, RideStatus, CreateRideRequest, CreateCaptainTripRequest
-from backend.database import init_db, save_ride, save_bid, save_captain_trip, load_all_rides, load_all_captain_trips
+from backend.database import init_db, save_ride, save_bid, save_captain_trip, delete_captain_trip, load_all_rides, load_all_captain_trips
 
 logger = logging.getLogger("safar.store")
 
@@ -215,6 +215,20 @@ class MarketplaceStore:
             save_ride(self.rides[ride_id])
             return self.rides[ride_id]
         return None
+
+    def cancel_ride(self, ride_id: str) -> Optional[dict]:
+        if ride_id in self.rides:
+            self.rides[ride_id]["status"] = "CANCELLED"
+            save_ride(self.rides[ride_id])
+            return self.rides[ride_id]
+        return None
+
+    def cancel_captain_trip(self, trip_id: str) -> bool:
+        if trip_id in self.captain_trips:
+            del self.captain_trips[trip_id]
+            delete_captain_trip(trip_id)
+            return True
+        return False
 
     def update_captain_location(self, captain_id: str, captain_name: str, lat: float, lng: float, vehicle: str):
         self.captain_locations[captain_id] = {

@@ -288,6 +288,33 @@ async def create_ride(req: CreateRideRequest, background_tasks: BackgroundTasks)
         background_tasks.add_task(trigger_simulated_bids_for_ride, ride["id"])
     return ride
 
+@app.post("/api/rides/{ride_id}/cancel")
+@app.delete("/api/rides/{ride_id}")
+async def cancel_ride(ride_id: str):
+    ride = store.cancel_ride(ride_id)
+    if not ride:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    log_audit_event("RIDE_CANCELLED", None, ride_id, f"Ride request {ride_id} cancelled")
+    await manager.broadcast({
+        "type": "RIDE_CANCELLED",
+        "ride_id": ride_id,
+        "ride": ride
+    })
+    return {"status": "success", "message": f"Ride {ride_id} cancelled successfully", "ride": ride}
+
+@app.post("/api/captain-trips/{trip_id}/cancel")
+@app.delete("/api/captain-trips/{trip_id}")
+async def cancel_captain_trip(trip_id: str):
+    success = store.cancel_captain_trip(trip_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Captain route not found")
+    log_audit_event("CAPTAIN_TRIP_CANCELLED", None, trip_id, f"Captain route {trip_id} cancelled")
+    await manager.broadcast({
+        "type": "CAPTAIN_TRIP_CANCELLED",
+        "trip_id": trip_id
+    })
+    return {"status": "success", "message": f"Captain route {trip_id} cancelled successfully"}
+
 @app.post("/api/rides/{ride_id}/bid")
 async def submit_bid(ride_id: str, req: CreateBidRequest):
     phone = req.captain_phone or req.phone or "+92 300 9988776"

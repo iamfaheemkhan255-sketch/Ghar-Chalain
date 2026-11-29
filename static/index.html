@@ -1971,6 +1971,10 @@
                     <span>SOS Emergency</span>
                 </button>
             </div>
+            <button onclick="cancelActiveRideFromModal()" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold py-2.5 rounded-xl text-center text-xs transition flex items-center justify-center space-x-1.5 active:scale-95 cursor-pointer">
+                <i class="fas fa-ban"></i>
+                <span>Cancel Ride Request</span>
+            </button>
         </div>
     </div>
 
@@ -2129,6 +2133,21 @@
                 showToast(`New Captain Route: ${orig} ➔ ${dest}`, 'fa-car-side');
                 renderAll();
             }
+            else if (data.type === 'RIDE_CANCELLED') {
+                if (ridesState[data.ride_id]) {
+                    ridesState[data.ride_id].status = 'CANCELLED';
+                }
+                if (activeRideId === data.ride_id) {
+                    activeRideId = null;
+                    closeTrackingModal();
+                }
+                showToast(`Ride ${data.ride_id} was cancelled`, 'fa-ban');
+                renderAll();
+            }
+            else if (data.type === 'CAPTAIN_TRIP_CANCELLED') {
+                delete captainTripsState[data.trip_id];
+                renderAll();
+            }
         }
 
         async function loadInitialData() {
@@ -2244,8 +2263,51 @@
                 const data = await res.json();
                 activeRideId = data.id;
                 showToast(`Ride Broadcasted! ID: ${data.id}`, 'fa-paper-plane');
+                renderAll();
             } catch(e) {
                 alert("Error broadcasting ride: " + e);
+            }
+        }
+
+        async function cancelRide(rideId) {
+            if (!confirm('Are you sure you want to cancel this ride request?')) return;
+            try {
+                const res = await fetch(`/api/rides/${rideId}/cancel`, { method: 'POST' });
+                if (res.ok) {
+                    if (activeRideId === rideId) activeRideId = null;
+                    if (ridesState[rideId]) ridesState[rideId].status = 'CANCELLED';
+                    closeTrackingModal();
+                    showToast('Ride request cancelled successfully', 'fa-check');
+                    renderAll();
+                } else {
+                    const err = await res.json();
+                    alert(err.detail || 'Could not cancel ride');
+                }
+            } catch(e) {
+                alert('Error cancelling ride: ' + e);
+            }
+        }
+
+        function cancelActiveRideFromModal() {
+            if (activeRideId) {
+                cancelRide(activeRideId);
+            }
+        }
+
+        async function cancelCaptainTrip(tripId) {
+            if (!confirm('Are you sure you want to cancel and remove this scheduled route?')) return;
+            try {
+                const res = await fetch(`/api/captain-trips/${tripId}/cancel`, { method: 'POST' });
+                if (res.ok) {
+                    delete captainTripsState[tripId];
+                    showToast('Scheduled route cancelled', 'fa-check');
+                    renderAll();
+                } else {
+                    const err = await res.json();
+                    alert(err.detail || 'Could not cancel route');
+                }
+            } catch(e) {
+                alert('Error cancelling route: ' + e);
             }
         }
 
@@ -2415,7 +2477,12 @@
                 <div class="p-3.5 bg-slate-950 border border-amber-900/50 rounded-2xl space-y-2 shadow-md">
                     <div class="flex items-center justify-between">
                         <span class="text-[10px] text-amber-400 font-mono font-bold">${t.id}</span>
-                        <span class="text-[10px] bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-800/50 font-semibold">ACTIVE</span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-800/50 font-semibold">ACTIVE</span>
+                            <button onclick="cancelCaptainTrip('${t.id}')" class="px-2 py-0.5 text-[10px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition active:scale-95 flex items-center gap-1 cursor-pointer">
+                                <i class="fas fa-trash-alt"></i> Cancel
+                            </button>
+                        </div>
                     </div>
                     <div class="flex items-center space-x-3">
                         <img src="${t.captain_avatar}" class="w-9 h-9 rounded-full border-2 border-amber-400 object-cover">
@@ -2437,11 +2504,11 @@
             const badge = document.getElementById('bidsCountBadge');
 
             let activeRide = null;
-            if (activeRideId && ridesState[activeRideId]) {
+            if (activeRideId && ridesState[activeRideId] && ridesState[activeRideId].status !== 'CANCELLED') {
                 activeRide = ridesState[activeRideId];
             } else {
-                const keys = Object.keys(ridesState);
-                if (keys.length > 0) activeRide = ridesState[keys[keys.length - 1]];
+                const activeKeys = Object.keys(ridesState).filter(k => ridesState[k].status !== 'CANCELLED');
+                if (activeKeys.length > 0) activeRide = ridesState[activeKeys[activeKeys.length - 1]];
             }
 
             if (!activeRide || !activeRide.bids || activeRide.bids.length === 0) {
@@ -2453,11 +2520,16 @@
                     const destName = activeRide.destination?.name || 'Destination';
                     const fare = activeRide.proposed_fare || activeRide.passenger_offer || 0;
                     container.innerHTML = `
-                        <div class="p-4 bg-emerald-950/30 border border-emerald-500/30 rounded-2xl text-center space-y-1.5 animate-pulse">
-                            <span class="text-xs text-emerald-400 font-mono font-bold">${activeRide.id}</span>
-                            <h4 class="text-sm font-bold text-white">${origName} ➔ ${destName}</h4>
-                            <p class="text-xs text-emerald-400 font-mono font-bold">Proposed Offer: PKR ${fare}</p>
-                            <p class="text-[11px] text-slate-400">Broadcasting live to captains across Pakistan... Counter-bids will appear here in real-time.</p>
+                        <div class="p-4 rounded-2xl text-center space-y-2 border border-slate-200" style="background:#eef2f6;box-shadow:inset 3px 3px 8px #cbd5e1, inset -3px -3px 8px #ffffff;">
+                            <div class="flex items-center justify-between pb-1 border-b border-slate-200">
+                                <span class="text-xs text-slate-800 font-mono font-bold">${activeRide.id}</span>
+                                <button onclick="cancelRide('${activeRide.id}')" class="px-2.5 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition active:scale-95 flex items-center gap-1 cursor-pointer">
+                                    <i class="fas fa-times"></i> Cancel Request
+                                </button>
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-900">${origName} ➔ ${destName}</h4>
+                            <p class="text-xs font-mono font-extrabold text-slate-900">Proposed Offer: PKR ${fare}</p>
+                            <p class="text-[11px] text-slate-500">Broadcasting live to captains across Pakistan... Counter-bids will appear here in real-time.</p>
                         </div>
                     `;
                 }
@@ -2465,8 +2537,11 @@
             }
 
             badge.innerText = `${activeRide.bids.length} Bids`;
+            const origName = activeRide.origin?.name || activeRide.pickup?.name || 'Origin';
+            const destName = activeRide.destination?.name || 'Destination';
+            const fare = activeRide.proposed_fare || activeRide.passenger_offer || 0;
 
-            container.innerHTML = activeRide.bids.map(b => {
+            const bidsHtml = activeRide.bids.map(b => {
                 const timeStr = b.timestamp ? (b.timestamp.includes('T') ? b.timestamp.split('T')[1].split('.')[0] : b.timestamp) : '';
                 return `
                 <div class="p-3.5 bg-slate-950 border border-emerald-900/50 rounded-2xl flex items-center justify-between shadow-md">
@@ -2487,6 +2562,19 @@
                 </div>
             `;
             }).join('');
+
+            container.innerHTML = `
+                <div class="p-2.5 mb-2 rounded-xl border border-slate-200 flex items-center justify-between" style="background:#eef2f6;">
+                    <div>
+                        <span class="text-xs font-mono font-bold text-slate-800">${activeRide.id}</span>
+                        <div class="text-[10px] font-bold text-slate-600">${origName} ➔ ${destName} (PKR ${fare})</div>
+                    </div>
+                    <button onclick="cancelRide('${activeRide.id}')" class="px-2 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition active:scale-95 flex items-center gap-1 cursor-pointer">
+                        <i class="fas fa-times"></i> Cancel Request
+                    </button>
+                </div>
+                ${bidsHtml}
+            `;
         }
 
         function renderCaptainFeed() {

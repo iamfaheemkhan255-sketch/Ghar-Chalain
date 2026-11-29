@@ -292,6 +292,9 @@ def save_captain_trip(trip: dict):
         trip["notes"], trip["created_at"]
     ))
 
+def delete_captain_trip(trip_id: str):
+    db_execute("DELETE FROM captain_trips WHERE id = ?", (trip_id,))
+
 def save_bid(bid: dict):
     db_execute("DELETE FROM bids WHERE id = ?", (bid["id"],))
     db_execute("""
