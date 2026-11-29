@@ -518,7 +518,7 @@ if static_dir.exists():
 
 # --- SECURE ADMIN DASHBOARD API ---
 
-ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "safar_admin_master_access_2026").strip()
+ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "Zafrankhattak@87255").strip()
 
 def check_admin_auth(authorization: Optional[str] = Header(None)):
     """Validates the Admin Bearer token."""
