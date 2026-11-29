@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en" id="htmlRoot">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ghar Chalain — Welcome</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  /* ─── RESET ─────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ─── TOKENS ─────────────────────────────────────── */
+  :root {
+    --bg:          #e8edf4;
+    --card:        #e8edf4;
+    --shadow-out:  10px 10px 30px #bec8d4, -10px -10px 30px #ffffff;
+    --shadow-in:   inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;
+    --shadow-pill: 4px 4px 12px #c5cdd8, -4px -4px 12px #ffffff;
+    --shadow-sm:   5px 5px 15px #c5cdd8, -5px -5px 15px #ffffff;
+    --text-pri:    #1a1a2e;
+    --text-sec:    #6b7280;
+    --text-muted:  #9ca3af;
+    --accent:      #14323B;
+    --accent2:     #1e4d5c;
+    --grad:        linear-gradient(135deg, #22c55e 0%, #06b6d4 100%);
+    --grad-hover:  linear-gradient(135deg, #16a34a 0%, #0891b2 100%);
+    --err:         #ef4444;
+    --ok:          #22c55e;
+    --radius-card: 32px;
+    --radius-inp:  16px;
+    --radius-btn:  18px;
+  }
+
+  /* ─── DARK MODE ──────────────────────────────────── */
+  [data-theme="dark"] {
+    --bg:          #1e2535;
+    --card:        #232c3e;
+    --shadow-out:  8px 8px 24px #161d2b, -8px -8px 24px #303c55;
+    --shadow-in:   inset 4px 4px 10px #161d2b, inset -4px -4px 10px #303c55;
+    --shadow-pill: 4px 4px 12px #161d2b, -4px -4px 12px #303c55;
+    --shadow-sm:   5px 5px 15px #161d2b, -5px -5px 15px #303c55;
+    --text-pri:    #f1f5f9;
+    --text-sec:    #94a3b8;
+    --text-muted:  #64748b;
+    --accent:      #3b82f6;
+    --accent2:     #60a5fa;
+  }
+
+  /* ─── BASE ───────────────────────────────────────── */
+  html, body {
+    min-height: 100vh;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text-pri);
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ─── DECORATIVE FLOATING CIRCLES ────────────────── */
+  .circles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+  .circles span {
+    position: absolute;
+    border-radius: 50%;
+    opacity: 0.18;
+    animation: float 8s ease-in-out infinite;
+  }
+  [data-theme="dark"] .circles span { opacity: 0.08; }
+
+  .circles span:nth-child(1) {
+    width: 320px; height: 320px;
+    background: radial-gradient(circle, #22c55e, transparent);
+    top: -80px; left: -80px;
+    animation-delay: 0s;
+  }
+  .circles span:nth-child(2) {
+    width: 240px; height: 240px;
+    background: radial-gradient(circle, #06b6d4, transparent);
+    bottom: -60px; right: -60px;
+    animation-delay: -2s;
+  }
+  .circles span:nth-child(3) {
+    width: 180px; height: 180px;
+    background: radial-gradient(circle, #6366f1, transparent);
+    top: 50%; right: 10%;
+    animation-delay: -4s;
+  }
+  .circles span:nth-child(4) {
+    width: 120px; height: 120px;
+    background: radial-gradient(circle, #22c55e, transparent);
+    bottom: 20%; left: 8%;
+    animation-delay: -6s;
+  }
+  .circles span:nth-child(5) {
+    width: 90px; height: 90px;
+    background: radial-gradient(circle, #06b6d4, transparent);
+    top: 30%; left: 5%;
+    animation-delay: -1s;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50%       { transform: translateY(-20px) scale(1.04); }
+  }
+
+  /* ─── DARK MODE TOGGLE ───────────────────────────── */
+  .dm-toggle {
+    position: fixed;
+    top: 20px; right: 20px;
+    z-index: 100;
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    color: var(--text-sec);
+    transition: all 0.2s;
+  }
+  .dm-toggle:hover { transform: scale(1.08); }
+  .dm-toggle:active { transform: scale(0.95); box-shadow: var(--shadow-in); }
+
+  /* ─── CARD ────────────────────────────────────────── */
+  .card {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    background: var(--card);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-out);
+    padding: 40px 36px 36px;
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+
+  /* ─── LOGO ───────────────────────────────────────── */
+  .logo-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 24px;
+  }
+  .logo-circle {
+    width: 76px; height: 76px;
+    border-radius: 50%;
+    background: var(--card);
+    box-shadow: var(--shadow-out);
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .logo-circle::after {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #14323B 0%, #1e4d5c 100%);
+    box-shadow: inset 2px 2px 6px rgba(0,0,0,0.3);
+  }
+  .logo-circle svg {
+    position: relative;
+    z-index: 1;
+    width: 38px; height: 38px;
+  }
+
+  /* ─── HEADINGS ───────────────────────────────────── */
+  .card-title {
+    text-align: center;
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text-pri);
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+  }
+  .card-tagline {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-sec);
+    margin-bottom: 28px;
+    letter-spacing: 0.01em;
+  }
+
+  /* ─── SEGMENTED TABS ─────────────────────────────── */
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--card);
+    box-shadow: var(--shadow-in);
+    border-radius: 20px;
+    padding: 5px;
+    margin-bottom: 28px;
+    gap: 0;
+  }
+  .tab-btn {
+    padding: 10px 0;
+    border: none;
+    background: transparent;
+    border-radius: 15px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-sec);
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.16,1,0.3,1);
+    letter-spacing: 0.01em;
+  }
+  .tab-btn.active {
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
+    color: var(--text-pri);
+    font-weight: 700;
+  }
+  .tab-btn:not(.active):hover { color: var(--text-pri); }
+
+  /* ─── FORM ───────────────────────────────────────── */
+  .form { display: flex; flex-direction: column; gap: 18px; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+
+  .field-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-sec);
+    padding-left: 4px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  /* Inset input wrapper */
+  .inp-wrap {
+    position: relative;
+    border-radius: var(--radius-inp);
+    background: var(--card);
+    box-shadow: var(--shadow-in);
+    display: flex;
+    align-items: center;
+    transition: box-shadow 0.2s;
+  }
+  .inp-wrap:focus-within {
+    box-shadow: var(--shadow-in),
+                0 0 0 2.5px rgba(6,182,212,0.25);
+  }
+  .inp-wrap.error {
+    box-shadow: var(--shadow-in),
+                0 0 0 2.5px rgba(239,68,68,0.3);
+  }
+  .inp-wrap.valid {
+    box-shadow: var(--shadow-in),
+                0 0 0 2.5px rgba(34,197,94,0.25);
+  }
+
+  .inp-wrap .inp-icon {
+    padding: 0 0 0 16px;
+    color: var(--text-muted);
+    font-size: 14px;
+    flex-shrink: 0;
+    pointer-events: none;
+  }
+
+  input.inp {
+    flex: 1;
+    padding: 14px 16px;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-pri);
+    font-family: inherit;
+    min-width: 0;
+  }
+  input.inp::placeholder { color: var(--text-muted); font-weight: 400; }
+
+  .eye-btn {
+    padding: 0 16px 0 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 13px;
+    transition: color 0.15s;
+    flex-shrink: 0;
+  }
+  .eye-btn:hover { color: var(--text-sec); }
+
+  /* Validation message */
+  .val-msg {
+    font-size: 11px;
+    font-weight: 500;
+    padding-left: 4px;
+    min-height: 14px;
+    transition: color 0.2s;
+  }
+  .val-msg.err { color: var(--err); }
+  .val-msg.ok  { color: var(--ok); }
+
+  /* ─── ROLE SELECTOR ──────────────────────────────── */
+  .role-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .role-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 10px;
+    border-radius: 20px;
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.2s cubic-bezier(0.16,1,0.3,1);
+    user-select: none;
+  }
+  .role-card:hover {
+    box-shadow: var(--shadow-out);
+    transform: translateY(-1px);
+  }
+  .role-card.selected {
+    border-color: #06b6d4;
+    box-shadow: var(--shadow-sm), 0 0 0 2px rgba(6,182,212,0.2);
+  }
+  .role-card input { display: none; }
+  .role-icon {
+    width: 38px; height: 38px;
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    transition: all 0.2s;
+  }
+  .role-card.selected .role-icon {
+    background: linear-gradient(135deg, #22c55e, #06b6d4);
+    box-shadow: 0 4px 12px rgba(6,182,212,0.3);
+    color: #fff;
+  }
+  .role-card:not(.selected) .role-icon { color: var(--text-sec); }
+  .role-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-pri);
+  }
+  .role-desc {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-align: center;
+    line-height: 1.4;
+  }
+
+  /* ─── EXTRAS ROW ─────────────────────────────────── */
+  .extras-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: -4px;
+  }
+  .remember {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-sec);
+    user-select: none;
+  }
+  .remember input[type="checkbox"] { display: none; }
+  .check-box {
+    width: 20px; height: 20px;
+    border-radius: 7px;
+    background: var(--card);
+    box-shadow: var(--shadow-in);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .check-box i { font-size: 10px; color: #22c55e; display: none; }
+  .remember input:checked ~ .check-box {
+    background: linear-gradient(135deg, #22c55e, #06b6d4);
+    box-shadow: 0 3px 10px rgba(6,182,212,0.3);
+  }
+  .remember input:checked ~ .check-box i { display: block; color: #fff; }
+  .forgot-link {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-sec);
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+  .forgot-link:hover { color: var(--text-pri); }
+
+  /* ─── CTA BUTTON ─────────────────────────────────── */
+  .cta-btn {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: var(--radius-btn);
+    background: var(--grad);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    box-shadow: 0 8px 22px -4px rgba(6,182,212,0.4),
+                0 4px 10px -2px rgba(34,197,94,0.3);
+    transition: all 0.25s cubic-bezier(0.16,1,0.3,1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .cta-btn:hover {
+    background: var(--grad-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -4px rgba(6,182,212,0.5),
+                0 6px 14px -2px rgba(34,197,94,0.35);
+  }
+  .cta-btn:active {
+    transform: translateY(0);
+    box-shadow: 0 4px 12px -2px rgba(6,182,212,0.3);
+  }
+  .cta-btn .btn-icon { font-size: 14px; }
+  .cta-btn.loading { opacity: 0.75; pointer-events: none; }
+  .cta-btn .spinner {
+    width: 16px; height: 16px;
+    border: 2.5px solid rgba(255,255,255,0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ─── SWITCHER ───────────────────────────────────── */
+  .switcher {
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-sec);
+    margin-top: 20px;
+    font-weight: 500;
+  }
+  .switch-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 6px;
+    font-weight: 700;
+    color: var(--text-pri);
+    cursor: pointer;
+    background: none;
+    border: none;
+    font-family: inherit;
+    font-size: 13px;
+    padding: 3px 10px 3px 8px;
+    border-radius: 10px;
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
+    transition: all 0.2s;
+  }
+  .switch-btn:hover {
+    box-shadow: var(--shadow-out);
+    transform: translateY(-1px);
+  }
+  .switch-btn .plus {
+    width: 18px; height: 18px;
+    border-radius: 6px;
+    background: var(--grad);
+    color: #fff;
+    font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+
+  /* ─── BRAND FOOTER ───────────────────────────────── */
+  .brand-foot {
+    text-align: center;
+    margin-top: 28px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    letter-spacing: 0.03em;
+  }
+  .brand-foot strong { color: var(--text-sec); font-weight: 700; }
+
+  /* ─── FORM SLIDE ANIMATION ───────────────────────── */
+  .form-panel {
+    overflow: hidden;
+    transition: max-height 0.4s cubic-bezier(0.16,1,0.3,1),
+                opacity 0.3s ease;
+  }
+  .form-panel.hidden-form {
+    max-height: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .form-panel.visible-form {
+    opacity: 1;
+  }
+
+  /* ─── MOBILE ─────────────────────────────────────── */
+  @media (max-width: 480px) {
+    .card { padding: 32px 24px 28px; }
+    .card-title { font-size: 22px; }
+    .role-row { gap: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Decorative floating circles -->
+<div class="circles">
+  <span></span><span></span><span></span><span></span><span></span>
+</div>
+
+<!-- Dark mode toggle -->
+<button class="dm-toggle" id="dmBtn" onclick="toggleDark()" title="Toggle dark mode">
+  <i class="fas fa-moon" id="dmIcon"></i>
+</button>
+
+<!-- ═══════════════════════ CARD ═══════════════════════ -->
+<div class="card">
+
+  <!-- Logo -->
+  <div class="logo-wrap">
+    <div class="logo-circle">
+      <!-- Ghar Chalain House SVG icon (white on dark ink) -->
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="Ghar Chalain">
+        <path d="M26 72 V54 Q26 51 28.2 49.2 L57.8 25.6 Q60 23.8 62.2 25.6 L91.8 49.2 Q94 51 94 54 V72 Q94 80 86 80 H34 Q26 80 26 72 Z" fill="white"/>
+        <circle cx="49" cy="57" r="6" fill="#14323B"/>
+        <circle cx="71" cy="57" r="6" fill="#14323B"/>
+        <path d="M39 72 Q49 65 59 72 M61 72 Q71 65 81 72" stroke="#14323B" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <circle cx="42" cy="84" r="8" fill="white" stroke="#14323B" stroke-width="3"/>
+        <circle cx="78" cy="84" r="8" fill="white" stroke="#14323B" stroke-width="3"/>
+        <circle cx="42" cy="84" r="2.5" fill="#14323B"/>
+        <circle cx="78" cy="84" r="2.5" fill="#14323B"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Titles -->
+  <h1 class="card-title">Welcome</h1>
+  <p class="card-tagline">Seat Hai? Chalo, <strong>Ghar Chalain</strong></p>
+
+  <!-- Segmented Tabs -->
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" id="tabLogin" role="tab" onclick="switchTab('login')">Sign In</button>
+    <button class="tab-btn" id="tabSignup" role="tab" onclick="switchTab('signup')">Create Account</button>
+  </div>
+
+  <!-- ─────────── LOGIN FORM ─────────── -->
+  <div class="form-panel visible-form" id="loginPanel" style="max-height:600px;">
+    <div class="form" id="loginForm">
+
+      <!-- Phone / Email -->
+      <div class="field">
+        <label class="field-label">Phone or Email</label>
+        <div class="inp-wrap" id="liWrap">
+          <span class="inp-icon"><i class="fas fa-phone"></i></span>
+          <input class="inp" type="text" id="loginId" placeholder="0300 1234567 or email"
+            oninput="validateLoginId()" autocomplete="username">
+        </div>
+        <span class="val-msg" id="loginIdMsg"></span>
+      </div>
+
+      <!-- Password -->
+      <div class="field">
+        <label class="field-label">Password</label>
+        <div class="inp-wrap" id="lpWrap">
+          <span class="inp-icon"><i class="fas fa-lock"></i></span>
+          <input class="inp" type="password" id="loginPw" placeholder="Your password"
+            oninput="validateLoginPw()" autocomplete="current-password">
+          <button class="eye-btn" onclick="togglePw('loginPw','lpEye')" type="button">
+            <i class="fas fa-eye" id="lpEye"></i>
+          </button>
+        </div>
+        <span class="val-msg" id="loginPwMsg"></span>
+      </div>
+
+      <!-- Remember + Forgot -->
+      <div class="extras-row">
+        <label class="remember">
+          <input type="checkbox" id="rememberMe">
+          <span class="check-box"><i class="fas fa-check"></i></span>
+          Remember me
+        </label>
+        <a class="forgot-link" onclick="showForgot()">Forgot Password?</a>
+      </div>
+
+      <!-- CTA -->
+      <button class="cta-btn" id="loginBtn" onclick="handleLogin()">
+        <span class="btn-text">Sign In</span>
+        <i class="fas fa-arrow-right btn-icon"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ─────────── SIGN UP FORM ─────────── -->
+  <div class="form-panel hidden-form" id="signupPanel" style="max-height:0;">
+    <div class="form" id="signupForm">
+
+      <!-- Full Name -->
+      <div class="field">
+        <label class="field-label">Full Name</label>
+        <div class="inp-wrap" id="snWrap">
+          <span class="inp-icon"><i class="fas fa-user"></i></span>
+          <input class="inp" type="text" id="signupName" placeholder="Ali Ahmed"
+            oninput="validateName()" autocomplete="name">
+        </div>
+        <span class="val-msg" id="nameMsg"></span>
+      </div>
+
+      <!-- Phone / Email -->
+      <div class="field">
+        <label class="field-label">Phone or Email</label>
+        <div class="inp-wrap" id="siWrap">
+          <span class="inp-icon"><i class="fas fa-phone"></i></span>
+          <input class="inp" type="text" id="signupId" placeholder="0300 1234567 or email"
+            oninput="validateSignupId()" autocomplete="username">
+        </div>
+        <span class="val-msg" id="signupIdMsg"></span>
+      </div>
+
+      <!-- Password -->
+      <div class="field">
+        <label class="field-label">Password</label>
+        <div class="inp-wrap" id="spWrap">
+          <span class="inp-icon"><i class="fas fa-lock"></i></span>
+          <input class="inp" type="password" id="signupPw" placeholder="Create a strong password"
+            oninput="validateSignupPw()" autocomplete="new-password">
+          <button class="eye-btn" onclick="togglePw('signupPw','spEye')" type="button">
+            <i class="fas fa-eye" id="spEye"></i>
+          </button>
+        </div>
+        <span class="val-msg" id="signupPwMsg"></span>
+      </div>
+
+      <!-- Role Selector -->
+      <div class="field">
+        <label class="field-label">I am a</label>
+        <div class="role-row">
+          <label class="role-card selected" id="rcPassenger" onclick="selectRole('PASSENGER')">
+            <input type="radio" name="role" value="PASSENGER" checked>
+            <div class="role-icon"><i class="fas fa-user-circle"></i></div>
+            <div class="role-name">Passenger</div>
+            <div class="role-desc">Book & post rides</div>
+          </label>
+          <label class="role-card" id="rcCaptain" onclick="selectRole('CAPTAIN')">
+            <input type="radio" name="role" value="CAPTAIN">
+            <div class="role-icon"><i class="fas fa-steering-wheel"></i></div>
+            <div class="role-name">Captain</div>
+            <div class="role-desc">Offer routes & earn</div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Remember -->
+      <div class="extras-row" style="justify-content:flex-start;">
+        <label class="remember">
+          <input type="checkbox" id="agreeTerms">
+          <span class="check-box"><i class="fas fa-check"></i></span>
+          I agree to Terms & Privacy Policy
+        </label>
+      </div>
+
+      <!-- CTA -->
+      <button class="cta-btn" id="signupBtn" onclick="handleSignup()">
+        <span class="btn-text">Create Account</span>
+        <i class="fas fa-user-plus btn-icon"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Switcher -->
+  <div class="switcher" id="switcherRow">
+    <span id="switcherText">Don't have an account?</span>
+    <button class="switch-btn" id="switcherBtn" onclick="switchTab('signup')">
+      <span class="plus">+</span>
+      Sign Up
+    </button>
+  </div>
+
+  <!-- Brand footer -->
+  <div class="brand-foot">
+    <strong>Ghar Chalain</strong> &nbsp;·&nbsp; Intercity Carpool Pakistan<br>
+    <span style="font-size:9.5px;margin-top:3px;display:block;">PECA 2016 Compliant &nbsp;·&nbsp; Verified Captains Only</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════ SCRIPT ═══════════════════════ -->
+<script>
+/* ─── DARK MODE ──────────────────────────────── */
+let isDark = false;
+function toggleDark() {
+  isDark = !isDark;
+  document.documentElement.dataset.theme = isDark ? 'dark' : '';
+  document.getElementById('dmIcon').className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+}
+
+/* ─── TAB SWITCHER ───────────────────────────── */
+let currentTab = 'login';
+function switchTab(tab) {
+  currentTab = tab;
+  const loginPanel  = document.getElementById('loginPanel');
+  const signupPanel = document.getElementById('signupPanel');
+  const tabLogin    = document.getElementById('tabLogin');
+  const tabSignup   = document.getElementById('tabSignup');
+  const switchText  = document.getElementById('switcherText');
+  const switchBtn   = document.getElementById('switcherBtn');
+
+  if (tab === 'login') {
+    loginPanel.style.maxHeight  = '600px';
+    loginPanel.classList.remove('hidden-form');
+    loginPanel.classList.add('visible-form');
+    signupPanel.style.maxHeight = '0';
+    signupPanel.classList.add('hidden-form');
+    signupPanel.classList.remove('visible-form');
+    tabLogin.classList.add('active');
+    tabSignup.classList.remove('active');
+    switchText.textContent = "Don't have an account?";
+    switchBtn.innerHTML = '<span class="plus">+</span> Sign Up';
+    switchBtn.onclick = () => switchTab('signup');
+  } else {
+    signupPanel.style.maxHeight  = '900px';
+    signupPanel.classList.remove('hidden-form');
+    signupPanel.classList.add('visible-form');
+    loginPanel.style.maxHeight = '0';
+    loginPanel.classList.add('hidden-form');
+    loginPanel.classList.remove('visible-form');
+    tabSignup.classList.add('active');
+    tabLogin.classList.remove('active');
+    switchText.textContent = 'Already have an account?';
+    switchBtn.innerHTML = '<span class="plus" style="font-size:12px;">→</span> Sign In';
+    switchBtn.onclick = () => switchTab('login');
+  }
+}
+
+/* ─── PASSWORD TOGGLE ────────────────────────── */
+function togglePw(inputId, iconId) {
+  const inp  = document.getElementById(inputId);
+  const icon = document.getElementById(iconId);
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    icon.className = 'fas fa-eye-slash';
+  } else {
+    inp.type = 'password';
+    icon.className = 'fas fa-eye';
+  }
+}
+
+/* ─── ROLE SELECTOR ──────────────────────────── */
+let selectedRole = 'PASSENGER';
+function selectRole(role) {
+  selectedRole = role;
+  document.getElementById('rcPassenger').classList.toggle('selected', role === 'PASSENGER');
+  document.getElementById('rcCaptain').classList.toggle('selected',   role === 'CAPTAIN');
+}
+
+/* ─── VALIDATORS ─────────────────────────────── */
+function isPhone(val) { return /^0[3][0-9]{9}$/.test(val.replace(/\s/g,'')); }
+function isEmail(val) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim()); }
+
+function setWrap(id, state) {
+  const el = document.getElementById(id);
+  el.classList.remove('error', 'valid');
+  if (state) el.classList.add(state);
+}
+function setMsg(id, text, type) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = 'val-msg' + (type ? ` ${type}` : '');
+}
+
+function validateLoginId() {
+  const val = document.getElementById('loginId').value;
+  if (!val) { setWrap('liWrap',''); setMsg('loginIdMsg','',''); return false; }
+  if (isPhone(val) || isEmail(val)) {
+    setWrap('liWrap','valid'); setMsg('loginIdMsg','✓ Looks good', 'ok'); return true;
+  }
+  setWrap('liWrap','error'); setMsg('loginIdMsg','Enter a valid phone (03XX) or email', 'err'); return false;
+}
+function validateLoginPw() {
+  const val = document.getElementById('loginPw').value;
+  if (!val) { setWrap('lpWrap',''); setMsg('loginPwMsg','',''); return false; }
+  if (val.length >= 6) { setWrap('lpWrap','valid'); setMsg('loginPwMsg','',''); return true; }
+  setWrap('lpWrap','error'); setMsg('loginPwMsg','Password must be at least 6 characters','err'); return false;
+}
+function validateName() {
+  const val = document.getElementById('signupName').value.trim();
+  if (!val) { setWrap('snWrap',''); setMsg('nameMsg','',''); return false; }
+  if (val.length >= 3) { setWrap('snWrap','valid'); setMsg('nameMsg','✓','ok'); return true; }
+  setWrap('snWrap','error'); setMsg('nameMsg','Name must be at least 3 characters','err'); return false;
+}
+function validateSignupId() {
+  const val = document.getElementById('signupId').value;
+  if (!val) { setWrap('siWrap',''); setMsg('signupIdMsg','',''); return false; }
+  if (isPhone(val) || isEmail(val)) {
+    setWrap('siWrap','valid'); setMsg('signupIdMsg','✓ Looks good','ok'); return true;
+  }
+  setWrap('siWrap','error'); setMsg('signupIdMsg','Enter a valid phone (03XX) or email','err'); return false;
+}
+function validateSignupPw() {
+  const val = document.getElementById('signupPw').value;
+  if (!val) { setWrap('spWrap',''); setMsg('signupPwMsg','',''); return false; }
+  if (val.length < 6) { setWrap('spWrap','error'); setMsg('signupPwMsg','At least 6 characters','err'); return false; }
+  const strength = val.length >= 10 && /[A-Z]/.test(val) && /\d/.test(val) ? 'Strong' : val.length >= 8 ? 'Good' : 'Weak';
+  setWrap('spWrap', strength === 'Weak' ? 'error' : 'valid');
+  setMsg('signupPwMsg', `Password strength: ${strength}`, strength === 'Weak' ? 'err' : 'ok');
+  return val.length >= 6;
+}
+
+/* ─── HANDLERS ───────────────────────────────── */
+function setLoading(btnId, loading, text, icon) {
+  const btn = document.getElementById(btnId);
+  if (loading) {
+    btn.classList.add('loading');
+    btn.innerHTML = '<div class="spinner"></div>';
+  } else {
+    btn.classList.remove('loading');
+    btn.innerHTML = `<span class="btn-text">${text}</span><i class="fas ${icon} btn-icon"></i>`;
+  }
+}
+
+function handleLogin() {
+  const idOk = validateLoginId();
+  const pwOk = validateLoginPw();
+  if (!idOk || !pwOk) {
+    shake(document.querySelector('.card'));
+    return;
+  }
+  setLoading('loginBtn', true);
+  setTimeout(() => {
+    setLoading('loginBtn', false, 'Sign In', 'fa-arrow-right');
+    // Replace with real API call: fetch('/api/login', {...})
+    alert('Login submitted! Connect this to your backend /api/login endpoint.');
+  }, 1600);
+}
+
+function handleSignup() {
+  const nOk  = validateName();
+  const idOk = validateSignupId();
+  const pwOk = validateSignupPw();
+  const terms = document.getElementById('agreeTerms').checked;
+  if (!nOk || !idOk || !pwOk) { shake(document.querySelector('.card')); return; }
+  if (!terms) { alert('Please agree to Terms & Privacy Policy.'); return; }
+  setLoading('signupBtn', true);
+  setTimeout(() => {
+    setLoading('signupBtn', false, 'Create Account', 'fa-user-plus');
+    alert(`Sign up submitted as ${selectedRole}! Connect this to your backend /api/register endpoint.`);
+  }, 1800);
+}
+
+function showForgot() {
+  alert('Forgot Password — connect to your /api/forgot-password endpoint.');
+}
+
+/* ─── SHAKE ANIMATION ────────────────────────── */
+function shake(el) {
+  el.style.animation = 'none';
+  el.offsetHeight; // reflow
+  el.style.animation = 'shake 0.4s ease';
+}
+const shakeStyle = document.createElement('style');
+shakeStyle.textContent = `
+  @keyframes shake {
+    0%,100%{ transform:translateX(0) }
+    20%    { transform:translateX(-6px) }
+    40%    { transform:translateX(6px) }
+    60%    { transform:translateX(-4px) }
+    80%    { transform:translateX(4px) }
+  }
+`;
+document.head.appendChild(shakeStyle);
+</script>
+</body>
+</html>

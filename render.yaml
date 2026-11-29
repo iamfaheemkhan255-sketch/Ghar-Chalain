@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: safar-mobility
+    name: ghar-chalain
     env: python
     plan: free
     buildCommand: pip install -r requirements.txt
@@ -16,3 +16,11 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: CORS_ORIGINS
+        value: https://gharchalain.com,https://www.gharchalain.com
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: safar-uploads
