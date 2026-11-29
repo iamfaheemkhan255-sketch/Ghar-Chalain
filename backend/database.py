@@ -1,4 +1,11 @@
-from backend.store import safe_created_at
+def safe_created_at(val) -> float:
+    if val is None:
+        return 0.0
+    try:
+        return float(val)
+    except (ValueError, TypeError):
+        return 0.0
+
 import os
 import time
 import sqlite3
