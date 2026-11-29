@@ -2694,14 +2694,14 @@
                             <label class="text-[10px] text-slate-400 font-medium block">Or Propose Counter-Bid (PKR)</label>
                             <div class="flex items-center gap-1.5">
                                 <input id="passengerBidInput-${t.id}" type="number" value="${Math.max(100, t.seat_price - 100)}" step="50"
-                                    class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-amber-400 font-bold focus:outline-none font-mono">
+                                    class="w-20 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-xs text-amber-400 font-bold focus:outline-none font-mono">
                                 <select id="seatCountInput-${t.id}"
                                     class="bg-slate-900 border border-slate-700 text-white text-xs rounded-xl px-2 py-1.5 focus:outline-none shrink-0 font-mono font-bold cursor-pointer">
                                     ${Array.from({length: Math.min(t.available_seats || 1, 4)}, (_, i) => `<option value="${i+1}">${i+1} Seat${i>0?'s':''}</option>`).join('')}
                                 </select>
                                 <button onclick="submitPassengerTripBid('${t.id}')"
-                                    class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1.5 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
-                                    Bid
+                                    class="flex-1 bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1.5 rounded-xl text-xs transition active:scale-95 cursor-pointer">
+                                    Counter-Bid
                                 </button>
                             </div>
                         </div>
