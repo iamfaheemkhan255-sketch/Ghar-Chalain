@@ -424,3 +424,18 @@ def get_user_by_identifier(identifier: str) -> Optional[dict]:
 
 def get_user_by_id(user_id: str) -> Optional[dict]:
     return db_fetch_one("SELECT * FROM users WHERE id = ?", (user_id,))
+
+def update_user_in_db(user_id: str, updates: dict) -> Optional[dict]:
+    allowed = ["role", "name", "email", "city", "vehicle", "plate_number", "cnic", "avatar", "car_image", "cnic_image"]
+    fields = []
+    values = []
+    for k, v in updates.items():
+        if k in allowed:
+            fields.append(f"{k} = ?")
+            values.append(v)
+    if not fields:
+        return get_user_by_id(user_id)
+    values.append(user_id)
+    db_execute(f"UPDATE users SET {', '.join(fields)} WHERE id = ?", tuple(values))
+    return get_user_by_id(user_id)
+

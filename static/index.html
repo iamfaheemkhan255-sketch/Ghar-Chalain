@@ -772,8 +772,14 @@
                     <span>Audio Chimes</span>
                 </button>
             </div>
+            <div id="drawerSwitchRoleWrapper" class="hidden">
+                <button onclick="toggleMobileDrawer(false); openRoleSwitchModal();" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white border border-slate-700 text-xs font-bold flex items-center justify-center space-x-2 transition active:scale-95 shadow-sm cursor-pointer">
+                    <i class="fas fa-exchange-alt text-emerald-400"></i>
+                    <span id="drawerSwitchRoleBtnText">Switch to Captain Mode</span>
+                </button>
+            </div>
             <div id="drawerLogoutWrapper" class="hidden">
-                <button onclick="toggleMobileDrawer(false); logoutUser();" class="w-full py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center space-x-2 transition">
+                <button onclick="toggleMobileDrawer(false); logoutUser();" class="w-full py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center space-x-2 transition cursor-pointer">
                     <i class="fas fa-sign-out-alt"></i>
                     <span>Sign Out</span>
                 </button>
@@ -879,8 +885,16 @@
                                 </div>
                             </div>
 
+                            <!-- Role Switching Control -->
                             <div class="pt-1">
-                                <button onclick="logoutUser()" class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center space-x-2 transition active:scale-95">
+                                <button id="switchRoleBtn" onclick="openRoleSwitchModal()" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white border border-slate-700 text-xs font-bold flex items-center justify-center space-x-2 transition active:scale-95 shadow-sm cursor-pointer">
+                                    <i class="fas fa-exchange-alt text-emerald-400"></i>
+                                    <span id="switchRoleBtnText">Switch to Captain Mode</span>
+                                </button>
+                            </div>
+
+                            <div class="pt-0.5">
+                                <button onclick="logoutUser()" class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center space-x-2 transition active:scale-95 cursor-pointer">
                                     <i class="fas fa-sign-out-alt"></i>
                                     <span>Sign Out / Switch Account</span>
                                 </button>
@@ -1930,6 +1944,101 @@
         </div>
     </div>
 
+    <!-- ROLE SWITCH MODAL: NEUMORPHIC SOFT-UI CARD -->
+    <div id="roleSwitchModal" class="fixed inset-0 z-50 backdrop-blur-md hidden flex items-center justify-center p-4 overflow-y-auto" style="background:rgba(15,23,42,0.45);">
+        <div class="glass-card-glow w-full max-w-[430px] p-7 sm:p-9 relative animate-slide-up max-h-[94vh] overflow-y-auto" style="border-radius:32px;background:#e8edf4;">
+            <button type="button" onclick="closeRoleSwitchModal()" class="absolute top-5 right-5 text-slate-700 hover:text-slate-900 text-sm transition z-10 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer" style="background:#e8edf4;box-shadow:4px 4px 10px #c5cdd8,-4px -4px 10px #ffffff;">
+                <i class="fas fa-times"></i>
+            </button>
+
+            <!-- Header -->
+            <div class="text-center mb-5">
+                <div class="w-12 h-12 mx-auto mb-3 rounded-2xl flex items-center justify-center text-emerald-600 text-xl" style="background:#e8edf4;box-shadow:6px 6px 14px #c5cdd8,-6px -6px 14px #ffffff;">
+                    <i id="switchModalIcon" class="fas fa-exchange-alt"></i>
+                </div>
+                <h3 id="switchModalTitle" class="text-lg font-black text-slate-900 tracking-tight">Switch to Captain Mode</h3>
+                <p id="switchModalSubtitle" class="text-xs text-slate-500 mt-1">Review your profile details before switching.</p>
+            </div>
+
+            <form id="roleSwitchForm" onsubmit="handleRoleSwitchSubmit(event)" class="space-y-3">
+                <!-- User Basic Details -->
+                <div>
+                    <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1 pl-1">Full Name</label>
+                    <div class="neu-inp-wrap">
+                        <input id="switchFullName" type="text" required class="w-full px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1 pl-1">Phone</label>
+                        <div class="neu-inp-wrap opacity-75">
+                            <input id="switchPhone" type="text" readonly class="w-full px-3.5 py-2.5 text-xs text-slate-500 bg-transparent focus:outline-none cursor-not-allowed font-mono">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1 pl-1">City</label>
+                        <div class="neu-inp-wrap">
+                            <select id="switchCity" class="w-full px-3 py-2.5 text-xs text-slate-900 focus:outline-none">
+                                <option value="Lahore">Lahore</option>
+                                <option value="Islamabad">Islamabad</option>
+                                <option value="Karachi">Karachi</option>
+                                <option value="Rawalpindi">Rawalpindi</option>
+                                <option value="Faisalabad">Faisalabad</option>
+                                <option value="Multan">Multan</option>
+                                <option value="Peshawar">Peshawar</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1 pl-1">Email (Optional review)</label>
+                    <div class="neu-inp-wrap">
+                        <input id="switchEmail" type="email" placeholder="name@example.com" class="w-full px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Captain Specific Extra Fields -->
+                <div id="switchCaptainFields" class="space-y-3 pt-2 border-t border-slate-300/60">
+                    <div class="text-[11px] font-bold text-slate-900 flex items-center gap-1.5">
+                        <i class="fas fa-car-side text-emerald-600"></i>
+                        <span>Vehicle Information (Required for Captains)</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1 pl-1">Vehicle *</label>
+                            <div class="neu-inp-wrap">
+                                <input id="switchVehicle" type="text" placeholder="e.g. Honda City" class="w-full px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1 pl-1">Plate # *</label>
+                            <div class="neu-inp-wrap">
+                                <input id="switchPlate" type="text" placeholder="e.g. LEA-1234" class="w-full px-3.5 py-2.5 text-xs text-slate-900 uppercase focus:outline-none font-mono">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1 pl-1">CNIC (Optional review)</label>
+                        <div class="neu-inp-wrap">
+                            <input id="switchCnic" type="text" placeholder="35202-xxxxxxx-x" class="w-full px-3.5 py-2.5 text-xs text-slate-900 font-mono focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="switchErrorMsg" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-[11px] font-semibold text-center"></div>
+
+                <button type="submit" id="switchSubmitBtn" class="w-full py-3 mt-4 text-xs font-bold rounded-2xl transition active:scale-95 text-white flex items-center justify-center space-x-2 cursor-pointer" style="background:linear-gradient(135deg, #059669 0%, #047857 100%);box-shadow:6px 6px 14px #c5cdd8,-6px -6px 14px #ffffff;">
+                    <i class="fas fa-check-circle"></i>
+                    <span id="switchSubmitBtnText">Save & Switch to Captain Mode</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
     <!-- Invisible Recaptcha for Firebase (Always present at top level) -->
     <div id="recaptcha-container"></div>
 
@@ -2833,9 +2942,11 @@
             const dLogin = document.getElementById('drawerSignInBtn');
             const dUserCard = document.getElementById('drawerUserLoggedIn');
             const dLogout = document.getElementById('drawerLogoutWrapper');
+            const dSwitch = document.getElementById('drawerSwitchRoleWrapper');
             if (dLogin) dLogin.classList.remove('hidden');
             if (dUserCard) dUserCard.classList.add('hidden');
             if (dLogout) dLogout.classList.add('hidden');
+            if (dSwitch) dSwitch.classList.add('hidden');
 
             // Default visible subnav to Passenger
             const subnavPass = document.getElementById('subnav-PASSENGER');
@@ -2956,6 +3067,16 @@
             if (dLogin) dLogin.classList.add('hidden');
             if (dUserCard) dUserCard.classList.remove('hidden');
             if (dLogout) dLogout.classList.remove('hidden');
+
+            // Update Switch Mode buttons (Dropdown & Drawer)
+            const switchBtnText = document.getElementById('switchRoleBtnText');
+            const drawerSwitchBtnText = document.getElementById('drawerSwitchRoleBtnText');
+            const drawerSwitchWrapper = document.getElementById('drawerSwitchRoleWrapper');
+
+            const nextRoleLabel = user.role === 'CAPTAIN' ? 'Switch to Passenger Mode' : 'Switch to Captain Mode';
+            if (switchBtnText) switchBtnText.innerText = nextRoleLabel;
+            if (drawerSwitchBtnText) drawerSwitchBtnText.innerText = nextRoleLabel;
+            if (drawerSwitchWrapper) drawerSwitchWrapper.classList.remove('hidden');
         }
 
         function toggleMobileDrawer(open) {
@@ -3051,6 +3172,130 @@
 
         function closeAuthModal() {
             document.getElementById('authModal').classList.add('hidden');
+        }
+
+        let pendingTargetRole = 'CAPTAIN';
+
+        function openRoleSwitchModal() {
+            if (!currentUser) {
+                openAuthModal('LOGIN');
+                return;
+            }
+            // Close dropdown
+            const drop = document.getElementById('profileDropdown');
+            if (drop) drop.classList.add('hidden');
+
+            const modal = document.getElementById('roleSwitchModal');
+            const title = document.getElementById('switchModalTitle');
+            const subtitle = document.getElementById('switchModalSubtitle');
+            const icon = document.getElementById('switchModalIcon');
+            const captFields = document.getElementById('switchCaptainFields');
+            const submitBtnText = document.getElementById('switchSubmitBtnText');
+            const errEl = document.getElementById('switchErrorMsg');
+            if (errEl) errEl.classList.add('hidden');
+
+            // Pre-fill user data
+            document.getElementById('switchFullName').value = currentUser.name || '';
+            document.getElementById('switchPhone').value = currentUser.phone || '';
+            document.getElementById('switchCity').value = currentUser.city || 'Lahore';
+            document.getElementById('switchEmail').value = currentUser.email || '';
+            document.getElementById('switchVehicle').value = currentUser.vehicle || '';
+            document.getElementById('switchPlate').value = currentUser.plate_number || '';
+            document.getElementById('switchCnic').value = currentUser.cnic || '';
+
+            // Target role is opposite of current user role
+            pendingTargetRole = (currentUser.role === 'CAPTAIN') ? 'PASSENGER' : 'CAPTAIN';
+
+            if (pendingTargetRole === 'CAPTAIN') {
+                title.innerText = 'Switch to Captain Mode';
+                subtitle.innerText = 'Review your profile & vehicle information to unlock captain tools.';
+                if (icon) icon.className = 'fas fa-car-side';
+                captFields.classList.remove('hidden');
+                document.getElementById('switchVehicle').required = true;
+                document.getElementById('switchPlate').required = true;
+                submitBtnText.innerText = 'Save & Switch to Captain Mode';
+            } else {
+                title.innerText = 'Switch to Passenger Mode';
+                subtitle.innerText = 'Review your passenger details before switching.';
+                if (icon) icon.className = 'fas fa-user';
+                captFields.classList.add('hidden');
+                document.getElementById('switchVehicle').required = false;
+                document.getElementById('switchPlate').required = false;
+                submitBtnText.innerText = 'Save & Switch to Passenger Mode';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeRoleSwitchModal() {
+            const modal = document.getElementById('roleSwitchModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function handleRoleSwitchSubmit(e) {
+            e.preventDefault();
+            if (!currentUser) return;
+
+            const errEl = document.getElementById('switchErrorMsg');
+            const submitBtn = document.getElementById('switchSubmitBtn');
+            errEl.classList.add('hidden');
+
+            const name = document.getElementById('switchFullName').value.trim();
+            const city = document.getElementById('switchCity').value;
+            const email = document.getElementById('switchEmail').value.trim();
+            const vehicle = document.getElementById('switchVehicle').value.trim();
+            const plate = document.getElementById('switchPlate').value.trim();
+            const cnic = document.getElementById('switchCnic').value.trim();
+
+            if (pendingTargetRole === 'CAPTAIN') {
+                if (!vehicle) {
+                    errEl.innerText = 'Vehicle model is required for Captain mode.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (!plate) {
+                    errEl.innerText = 'License plate number is required for Captain mode.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-70');
+
+            try {
+                const resp = await fetch('/api/auth/switch-role', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: currentUser.id,
+                        target_role: pendingTargetRole,
+                        name: name,
+                        city: city,
+                        email: email,
+                        vehicle: vehicle,
+                        plate_number: plate,
+                        cnic: cnic
+                    })
+                });
+
+                const data = await resp.json();
+                if (!resp.ok) {
+                    throw new Error(data.detail || 'Failed to switch role.');
+                }
+
+                // Apply updated session
+                const updatedUser = data.user;
+                applyUserSession(updatedUser);
+                closeRoleSwitchModal();
+                showToast(`Switched to ${pendingTargetRole} Mode successfully!`, 'fa-check-circle');
+            } catch (err) {
+                errEl.innerText = err.message || 'Error switching role.';
+                errEl.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-70');
+            }
         }
 
         function switchAuthMode(mode) {

@@ -18,10 +18,11 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.models import (
     CreateRideRequest, CreateCaptainTripRequest, SignupRequest, LoginRequest, LoginCheckRequest,
-    CreateBidRequest, AcceptBidRequest, SendOtpRequest, VerifyOtpRequest, AdminLoginRequest
+    CreateBidRequest, AcceptBidRequest, SendOtpRequest, VerifyOtpRequest, AdminLoginRequest,
+    SwitchRoleRequest
 )
 from backend.database import (
-    hash_password, verify_password, create_user_in_db,
+    hash_password, verify_password, create_user_in_db, update_user_in_db,
     get_user_by_identifier, get_user_by_id, get_user_by_phone, log_audit_event,
     db_fetch_all, db_execute
 )
@@ -240,6 +241,46 @@ def auth_me(user_id: str):
         raise HTTPException(status_code=404, detail="User not found")
     profile = {k: v for k, v in user.items() if k != "password_hash"}
     return {"status": "success", "user": profile}
+
+@app.post("/api/auth/switch-role")
+def auth_switch_role(req: SwitchRoleRequest):
+    """Switch user role between PASSENGER and CAPTAIN, saving or reviewing any missing details."""
+    user = get_user_by_id(req.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    
+    target = req.target_role.upper().strip()
+    if target not in ["PASSENGER", "CAPTAIN"]:
+        raise HTTPException(status_code=400, detail="Invalid target role. Must be PASSENGER or CAPTAIN.")
+    
+    updates = {"role": target}
+    if req.name and req.name.strip():
+        updates["name"] = req.name.strip()
+    if req.city and req.city.strip():
+        updates["city"] = req.city.strip()
+    if req.email is not None and req.email.strip():
+        updates["email"] = req.email.strip()
+    
+    if target == "CAPTAIN":
+        v = req.vehicle or user.get("vehicle")
+        p = req.plate_number or user.get("plate_number")
+        if not v or not str(v).strip():
+            raise HTTPException(status_code=400, detail="Vehicle model is required for Captain mode.")
+        if not p or not str(p).strip():
+            raise HTTPException(status_code=400, detail="Plate number is required for Captain mode.")
+        updates["vehicle"] = str(v).strip()
+        updates["plate_number"] = str(p).strip()
+        if req.cnic and req.cnic.strip():
+            updates["cnic"] = req.cnic.strip()
+        # Ensure captain avatar
+        if not user.get("avatar") or "photo-1535713875002" in user.get("avatar", ""):
+            updates["avatar"] = "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=160&q=80"
+    
+    updated_user = update_user_in_db(req.user_id, updates)
+    log_audit_event("ROLE_SWITCH", req.user_id, None, f"Switched to {target}")
+    profile = {k: v for k, v in updated_user.items() if k != "password_hash"}
+    return {"status": "success", "user": profile}
+
 
 # --- REST API ENDPOINTS ---
 

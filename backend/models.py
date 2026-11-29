@@ -53,6 +53,17 @@ class LoginCheckRequest(BaseModel):
     phone: str
     password: str
 
+class SwitchRoleRequest(BaseModel):
+    user_id: str
+    target_role: str
+    name: Optional[str] = None
+    city: Optional[str] = None
+    email: Optional[str] = None
+    vehicle: Optional[str] = None
+    plate_number: Optional[str] = None
+    cnic: Optional[str] = None
+
+
 class LoginRequest(BaseModel):
     phone: Optional[str] = None
     identifier: Optional[str] = None  # backward compatibility / demo logins
