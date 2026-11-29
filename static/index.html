@@ -16,83 +16,7 @@
             document.documentElement.classList.remove('dark');
             localStorage.setItem('safar_theme', 'light');
         })();
-            // Global 1-second countdown tick for all active bid timer bars
-        setInterval(() => {
-            let needsReRender = false;
-
-            // 1. Passenger view captain bids
-            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('bid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`bid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 2. Captain radar own bid
-            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('mybid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            // 3. Captain own routes passenger bids
-            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('trip-booking-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 4. Passenger view on captain routes tab
-            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('pass-trip-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            if (needsReRender) {
-                renderAll();
-            }
-        }, 1000);
-</script>
+    </script>
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -100,238 +24,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     
     <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com">        // Global 1-second countdown tick for all active bid timer bars
-        setInterval(() => {
-            let needsReRender = false;
-
-            // 1. Passenger view captain bids
-            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('bid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`bid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 2. Captain radar own bid
-            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('mybid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            // 3. Captain own routes passenger bids
-            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('trip-booking-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 4. Passenger view on captain routes tab
-            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('pass-trip-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            if (needsReRender) {
-                renderAll();
-            }
-        }, 1000);
-</script>
+    <script src="https://cdn.tailwindcss.com"></script>
     <!-- Firebase SDK (For Live Phone SMS OTP) -->
-    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js">        // Global 1-second countdown tick for all active bid timer bars
-        setInterval(() => {
-            let needsReRender = false;
-
-            // 1. Passenger view captain bids
-            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('bid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`bid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 2. Captain radar own bid
-            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('mybid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            // 3. Captain own routes passenger bids
-            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('trip-booking-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 4. Passenger view on captain routes tab
-            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('pass-trip-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            if (needsReRender) {
-                renderAll();
-            }
-        }, 1000);
-</script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js">        // Global 1-second countdown tick for all active bid timer bars
-        setInterval(() => {
-            let needsReRender = false;
-
-            // 1. Passenger view captain bids
-            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('bid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`bid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 2. Captain radar own bid
-            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('mybid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            // 3. Captain own routes passenger bids
-            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('trip-booking-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 4. Passenger view on captain routes tab
-            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('pass-trip-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            if (needsReRender) {
-                renderAll();
-            }
-        }, 1000);
-</script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -379,83 +75,7 @@
                 }
             }
         }
-            // Global 1-second countdown tick for all active bid timer bars
-        setInterval(() => {
-            let needsReRender = false;
-
-            // 1. Passenger view captain bids
-            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('bid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`bid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 2. Captain radar own bid
-            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('mybid-timer-bar-', '');
-                let targetBid = null;
-                Object.values(ridesState).forEach(r => {
-                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
-                });
-                if (targetBid) {
-                    const rem = getBidRemainingSeconds(targetBid);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            // 3. Captain own routes passenger bids
-            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('trip-booking-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
-                }
-            });
-
-            // 4. Passenger view on captain routes tab
-            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
-                const id = el.id.replace('pass-trip-timer-bar-', '');
-                let targetBooking = null;
-                Object.values(captainTripsState).forEach(t => {
-                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
-                });
-                if (targetBooking) {
-                    const rem = getBidRemainingSeconds(targetBooking);
-                    if (rem <= 0) needsReRender = true;
-                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
-                    el.style.width = pct + '%';
-                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
-                    if (textEl) textEl.innerText = Math.round(rem) + 's';
-                }
-            });
-
-            if (needsReRender) {
-                renderAll();
-            }
-        }, 1000);
-</script>
+    </script>
     
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -3077,18 +2697,19 @@
             }
         }
 
-        const BID_EXPIRY_SECONDS = 120;
+        const BID_EXPIRY_SECONDS = 60;
+        const bidCreationTimes = {};
 
         function getBidRemainingSeconds(b) {
-            if (!b) return 0;
+            if (!b || !b.id) return 0;
             let created = b.created_at;
             if (!created) {
-                if (b._client_created_at) {
-                    created = b._client_created_at;
-                } else {
-                    b._client_created_at = Date.now() / 1000;
-                    created = b._client_created_at;
+                if (!bidCreationTimes[b.id]) {
+                    bidCreationTimes[b.id] = Date.now() / 1000;
                 }
+                created = bidCreationTimes[b.id];
+            } else {
+                bidCreationTimes[b.id] = created;
             }
             const now = Date.now() / 1000;
             return Math.max(0, BID_EXPIRY_SECONDS - (now - created));
@@ -3136,7 +2757,7 @@
                             </span>
                             <span class="text-amber-400 font-mono text-[11px] font-bold" id="pass-trip-timer-text-${myTripBooking.id}">${remSec}s</span>
                         </div>
-                        <p class="text-[10px] text-slate-400">Waiting for Captain to accept. Expires in 2 minutes.</p>
+                        <p class="text-[10px] text-slate-400">Waiting for Captain to accept. Expires in 1 minute.</p>
                         <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-slate-800">
                             <div id="pass-trip-timer-bar-${myTripBooking.id}" class="h-full bg-amber-400 transition-all duration-1000 ease-linear" style="width:${pct}%;"></div>
                         </div>
@@ -3184,7 +2805,7 @@
                         ${bidActionHtml}
                     </div>
                 </div>
-                `;
+            `;
             }).join('');
         }
 
@@ -3248,18 +2869,20 @@
                             const remSec = Math.round(getBidRemainingSeconds(b));
                             const pct = Math.max(0, Math.min(100, (remSec / BID_EXPIRY_SECONDS) * 100));
                             return `
-                            <div class="p-2.5 rounded-xl border border-slate-700 space-y-2 relative overflow-hidden" style="background:#0f172a;" id="trip-booking-card-${b.id}">
+                            <div class="p-2.5 rounded-xl border border-slate-700 space-y-2 relative overflow-hidden" style="background:#0f172a;">
                                 <div class="flex items-center justify-between">
                                     <div class="flex items-center gap-2">
                                         <img src="${b.passenger_avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80'}" class="w-7 h-7 rounded-full object-cover border border-slate-600">
                                         <div>
                                             <h5 class="text-xs font-bold text-white">${b.passenger_name}</h5>
-                                            <p class="text-[10px] text-slate-400 font-mono">${b.passenger_phone || ''} • ${b.seats} seat(s) • <span id="trip-booking-timer-text-${b.id}" class="text-amber-400 font-bold">${remSec}s left</span></p>
+                                            <p class="text-[10px] text-slate-400 font-mono">${b.passenger_phone || ''} • ${b.seats} seat(s)</p>
                                         </div>
                                     </div>
                                     <div class="text-right">
                                         <div class="text-xs font-black text-emerald-400 font-mono">PKR ${b.amount}</div>
-                                        <span class="text-[9px] text-slate-400">proposed fare</span>
+                                        <div class="flex items-center justify-end gap-1">
+                                            <span id="trip-booking-timer-text-${b.id}" class="text-[10px] font-mono text-amber-400 font-bold">${remSec}s left</span>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-2 pt-1 border-t border-slate-800">
@@ -3270,7 +2893,7 @@
                                         Decline
                                     </button>
                                 </div>
-                                <!-- Thin 2-minute timer line at bottom -->
+                                <!-- Thin 1-minute timer line at bottom -->
                                 <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-slate-800">
                                     <div id="trip-booking-timer-bar-${b.id}" class="h-full bg-amber-400 transition-all duration-1000 ease-linear" style="width:${pct}%;"></div>
                                 </div>
@@ -3343,6 +2966,7 @@
             const badge = document.getElementById('bidsCountBadge');
 
             let activeRide = null;
+            // 1. Only look at activeRideId if it belongs to currentUser
             if (activeRideId && ridesState[activeRideId] && ridesState[activeRideId].status !== 'CANCELLED') {
                 const r = ridesState[activeRideId];
                 if (!currentUser || isUserRideOwner(r, currentUser)) {
@@ -3351,6 +2975,7 @@
                     activeRideId = null;
                 }
             }
+            // 2. If no activeRideId, find ANY active ride owned by currentUser (never another person's ride)
             if (!activeRide && currentUser) {
                 const myActiveRides = Object.values(ridesState).filter(r => 
                     r.status !== 'CANCELLED' && 
@@ -3363,7 +2988,7 @@
                 }
             }
 
-            const activeBids = (activeRide ? activeRide.bids || [] : []).filter(b => isBidActive(b));
+            const activeBids = (activeRide && activeRide.bids ? activeRide.bids : []).filter(b => isBidActive(b));
 
             if (!activeRide || activeBids.length === 0) {
                 badge.innerText = '0 Bids';
@@ -3387,15 +3012,10 @@
                         </div>
                     `;
                 }
-                const modal = document.getElementById('bidsModal');
-                if (modal && modal.style.display === 'flex') {
-                    const modalList = document.getElementById('bidsModalList');
-                    if (modalList) modalList.innerHTML = container.innerHTML;
-                }
                 return;
             }
 
-            badge.innerText = `${activeBids.length} Bids`;
+            badge.innerText = `${activeBids.length} Bid${activeBids.length > 1 ? 's' : ''}`;
             const origName = activeRide.origin?.name || activeRide.pickup?.name || 'Origin';
             const destName = activeRide.destination?.name || 'Destination';
             const fare = activeRide.proposed_fare || activeRide.passenger_offer || 0;
@@ -3411,7 +3031,10 @@
                         <div>
                             <h4 class="text-xs font-bold text-slate-900">${b.captain_name} <span class="text-amber-500 text-[10px]">★ ${b.rating}</span></h4>
                             <p class="text-[10px] text-slate-500">${b.vehicle}</p>
-                            <p class="text-[9px] text-slate-400 font-mono">${timeStr} • <span id="bid-timer-text-${b.id}" class="text-emerald-600 font-bold">${remSec}s left</span></p>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span class="text-[9px] text-slate-400 font-mono">${timeStr}</span>
+                                <span id="bid-timer-text-${b.id}" class="text-[10px] font-mono text-emerald-600 font-bold">${remSec}s left</span>
+                            </div>
                         </div>
                     </div>
                     <div class="text-right">
@@ -3420,7 +3043,7 @@
                             Accept Bid
                         </button>
                     </div>
-                    <!-- Thin 2-minute timer line at bottom -->
+                    <!-- Thin 1-minute countdown line at bottom -->
                     <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-slate-200">
                         <div id="bid-timer-bar-${b.id}" class="h-full bg-emerald-500 transition-all duration-1000 ease-linear" style="width:${pct}%;"></div>
                     </div>
@@ -3440,12 +3063,6 @@
                 </div>
                 ${bidsHtml}
             `;
-
-            const modal = document.getElementById('bidsModal');
-            if (modal && modal.style.display === 'flex') {
-                const modalList = document.getElementById('bidsModalList');
-                if (modalList) modalList.innerHTML = container.innerHTML;
-            }
         }
 
         function renderCaptainFeed() {
@@ -3481,8 +3098,8 @@
                             </span>
                             <span class="text-amber-400 font-mono text-[11px] font-bold" id="mybid-timer-text-${myActiveBid.id}">${remSec}s</span>
                         </div>
-                        <p class="text-[10px] text-slate-400">Waiting for passenger response. Expires in 2 minutes.</p>
-                        <!-- Thin 2-minute timer line at bottom -->
+                        <p class="text-[10px] text-slate-400">Waiting for passenger response. Expires in 1 minute.</p>
+                        <!-- Thin 1-minute timer line at bottom -->
                         <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-slate-800">
                             <div id="mybid-timer-bar-${myActiveBid.id}" class="h-full bg-amber-400 transition-all duration-1000 ease-linear" style="width:${pct}%;"></div>
                         </div>
@@ -3521,10 +3138,11 @@
                             <i class="fas fa-check-circle"></i>
                             <span>Accept Offer: PKR ${fare}</span>
                         </button>
+
                         ${bidActionHtml}
                     </div>
                 </div>
-                `;
+            `;
             }).join('');
         }
 
@@ -4939,7 +4557,8 @@
             connectWebSocket();
             initUserSession();
         });
-            // Global 1-second countdown tick for all active bid timer bars
+    
+        // Global 1-second countdown tick for all active bid timer bars
         setInterval(() => {
             let needsReRender = false;
 
@@ -5015,6 +4634,7 @@
                 renderAll();
             }
         }, 1000);
-</script>
+    </script>
+
 </body>
 </html>

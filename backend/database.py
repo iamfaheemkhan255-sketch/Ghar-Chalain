@@ -254,6 +254,13 @@ def init_db():
         bid_cols = [c[1] for c in cursor.fetchall()]
         if "car_image" not in bid_cols:
             cursor.execute("ALTER TABLE bids ADD COLUMN car_image TEXT")
+        if "created_at" not in bid_cols:
+            cursor.execute("ALTER TABLE bids ADD COLUMN created_at REAL")
+
+        cursor.execute("PRAGMA table_info(trip_bookings)")
+        booking_cols = [c[1] for c in cursor.fetchall()]
+        if "created_at" not in booking_cols:
+            cursor.execute("ALTER TABLE trip_bookings ADD COLUMN created_at REAL")
 
         cursor.execute("PRAGMA table_info(captain_trips)")
         trip_cols = [c[1] for c in cursor.fetchall()]
@@ -315,12 +322,12 @@ def save_bid(bid: dict):
     db_execute("DELETE FROM bids WHERE id = ?", (bid["id"],))
     db_execute("""
     INSERT INTO bids (
-        id, ride_id, captain_name, captain_avatar, phone, vehicle, car_image, rating, trips_count, amount, eta_mins, distance_km, timestamp
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, ride_id, captain_name, captain_avatar, phone, vehicle, car_image, rating, trips_count, amount, eta_mins, distance_km, timestamp, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         bid["id"], bid["ride_id"], bid["captain_name"], bid["captain_avatar"], bid["phone"],
         bid["vehicle"], bid.get("car_image"), bid["rating"], bid["trips_count"], bid["amount"], bid["eta_mins"],
-        bid["distance_km"], bid["timestamp"]
+        bid["distance_km"], bid["timestamp"], bid.get("created_at") or time.time()
     ))
 
 def load_all_rides() -> List[dict]:
@@ -359,13 +366,13 @@ def save_trip_booking(booking: dict):
     db_execute("DELETE FROM trip_bookings WHERE id = ?", (booking["id"],))
     db_execute("""
     INSERT INTO trip_bookings (
-        id, trip_id, passenger_id, passenger_name, passenger_phone, passenger_avatar, seats, amount, status, timestamp
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, trip_id, passenger_id, passenger_name, passenger_phone, passenger_avatar, seats, amount, status, timestamp, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         booking["id"], booking["trip_id"], booking.get("passenger_id"),
         booking["passenger_name"], booking["passenger_phone"], booking.get("passenger_avatar"),
         booking.get("seats", 1), booking["amount"], booking.get("status", "PENDING"),
-        booking.get("timestamp")
+        booking.get("timestamp"), booking.get("created_at") or time.time()
     ))
 
 def update_trip_booking_status(booking_id: str, status: str):

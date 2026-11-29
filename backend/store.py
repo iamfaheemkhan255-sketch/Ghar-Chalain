@@ -81,13 +81,25 @@ class MarketplaceStore:
                     except Exception:
                         pass
 
+    def clean_expired_bids(self):
+        now = time.time()
+        for r in self.rides.values():
+            if r.get("status") not in ["ACCEPTED", "COMPLETED", "CANCELLED"]:
+                r["bids"] = [b for b in r.get("bids", []) if now - (b.get("created_at") or now) < 60]
+        for t in self.captain_trips.values():
+            if "bookings" in t:
+                t["bookings"] = [b for b in t.get("bookings", []) if b.get("status") != "PENDING" or now - (b.get("created_at") or now) < 60]
+
     def get_all_rides(self) -> List[dict]:
+        self.clean_expired_bids()
         return list(self.rides.values())
 
     def get_all_captain_trips(self) -> List[dict]:
+        self.clean_expired_bids()
         return list(self.captain_trips.values())
 
     def get_ride(self, ride_id: str) -> Optional[dict]:
+        self.clean_expired_bids()
         return self.rides.get(ride_id)
 
     def create_ride(self, req: CreateRideRequest) -> dict:
