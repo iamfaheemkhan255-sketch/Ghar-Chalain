@@ -104,6 +104,7 @@ class MarketplaceStore:
             "pickup": pickup_obj,
             "origin": pickup_obj,
             "destination": dest_obj,
+            "passenger_id": req.passenger_id,
             "passenger_name": req.passenger_name,
             "passenger_phone": req.passenger_phone,
             "passenger_offer": int(offer),

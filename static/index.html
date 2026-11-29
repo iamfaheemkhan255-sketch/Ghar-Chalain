@@ -2092,10 +2092,12 @@
             } 
             else if (data.type === 'NEW_RIDE_REQUEST' || data.type === 'RIDE_CREATED') {
                 ridesState[data.ride.id] = data.ride;
-                playChimeNewRide();
-                const orig = data.ride?.origin?.name || data.ride?.pickup?.name || 'Origin';
-                const dest = data.ride?.destination?.name || 'Destination';
-                showToast(`New Ride Request! ${orig} ➔ ${dest}`, 'fa-paper-plane');
+                if (currentRole === 'CAPTAIN') {
+                    playChimeNewRide();
+                    const orig = data.ride?.origin?.name || data.ride?.pickup?.name || 'Origin';
+                    const dest = data.ride?.destination?.name || 'Destination';
+                    showToast(`New Ride Request! ${orig} ➔ ${dest}`, 'fa-paper-plane');
+                }
                 renderAll();
             }
             else if (data.type === 'NEW_BID' || data.type === 'BID_RECEIVED') {
@@ -2108,16 +2110,34 @@
                     }
                     ridesState[data.ride_id].status = 'BIDDING';
                 }
-                playChimeNewBid();
-                showToast(`Counter-Bid from ${data.bid.captain_name}: PKR ${data.bid.amount}`, 'fa-hand-holding-usd');
+                const isMyRide = (activeRideId === data.ride_id) || (currentUser && ridesState[data.ride_id] && (
+                    (currentUser.phone && ridesState[data.ride_id].passenger_phone === currentUser.phone) ||
+                    (currentUser.id && ridesState[data.ride_id].passenger_id === currentUser.id)
+                ));
+                if (isMyRide) {
+                    playChimeNewBid();
+                    showToast(`Counter-Bid from ${data.bid.captain_name}: PKR ${data.bid.amount}`, 'fa-hand-holding-usd');
+                }
                 renderAll();
             }
             else if (data.type === 'BID_ACCEPTED') {
                 ridesState[data.ride_id] = data.ride;
-                playChimeAccepted();
-                showToast(`Bid Accepted! Ride ID: ${data.ride_id}`, 'fa-check-circle');
+                const isMyRide = (activeRideId === data.ride_id) || (currentUser && (
+                    (currentUser.phone && data.ride.passenger_phone === currentUser.phone) ||
+                    (currentUser.id && data.ride.passenger_id === currentUser.id)
+                ));
+                const isMyBid = currentUser && data.ride.accepted_bid && (
+                    data.ride.accepted_bid.phone === currentUser.phone ||
+                    data.ride.accepted_bid.captain_name === currentUser.name
+                );
+                if (isMyRide || isMyBid) {
+                    playChimeAccepted();
+                    showToast(`Bid Accepted! Ride ID: ${data.ride_id}`, 'fa-check-circle');
+                    if (isMyRide) {
+                        showTrackingModal(data.ride);
+                    }
+                }
                 renderAll();
-                showTrackingModal(data.ride);
             }
             else if (data.type === 'RIDE_STATUS_UPDATED') {
                 ridesState[data.ride_id] = data.ride;
@@ -2252,6 +2272,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
+                        passenger_id: currentUser ? (currentUser.id || currentUser.phone) : null,
                         passenger_name: currentUser.name || "Passenger",
                         passenger_phone: currentUser.phone || "+92 300 8899776",
                         origin_city: pickup,
@@ -2455,10 +2476,28 @@
             `).join('');
         }
 
+        function isUserRideOwner(ride, user) {
+            if (!ride || !user) return false;
+            if (ride.passenger_id && user.id && String(ride.passenger_id) === String(user.id)) return true;
+            if (ride.passenger_phone && user.phone) {
+                const p1 = String(ride.passenger_phone).replace(/\D/g, '');
+                const p2 = String(user.phone).replace(/\D/g, '');
+                if (p1 && p2 && p1 === p2) return true;
+            }
+            if (ride.passenger_name && user.name && ride.passenger_name.trim().toLowerCase() === user.name.trim().toLowerCase()) return true;
+            return false;
+        }
+
         function renderCaptainOwnRoutes() {
             const container = document.getElementById('captainOwnRoutesList');
             const countBadge = document.getElementById('captainOwnRoutesCount');
-            const trips = Object.values(captainTripsState);
+            const allTrips = Object.values(captainTripsState);
+            const trips = allTrips.filter(t => {
+                if (!currentUser) return false;
+                if (currentUser.phone && t.phone && String(t.phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '')) return true;
+                if (currentUser.name && t.captain_name && t.captain_name.trim().toLowerCase() === currentUser.name.trim().toLowerCase()) return true;
+                return false;
+            });
             
             countBadge.innerText = `${trips.length} Routes`;
 
@@ -2504,11 +2543,26 @@
             const badge = document.getElementById('bidsCountBadge');
 
             let activeRide = null;
+            // 1. Only look at activeRideId if it belongs to currentUser
             if (activeRideId && ridesState[activeRideId] && ridesState[activeRideId].status !== 'CANCELLED') {
-                activeRide = ridesState[activeRideId];
-            } else {
-                const activeKeys = Object.keys(ridesState).filter(k => ridesState[k].status !== 'CANCELLED');
-                if (activeKeys.length > 0) activeRide = ridesState[activeKeys[activeKeys.length - 1]];
+                const r = ridesState[activeRideId];
+                if (!currentUser || isUserRideOwner(r, currentUser)) {
+                    activeRide = r;
+                } else {
+                    activeRideId = null;
+                }
+            }
+            // 2. If no activeRideId, find ANY active ride owned by currentUser (never another person's ride)
+            if (!activeRide && currentUser) {
+                const myActiveRides = Object.values(ridesState).filter(r => 
+                    r.status !== 'CANCELLED' && 
+                    r.status !== 'COMPLETED' && 
+                    isUserRideOwner(r, currentUser)
+                );
+                if (myActiveRides.length > 0) {
+                    activeRide = myActiveRides[myActiveRides.length - 1];
+                    activeRideId = activeRide.id;
+                }
             }
 
             if (!activeRide || !activeRide.bids || activeRide.bids.length === 0) {

@@ -107,6 +107,7 @@ class CreateRideRequest(BaseModel):
     destination_lng: Optional[float] = None
     origin_city: Optional[str] = None
     dest_city: Optional[str] = None
+    passenger_id: Optional[str] = None
     passenger_name: str = "Passenger"
     passenger_phone: str = "+92 300 1234567"
     offer_amount: Optional[int] = None
