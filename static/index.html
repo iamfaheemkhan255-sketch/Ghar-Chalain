@@ -2896,20 +2896,35 @@
                 const citiesRes = await fetch('/api/cities');
                 citiesData = await citiesRes.json();
                 populateCityDropdowns();
+            } catch (err) {
+                console.error("Failed to load cities", err);
+            }
+            await refreshLiveData();
+        }
 
+        async function refreshLiveData() {
+            try {
                 const ridesRes = await fetch('/api/rides');
-                const rides = await ridesRes.json();
-                rides.forEach(r => ridesState[r.id] = r);
+                const rawRides = await ridesRes.text();
+                let rides = [];
+                try { rides = JSON.parse(rawRides); } catch(e) { rides = []; }
+                // Merge: add/update active rides; don't delete locally-known cancelled ones
+                rides.forEach(r => { ridesState[r.id] = r; });
 
                 const tripsRes = await fetch('/api/captain-trips');
-                const trips = await tripsRes.json();
-                trips.forEach(t => captainTripsState[t.id] = t);
+                const rawTrips = await tripsRes.text();
+                let trips = [];
+                try { trips = JSON.parse(rawTrips); } catch(e) { trips = []; }
+                trips.forEach(t => { captainTripsState[t.id] = t; });
 
                 renderAll();
             } catch (err) {
-                console.error("Failed to load initial data", err);
+                console.error("Failed to refresh live data", err);
             }
         }
+
+        // Poll every 15 seconds as fallback in case a WebSocket message is missed
+        setInterval(refreshLiveData, 15000);
 
         function populateCityDropdowns() {
             const p = document.getElementById('pickupCity');
@@ -4981,6 +4996,11 @@
 
             const targetPage = document.getElementById(`tab-${tabId}`);
             if (targetPage) targetPage.classList.remove('hidden');
+
+            // Refresh live data whenever captain switches to Ride Requests tab
+            if (tabId === 'CAPTAIN_RIDE_REQUESTS' || tabId === 'CAPTAIN_BIDS') {
+                refreshLiveData();
+            }
 
             document.querySelectorAll('.nav-tab').forEach(tab => {
                 tab.className = 'nav-tab px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-2 hover:bg-slate-900 border border-transparent';

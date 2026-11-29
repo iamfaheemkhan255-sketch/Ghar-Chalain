@@ -60,8 +60,19 @@ class MarketplaceStore:
 
     def load_from_database(self):
         saved_rides = load_all_rides()
+        TERMINAL_STATUSES = {"CANCELLED", "COMPLETED", "EXPIRED"}
         if saved_rides:
             for r in saved_rides:
+                # Skip terminal rides - they don't need to be in memory
+                if r.get("status") in TERMINAL_STATUSES:
+                    # Still track the counter so IDs don't collide
+                    try:
+                        num = int(r["id"].split("-")[1])
+                        if num > self.ride_counter:
+                            self.ride_counter = num
+                    except Exception:
+                        pass
+                    continue
                 self.rides[r["id"]] = r
                 try:
                     num = int(r["id"].split("-")[1])
@@ -113,7 +124,8 @@ class MarketplaceStore:
 
     def get_all_rides(self) -> List[dict]:
         self.clean_expired_bids()
-        return list(self.rides.values())
+        TERMINAL = {"CANCELLED", "COMPLETED", "EXPIRED"}
+        return [r for r in self.rides.values() if r.get("status") not in TERMINAL]
 
     def get_all_captain_trips(self) -> List[dict]:
         self.clean_expired_bids()
