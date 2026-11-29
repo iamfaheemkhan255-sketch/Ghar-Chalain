@@ -3270,6 +3270,18 @@
 
         function getPassengerTripBidState(tripId) {
             const key = `passengerTripBid_${tripId}`;
+            // If the trip already has a DECLINED booking for current user, auto-clear session
+            if (captainTripsState[tripId] && captainTripsState[tripId].bookings && currentUser) {
+                const isDeclined = captainTripsState[tripId].bookings.some(b =>
+                    (b.status === 'DECLINED' || b.status === 'CANCELLED') &&
+                    ((currentUser.id && b.passenger_id === currentUser.id) ||
+                     (currentUser.phone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '')))
+                );
+                if (isDeclined) {
+                    sessionStorage.removeItem(key);
+                    return null;
+                }
+            }
             const raw = sessionStorage.getItem(key);
             if (!raw) return null;
             try {
@@ -3431,26 +3443,26 @@
                                 pct = Math.max(0, Math.min(100, (secs / BID_EXPIRY_SECONDS) * 100));
                             }
                             return `
-                            <div class="p-3 border border-slate-200 rounded-2xl shadow-sm overflow-hidden" style="background:#f8fafc;">
-                                <div class="flex items-center justify-between">
-                                    <div class="flex items-center space-x-2.5">
-                                        <img src="${b.passenger_avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80'}" class="w-9 h-9 rounded-full border-2 border-emerald-400 object-cover">
-                                        <div>
-                                            <h4 class="text-xs font-bold text-slate-900">${b.passenger_name}</h4>
-                                            <p class="text-[10px] text-slate-500 font-mono">${b.seats} seat(s) • ${b.passenger_phone || ''}</p>
+                            <div class="p-3.5 border border-slate-200 rounded-2xl shadow-sm overflow-hidden" style="background:#f8fafc;">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex items-center space-x-2.5 min-w-0 flex-1">
+                                        <img src="${b.passenger_avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80'}" class="w-10 h-10 rounded-full border-2 border-emerald-400 object-cover shrink-0">
+                                        <div class="min-w-0">
+                                            <h4 class="text-xs font-bold text-slate-900 truncate">${b.passenger_name}</h4>
+                                            <p class="text-[10px] text-slate-500 font-mono truncate">${b.seats} seat(s) • ${b.passenger_phone || ''}</p>
                                             <p class="text-[9px] text-slate-400 font-mono">${timeStr}</p>
                                         </div>
                                     </div>
-                                    <div class="text-right">
+                                    <div class="text-right shrink-0">
                                         <div class="text-sm font-black text-emerald-600 font-mono">PKR ${b.amount}</div>
                                         <div class="flex items-center gap-1 justify-end mt-0.5">
                                             <span class="text-[9px] text-slate-400 font-mono" id="captain-pending-bid-secs-${b.id}">${secs}s</span>
                                         </div>
                                         <div class="flex items-center gap-1.5 mt-1 justify-end">
-                                            <button onclick="acceptPassengerSeatBid('${t.id}', '${b.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shadow cursor-pointer">
+                                            <button onclick="acceptPassengerSeatBid('${t.id}', '${b.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs whitespace-nowrap transition active:scale-95 shadow cursor-pointer">
                                                 Accept Bid
                                             </button>
-                                            <button onclick="declinePassengerSeatBid('${t.id}', '${b.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2.5 py-1 rounded-xl text-xs transition active:scale-95 cursor-pointer">
+                                            <button onclick="declinePassengerSeatBid('${t.id}', '${b.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2.5 py-1 rounded-xl text-xs whitespace-nowrap transition active:scale-95 cursor-pointer">
                                                 Decline
                                             </button>
                                         </div>
@@ -3603,25 +3615,25 @@
                 }
                 return `
                 <div class="p-3.5 border border-slate-200 rounded-2xl shadow-sm overflow-hidden" style="background:#f8fafc;">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center space-x-3">
-                            <img src="${b.captain_avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80'}" class="w-10 h-10 rounded-full border-2 border-emerald-400 object-cover">
-                            <div>
-                                <h4 class="text-xs font-bold text-slate-900">${b.captain_name} <span class="text-amber-500 text-[10px]">★ ${b.rating}</span></h4>
-                                <p class="text-[10px] text-slate-500">${b.vehicle}</p>
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center space-x-2.5 min-w-0 flex-1">
+                            <img src="${b.captain_avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80'}" class="w-10 h-10 rounded-full border-2 border-emerald-400 object-cover shrink-0">
+                            <div class="min-w-0">
+                                <h4 class="text-xs font-bold text-slate-900 truncate">${b.captain_name} <span class="text-amber-500 text-[10px]">★ ${b.rating}</span></h4>
+                                <p class="text-[10px] text-slate-500 truncate">${b.vehicle}</p>
                                 <p class="text-[9px] text-slate-400 font-mono">${timeStr}</p>
                             </div>
                         </div>
-                        <div class="text-right">
-                            <div class="text-sm font-black text-emerald-600">PKR ${b.amount}</div>
+                        <div class="text-right shrink-0">
+                            <div class="text-sm font-black text-emerald-600 font-mono">PKR ${b.amount}</div>
                             <div class="flex items-center gap-1 justify-end mt-0.5">
                                 <span class="text-[9px] text-slate-400 font-mono" id="pass-bid-secs-${b.id}">${secs}s</span>
                             </div>
                             <div class="flex items-center gap-1.5 mt-1 justify-end">
-                                <button onclick="acceptBid('${activeRide.id}', '${b.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shadow cursor-pointer">
+                                <button onclick="acceptBid('${activeRide.id}', '${b.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs whitespace-nowrap transition active:scale-95 shadow cursor-pointer">
                                     Accept Bid
                                 </button>
-                                <button onclick="declineCaptainBid('${activeRide.id}', '${b.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2.5 py-1 rounded-xl text-xs transition active:scale-95 cursor-pointer">
+                                <button onclick="declineCaptainBid('${activeRide.id}', '${b.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2.5 py-1 rounded-xl text-xs whitespace-nowrap transition active:scale-95 cursor-pointer">
                                     Decline
                                 </button>
                             </div>
@@ -3651,6 +3663,18 @@
 
         function getCaptainBidState(rideId) {
             const key = `captainBid_${rideId}`;
+            // If ride exists and has no matching bid from current captain, auto-clear session
+            if (ridesState[rideId] && currentUser) {
+                const bids = ridesState[rideId].bids || [];
+                const hasMyActiveBid = bids.some(b =>
+                    (currentUser.id && b.captain_id === currentUser.id) ||
+                    (currentUser.phone && b.phone && String(b.phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, ''))
+                );
+                if (!hasMyActiveBid && bids.length === 0) {
+                    sessionStorage.removeItem(key);
+                    return null;
+                }
+            }
             const raw = sessionStorage.getItem(key);
             if (!raw) return null;
             try {
