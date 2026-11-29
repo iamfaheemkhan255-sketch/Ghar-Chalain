@@ -169,13 +169,15 @@ class MarketplaceStore:
             "proposed_fare": int(offer),
             "vehicle_category": req.vehicle_category,
             "passenger_seats": req.passenger_seats,
+            "ride_type": getattr(req, "ride_type", "SHARED") or "SHARED",
+            "departure_time": getattr(req, "departure_time", "Today @ 5:00 PM") or "Today @ 5:00 PM",
             "distance_km": dist_km,
             "estimated_duration_mins": est_duration,
             "status": RideStatus.OPEN.value,
             "bids": [],
             "accepted_bid": None,
             "created_at": time.strftime("%H:%M:%S"),
-            "notes": req.notes or ""
+            "notes": req.notes or f"{getattr(req, 'ride_type', 'SHARED')} • {req.passenger_seats} seat(s) • {getattr(req, 'departure_time', 'Today @ 5:00 PM')}"
         }
         self.rides[ride_id] = ride_dict
         save_ride(ride_dict)

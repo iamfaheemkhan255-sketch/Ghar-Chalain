@@ -134,6 +134,8 @@ class CreateRideRequest(BaseModel):
     proposed_fare: Optional[int] = None
     vehicle_category: str = "COMFORT"
     passenger_seats: int = 1
+    ride_type: Optional[str] = "SHARED"
+    departure_time: Optional[str] = None
     notes: Optional[str] = None
 
 class CreateCaptainTripRequest(BaseModel):
