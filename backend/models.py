@@ -63,6 +63,15 @@ class SwitchRoleRequest(BaseModel):
     plate_number: Optional[str] = None
     cnic: Optional[str] = None
 
+class CreateTripBookingRequest(BaseModel):
+    passenger_id: Optional[str] = None
+    passenger_name: str = "Passenger"
+    passenger_phone: str = "+92 300 1234567"
+    passenger_avatar: Optional[str] = None
+    seats: int = 1
+    amount: int
+
+
 
 class LoginRequest(BaseModel):
     phone: Optional[str] = None

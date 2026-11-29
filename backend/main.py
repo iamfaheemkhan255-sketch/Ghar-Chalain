@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from backend.models import (
     CreateRideRequest, CreateCaptainTripRequest, SignupRequest, LoginRequest, LoginCheckRequest,
     CreateBidRequest, AcceptBidRequest, SendOtpRequest, VerifyOtpRequest, AdminLoginRequest,
-    SwitchRoleRequest
+    SwitchRoleRequest, CreateTripBookingRequest
 )
 from backend.database import (
     hash_password, verify_password, create_user_in_db, update_user_in_db,
@@ -355,6 +355,65 @@ async def cancel_captain_trip(trip_id: str):
         "trip_id": trip_id
     })
     return {"status": "success", "message": f"Captain route {trip_id} cancelled successfully"}
+
+@app.post("/api/captain-trips/{trip_id}/book")
+async def book_captain_trip_seat(trip_id: str, req: CreateTripBookingRequest):
+    trip = store.captain_trips.get(trip_id)
+    if not trip:
+        raise HTTPException(status_code=404, detail="Captain route not found")
+    
+    booking = store.add_trip_booking(
+        trip_id=trip_id,
+        passenger_id=req.passenger_id,
+        passenger_name=req.passenger_name,
+        passenger_phone=req.passenger_phone,
+        passenger_avatar=req.passenger_avatar,
+        seats=req.seats,
+        amount=req.amount
+    )
+    if not booking:
+        raise HTTPException(status_code=400, detail="Failed to create seat booking")
+    
+    log_audit_event("TRIP_BOOKING_CREATED", req.passenger_id, trip_id, f"Seat bid from {req.passenger_name} ({req.seats} seats @ PKR {req.amount})")
+    
+    await manager.broadcast({
+        "type": "NEW_TRIP_BOOKING",
+        "trip_id": trip_id,
+        "trip": store.captain_trips.get(trip_id),
+        "booking": booking
+    })
+    return {"status": "success", "booking": booking, "trip": store.captain_trips.get(trip_id)}
+
+@app.post("/api/captain-trips/{trip_id}/bookings/{booking_id}/accept")
+async def accept_trip_booking(trip_id: str, booking_id: str):
+    res = store.accept_trip_booking(trip_id, booking_id)
+    if not res:
+        raise HTTPException(status_code=404, detail="Booking or route not found")
+    
+    log_audit_event("TRIP_BOOKING_ACCEPTED", None, trip_id, f"Booking {booking_id} accepted")
+    
+    await manager.broadcast({
+        "type": "TRIP_BOOKING_ACCEPTED",
+        "trip_id": trip_id,
+        "trip": res["trip"],
+        "booking": res["booking"]
+    })
+    return {"status": "success", "booking": res["booking"], "trip": res["trip"]}
+
+@app.post("/api/captain-trips/{trip_id}/bookings/{booking_id}/decline")
+async def decline_trip_booking(trip_id: str, booking_id: str):
+    res = store.decline_trip_booking(trip_id, booking_id)
+    if not res:
+        raise HTTPException(status_code=404, detail="Booking or route not found")
+    
+    await manager.broadcast({
+        "type": "TRIP_BOOKING_DECLINED",
+        "trip_id": trip_id,
+        "trip": res["trip"],
+        "booking": res["booking"]
+    })
+    return {"status": "success", "booking": res["booking"], "trip": res["trip"]}
+
 
 @app.post("/api/rides/{ride_id}/bid")
 async def submit_bid(ride_id: str, req: CreateBidRequest):

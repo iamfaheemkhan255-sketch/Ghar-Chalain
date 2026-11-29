@@ -221,6 +221,22 @@ def init_db():
     );
     """)
 
+    # Table: trip_bookings (Passenger seat reservations and counter-bids on Captain routes)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS trip_bookings (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL,
+        passenger_id TEXT,
+        passenger_name TEXT,
+        passenger_phone TEXT,
+        passenger_avatar TEXT,
+        seats INTEGER DEFAULT 1,
+        amount INTEGER NOT NULL,
+        status TEXT DEFAULT 'PENDING',
+        timestamp TEXT
+    );
+    """)
+
     # Safe column migrations for existing SQLite tables
     if not IS_POSTGRES:
         cursor.execute("PRAGMA table_info(users)")
@@ -339,11 +355,31 @@ def load_all_rides() -> List[dict]:
 
     return rides
 
+def save_trip_booking(booking: dict):
+    db_execute("DELETE FROM trip_bookings WHERE id = ?", (booking["id"],))
+    db_execute("""
+    INSERT INTO trip_bookings (
+        id, trip_id, passenger_id, passenger_name, passenger_phone, passenger_avatar, seats, amount, status, timestamp
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        booking["id"], booking["trip_id"], booking.get("passenger_id"),
+        booking["passenger_name"], booking["passenger_phone"], booking.get("passenger_avatar"),
+        booking.get("seats", 1), booking["amount"], booking.get("status", "PENDING"),
+        booking.get("timestamp")
+    ))
+
+def update_trip_booking_status(booking_id: str, status: str):
+    db_execute("UPDATE trip_bookings SET status = ? WHERE id = ?", (status, booking_id))
+
+def update_captain_trip_seats(trip_id: str, seats: int):
+    db_execute("UPDATE captain_trips SET available_seats = ? WHERE id = ?", (seats, trip_id))
+
 def load_all_captain_trips() -> List[dict]:
     rows = db_fetch_all("SELECT * FROM captain_trips")
     trips = []
     
     for t in rows:
+        bookings = db_fetch_all("SELECT * FROM trip_bookings WHERE trip_id = ?", (t["id"],))
         trip_dict = {
             "id": t["id"],
             "origin": {"name": t["origin_name"], "lat": t["origin_lat"], "lng": t["origin_lng"]},
@@ -358,7 +394,8 @@ def load_all_captain_trips() -> List[dict]:
             "available_seats": t["available_seats"],
             "seat_price": t["seat_price"],
             "notes": t.get("notes") or "",
-            "created_at": t["created_at"]
+            "created_at": t["created_at"],
+            "bookings": bookings
         }
         trips.append(trip_dict)
 

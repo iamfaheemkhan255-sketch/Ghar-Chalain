@@ -4,7 +4,11 @@ import random
 import logging
 from typing import Dict, List, Optional
 from backend.models import Ride, Bid, Location, RideStatus, CreateRideRequest, CreateCaptainTripRequest
-from backend.database import init_db, save_ride, save_bid, save_captain_trip, delete_captain_trip, load_all_rides, load_all_captain_trips
+from backend.database import (
+    init_db, save_ride, save_bid, save_captain_trip, delete_captain_trip,
+    load_all_rides, load_all_captain_trips, save_trip_booking,
+    update_trip_booking_status, update_captain_trip_seats
+)
 
 logger = logging.getLogger("safar.store")
 
@@ -42,6 +46,7 @@ class MarketplaceStore:
         self.ride_counter: int = 1000
         self.trip_counter: int = 3000
         self.bid_counter: int = 5000
+        self.booking_counter: int = 7000
         self.simulator_active: bool = False
         self.load_from_database()
 
@@ -60,6 +65,7 @@ class MarketplaceStore:
         saved_trips = load_all_captain_trips()
         if saved_trips:
             for t in saved_trips:
+                t.setdefault("bookings", [])
                 self.captain_trips[t["id"]] = t
                 try:
                     tnum = int(t["id"].split("-")[1])
@@ -67,6 +73,13 @@ class MarketplaceStore:
                         self.trip_counter = tnum
                 except Exception:
                     pass
+                for b in t.get("bookings", []):
+                    try:
+                        bnum = int(b["id"].split("-")[1])
+                        if bnum > self.booking_counter:
+                            self.booking_counter = bnum
+                    except Exception:
+                        pass
 
     def get_all_rides(self) -> List[dict]:
         return list(self.rides.values())
@@ -156,7 +169,8 @@ class MarketplaceStore:
             "available_seats": req.available_seats,
             "seat_price": req.seat_price,
             "notes": req.notes or "",
-            "created_at": time.strftime("%H:%M:%S")
+            "created_at": time.strftime("%H:%M:%S"),
+            "bookings": []
         }
         self.captain_trips[trip_id] = trip_dict
         save_captain_trip(trip_dict)
@@ -230,6 +244,56 @@ class MarketplaceStore:
             delete_captain_trip(trip_id)
             return True
         return False
+
+    def add_trip_booking(self, trip_id: str, passenger_id: Optional[str], passenger_name: str, passenger_phone: str, passenger_avatar: Optional[str], seats: int, amount: int) -> Optional[dict]:
+        if trip_id not in self.captain_trips:
+            return None
+        trip = self.captain_trips[trip_id]
+        if "bookings" not in trip:
+            trip["bookings"] = []
+        
+        self.booking_counter += 1
+        booking = {
+            "id": f"BOOK-{self.booking_counter}",
+            "trip_id": trip_id,
+            "passenger_id": passenger_id,
+            "passenger_name": passenger_name,
+            "passenger_phone": passenger_phone,
+            "passenger_avatar": passenger_avatar or "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80",
+            "seats": seats,
+            "amount": amount,
+            "status": "PENDING",
+            "timestamp": time.strftime("%H:%M:%S")
+        }
+        trip["bookings"].append(booking)
+        save_trip_booking(booking)
+        return booking
+
+    def accept_trip_booking(self, trip_id: str, booking_id: str) -> Optional[dict]:
+        if trip_id not in self.captain_trips:
+            return None
+        trip = self.captain_trips[trip_id]
+        booking = next((b for b in trip.get("bookings", []) if b["id"] == booking_id), None)
+        if not booking:
+            return None
+        booking["status"] = "ACCEPTED"
+        update_trip_booking_status(booking_id, "ACCEPTED")
+        # Decrement available seats
+        trip["available_seats"] = max(0, trip["available_seats"] - booking.get("seats", 1))
+        update_captain_trip_seats(trip_id, trip["available_seats"])
+        save_captain_trip(trip)
+        return {"booking": booking, "trip": trip}
+
+    def decline_trip_booking(self, trip_id: str, booking_id: str) -> Optional[dict]:
+        if trip_id not in self.captain_trips:
+            return None
+        trip = self.captain_trips[trip_id]
+        booking = next((b for b in trip.get("bookings", []) if b["id"] == booking_id), None)
+        if not booking:
+            return None
+        booking["status"] = "DECLINED"
+        update_trip_booking_status(booking_id, "DECLINED")
+        return {"booking": booking, "trip": trip}
 
     def update_captain_location(self, captain_id: str, captain_name: str, lat: float, lng: float, vehicle: str):
         self.captain_locations[captain_id] = {
