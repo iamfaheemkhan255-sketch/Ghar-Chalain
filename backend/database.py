@@ -245,8 +245,23 @@ def init_db():
     );
     """)
 
-    # Safe column migrations for existing SQLite tables
-    if not IS_POSTGRES:
+    # Safe column migrations for Postgres & SQLite
+    if IS_POSTGRES:
+        for stmt in [
+            'ALTER TABLE users ADD COLUMN IF NOT EXISTS car_image TEXT',
+            'ALTER TABLE users ADD COLUMN IF NOT EXISTS cnic_image TEXT',
+            'ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER DEFAULT 0',
+            'ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified INTEGER DEFAULT 0',
+            'ALTER TABLE bids ADD COLUMN IF NOT EXISTS car_image TEXT',
+            'ALTER TABLE bids ADD COLUMN IF NOT EXISTS created_at REAL',
+            'ALTER TABLE trip_bookings ADD COLUMN IF NOT EXISTS created_at REAL',
+            'ALTER TABLE captain_trips ADD COLUMN IF NOT EXISTS car_image TEXT',
+        ]:
+            try:
+                cursor.execute(stmt)
+            except Exception:
+                pass
+    else:
         cursor.execute("PRAGMA table_info(users)")
         user_cols = [c[1] for c in cursor.fetchall()]
         if "car_image" not in user_cols:
