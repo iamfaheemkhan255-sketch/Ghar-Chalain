@@ -498,6 +498,24 @@ async def submit_bid(ride_id: str, req: CreateBidRequest):
     await manager.broadcast({**msg, "type": "BID_RECEIVED"})
     return bid
 
+@app.post("/api/rides/{ride_id}/bids/{bid_id}/decline")
+async def decline_ride_bid(ride_id: str, bid_id: str):
+    declined_bid = store.decline_bid(ride_id, bid_id)
+    if not declined_bid:
+        raise HTTPException(status_code=404, detail="Bid not found")
+    
+    ride = store.get_ride(ride_id)
+    msg = {
+        "type": "BID_DECLINED",
+        "ride_id": ride_id,
+        "bid_id": bid_id,
+        "bid": declined_bid,
+        "ride": ride
+    }
+    await manager.broadcast(msg)
+    return {"status": "success", "message": "Bid declined", "bid": declined_bid}
+
+
 @app.post("/api/rides/{ride_id}/accept")
 @app.post("/api/rides/{ride_id}/accept-bid")
 async def accept_bid(ride_id: str, background_tasks: BackgroundTasks, req: Optional[AcceptBidRequest] = None, bid_id: Optional[str] = None):

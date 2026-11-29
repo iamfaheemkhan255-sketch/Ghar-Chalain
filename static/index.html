@@ -2795,6 +2795,21 @@
                 }
                 renderAll();
             }
+            else if (data.type === 'BID_DECLINED') {
+                sessionStorage.removeItem(`captainBid_${data.ride_id}`);
+                if (ridesState[data.ride_id]) {
+                    if (data.ride) {
+                        ridesState[data.ride_id] = data.ride;
+                    } else if (ridesState[data.ride_id].bids) {
+                        ridesState[data.ride_id].bids = ridesState[data.ride_id].bids.filter(b => b.id !== data.bid_id);
+                    }
+                }
+                if (currentRole === 'CAPTAIN') {
+                    showToast('Your counter-bid was declined by passenger.', 'fa-ban');
+                    renderCaptainFeed();
+                }
+                renderPassengerBids();
+            }
             else if (data.type === 'BID_ACCEPTED') {
                 ridesState[data.ride_id] = data.ride;
                 const isMyRide = (activeRideId === data.ride_id) || (currentUser && (
@@ -2874,14 +2889,16 @@
             }
             else if (data.type === 'TRIP_BOOKING_DECLINED') {
                 if (data.trip) captainTripsState[data.trip_id] = data.trip;
+                sessionStorage.removeItem(`passengerTripBid_${data.trip_id}`);
                 const isMyBooking = currentUser && (
-                    (currentUser.id && data.booking.passenger_id === currentUser.id) ||
-                    (currentUser.phone && data.booking.passenger_phone && String(data.booking.passenger_phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, ''))
+                    (currentUser.id && data.booking && data.booking.passenger_id === currentUser.id) ||
+                    (currentUser.phone && data.booking && data.booking.passenger_phone && String(data.booking.passenger_phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, ''))
                 );
                 if (isMyBooking) {
                     showToast(`Seat bid was declined by Captain.`, 'fa-times-circle');
                 }
-                renderAll();
+                renderCaptainTrips();
+                renderCaptainOwnRoutes();
             }
         }
 
@@ -3128,6 +3145,24 @@
                 renderCaptainFeed();
             } catch (e) {
                 showToast("Failed to submit bid: " + (e.message || e), "fa-exclamation-circle");
+            }
+        }
+
+        async function declineCaptainBid(rideId, bidId) {
+            try {
+                const res = await fetch(`/api/rides/${rideId}/bids/${bidId}/decline`, { method: 'POST' });
+                if (res.ok) {
+                    showToast('Counter-bid declined.', 'fa-times');
+                    if (ridesState[rideId] && ridesState[rideId].bids) {
+                        ridesState[rideId].bids = ridesState[rideId].bids.filter(b => b.id !== bidId);
+                    }
+                    renderPassengerBids();
+                } else {
+                    const err = await res.json();
+                    showToast(err.detail || 'Could not decline bid', 'fa-exclamation-circle');
+                }
+            } catch(e) {
+                showToast('Error declining bid', 'fa-exclamation-circle');
             }
         }
 
@@ -3540,7 +3575,6 @@
                 return;
             }
 
-            // badge will be updated after activeBids is computed below
             const origName = activeRide.origin?.name || activeRide.pickup?.name || 'Origin';
             const destName = activeRide.destination?.name || 'Destination';
             const fare = activeRide.proposed_fare || activeRide.passenger_offer || 0;
@@ -3553,6 +3587,7 @@
                     : new Date(b.created_at).getTime();
                 return (now - created) / 1000 < BID_EXPIRY_SECONDS;
             });
+            badge.innerText = `${activeBids.length} Bids`;
 
             const bidsHtml = activeBids.map(b => {
                 const timeStr = b.timestamp ? (b.timestamp.includes('T') ? b.timestamp.split('T')[1].split('.')[0] : b.timestamp) : '';
@@ -3582,9 +3617,14 @@
                             <div class="flex items-center gap-1 justify-end mt-0.5">
                                 <span class="text-[9px] text-slate-400 font-mono" id="pass-bid-secs-${b.id}">${secs}s</span>
                             </div>
-                            <button onclick="acceptBid('${activeRide.id}', '${b.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs mt-1 transition active:scale-95 shadow cursor-pointer">
-                                Accept Bid
-                            </button>
+                            <div class="flex items-center gap-1.5 mt-1 justify-end">
+                                <button onclick="acceptBid('${activeRide.id}', '${b.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shadow cursor-pointer">
+                                    Accept Bid
+                                </button>
+                                <button onclick="declineCaptainBid('${activeRide.id}', '${b.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2.5 py-1 rounded-xl text-xs transition active:scale-95 cursor-pointer">
+                                    Decline
+                                </button>
+                            </div>
                         </div>
                     </div>
                     <div class="relative h-0.5 bg-slate-200 rounded-full overflow-hidden mt-2">

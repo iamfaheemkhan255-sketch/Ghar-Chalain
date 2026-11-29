@@ -250,6 +250,27 @@ class MarketplaceStore:
         save_ride(self.rides[ride_id])
         return bid_dict
 
+    def decline_bid(self, ride_id: str, bid_id: str) -> Optional[dict]:
+        if ride_id not in self.rides:
+            return None
+        ride = self.rides[ride_id]
+        removed_bid = None
+        new_bids = []
+        for b in ride.get("bids", []):
+            if b.get("id") == bid_id:
+                removed_bid = b
+            else:
+                new_bids.append(b)
+        ride["bids"] = new_bids
+        if not new_bids and ride.get("status") == RideStatus.BIDDING.value:
+            ride["status"] = RideStatus.OPEN.value
+        save_ride(ride)
+        try:
+            db_execute("DELETE FROM bids WHERE id = ?", (bid_id,))
+        except Exception:
+            pass
+        return removed_bid
+
     def accept_bid(self, ride_id: str, bid_id: str) -> Optional[dict]:
         if ride_id not in self.rides:
             return None
