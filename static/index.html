@@ -1112,9 +1112,10 @@
                             <span>Post Ride & Bids</span>
                         </button>
                         <button id="nav-PASSENGER-ROUTES" onclick="switchAppTab('PASSENGER-ROUTES')"
-                            class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap">
+                            class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap relative">
                             <i class="fas fa-car-side text-xs"></i>
                             <span>Captain Routes</span>
+                            <span id="badge-unread-routes" class="hidden w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white animate-pulse"></span>
                         </button>
                     </div>
 
@@ -1126,9 +1127,10 @@
                             <span>Post Route</span>
                         </button>
                         <button id="nav-CAPTAIN-FEED" onclick="switchAppTab('CAPTAIN-FEED')"
-                            class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap">
+                            class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap relative">
                             <i class="fas fa-radar text-xs"></i>
                             <span>Ride Requests</span>
+                            <span id="badge-unread-rides" class="hidden w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white animate-pulse"></span>
                         </button>
                     </div>
 
@@ -1983,9 +1985,10 @@
             <span class="text-[9px] font-bold">Post/Book</span>
         </button>
         <button onclick="switchAppTab(currentRole === 'CAPTAIN' ? 'CAPTAIN-FEED' : 'PASSENGER-ROUTES')" id="bnav-tab-2"
-            class="flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95">
+            class="relative flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95">
             <i class="fas fa-car-side text-base"></i>
             <span class="text-[9px] font-bold">Routes</span>
+            <span id="bnav-badge-unread" class="hidden absolute top-0 right-3 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-slate-900 animate-pulse"></span>
         </button>
         <button onclick="toggleMobileDrawer(true)"
             class="flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95">
@@ -2771,6 +2774,15 @@
                 ridesState[data.ride.id] = data.ride;
                 if (currentRole === 'CAPTAIN') {
                     playChimeNewRide();
+                    if (activeTab !== 'CAPTAIN-FEED') {
+                        const dot = document.getElementById('badge-unread-rides');
+                        if (dot) dot.classList.remove('hidden');
+                        const bDot = document.getElementById('bnav-badge-unread');
+                        if (bDot) {
+                            bDot.className = 'absolute top-0 right-3 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-slate-900 animate-pulse';
+                            bDot.classList.remove('hidden');
+                        }
+                    }
                 }
                 renderAll();
             }
@@ -2837,9 +2849,32 @@
             }
             else if (data.type === 'NEW_CAPTAIN_TRIP' || data.type === 'CAPTAIN_TRIP_CREATED') {
                 captainTripsState[data.trip.id] = data.trip;
+                if (currentRole === 'PASSENGER') {
+                    if (activeTab !== 'PASSENGER-ROUTES') {
+                        const dot = document.getElementById('badge-unread-routes');
+                        if (dot) dot.classList.remove('hidden');
+                        const bDot = document.getElementById('bnav-badge-unread');
+                        if (bDot) {
+                            bDot.className = 'absolute top-0 right-3 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-slate-900 animate-pulse';
+                            bDot.classList.remove('hidden');
+                        }
+                    }
+                }
                 renderAll();
             }
             else if (data.type === 'RIDE_CANCELLED') {
+                const hadLocalBid = !!sessionStorage.getItem(`captainBid_${data.ride_id}`);
+                const hadMyBid = hadLocalBid || (currentUser && ridesState[data.ride_id] && (
+                    (ridesState[data.ride_id].bids || []).some(b =>
+                        (currentUser.id && b.captain_id === currentUser.id) ||
+                        (currentUser.phone && b.phone && String(b.phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, ''))
+                    ) ||
+                    (ridesState[data.ride_id].accepted_bid && (
+                        ridesState[data.ride_id].accepted_bid.phone === currentUser.phone ||
+                        ridesState[data.ride_id].accepted_bid.captain_name === currentUser.name
+                    ))
+                ));
+
                 if (ridesState[data.ride_id]) {
                     ridesState[data.ride_id].status = 'CANCELLED';
                 }
@@ -2847,7 +2882,11 @@
                     activeRideId = null;
                     closeTrackingModal();
                 }
-                showToast(`Ride ${data.ride_id} was cancelled`, 'fa-ban');
+                // Only show toast if captain had an active counter-bid/connection on this ride
+                if (hadMyBid) {
+                    sessionStorage.removeItem(`captainBid_${data.ride_id}`);
+                    showToast(`Ride ${data.ride_id} was cancelled by passenger`, 'fa-ban');
+                }
                 renderAll();
             }
             else if (data.type === 'CAPTAIN_TRIP_CANCELLED') {
@@ -5126,8 +5165,20 @@
             const targetPage = document.getElementById(`tab-${tabId}`);
             if (targetPage) targetPage.classList.remove('hidden');
 
-            // Refresh live data whenever captain switches to Ride Requests tab
-            if (tabId === 'CAPTAIN-FEED' || tabId === 'CAPTAIN-POST') {
+            // Clear unread badge when user opens the tab
+            if (tabId === 'CAPTAIN-FEED') {
+                const dot = document.getElementById('badge-unread-rides');
+                if (dot) dot.classList.add('hidden');
+                const bDot = document.getElementById('bnav-badge-unread');
+                if (bDot) bDot.classList.add('hidden');
+                refreshLiveData();
+            } else if (tabId === 'PASSENGER-ROUTES') {
+                const dot = document.getElementById('badge-unread-routes');
+                if (dot) dot.classList.add('hidden');
+                const bDot = document.getElementById('bnav-badge-unread');
+                if (bDot) bDot.classList.add('hidden');
+                refreshLiveData();
+            } else if (tabId === 'CAPTAIN-POST') {
                 refreshLiveData();
             }
 
