@@ -1192,15 +1192,33 @@
                             <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
                                 <div>
                                     <h3 class="font-display font-bold text-sm text-slate-100 flex items-center gap-2">
-                                        <i class="fas fa-calendar-check text-teal-400"></i> Your Published Routes
+                                        <i class="fas fa-hand-holding-usd text-amber-400"></i> Live Passenger Counter-Bids
                                     </h3>
-                                    <p class="text-[11px] text-slate-400">Routes you have published for passengers to book</p>
+                                    <p class="text-[11px] text-slate-400">Real-time bids submitted by passengers on your routes</p>
                                 </div>
-                                <span id="captainOwnRoutesCount" class="text-xs bg-slate-900 text-amber-400 border border-slate-800 px-3 py-1 rounded-full font-mono font-bold">0 Routes</span>
+                                <div class="flex items-center gap-2">
+                                    <span id="captainOwnRoutesCount" class="text-xs bg-slate-900 text-amber-400 border border-slate-800 px-3 py-1 rounded-full font-mono font-bold">0 Routes</span>
+                                    <button onclick="openCaptainRoutesModal()" title="Expand all routes & bids" class="text-slate-400 hover:text-white transition text-sm px-2 py-1 rounded-lg hover:bg-slate-800 cursor-pointer">
+                                        <i class="fas fa-expand-alt"></i>
+                                    </button>
+                                </div>
                             </div>
                             <div id="captainOwnRoutesList" class="space-y-3 overflow-y-auto flex-1 min-h-0 pr-1">
                                 <!-- Populated dynamically -->
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- CAPTAIN ROUTES FULLSCREEN MODAL -->
+                    <div id="captainRoutesModal" class="fixed inset-0 z-50 items-center justify-center bg-black/70 backdrop-blur-sm p-4" style="display:none;">
+                        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl flex flex-col mx-auto" style="max-height:90vh;">
+                            <div class="flex items-center justify-between p-4 border-b border-slate-800 shrink-0">
+                                <h3 class="font-display font-bold text-sm text-slate-100 flex items-center gap-2">
+                                    <i class="fas fa-hand-holding-usd text-amber-400"></i> Live Passenger Counter-Bids
+                                </h3>
+                                <button onclick="closeCaptainRoutesModal()" class="text-slate-400 hover:text-white text-lg cursor-pointer px-2"><i class="fas fa-times"></i></button>
+                            </div>
+                            <div id="captainRoutesModalList" class="overflow-y-auto flex-1 p-4 space-y-3"></div>
                         </div>
                     </div>
 
@@ -2478,6 +2496,16 @@
                 return;
             }
 
+            // Enforce 1 active ride request at a time
+            const existingActiveRide = Object.values(ridesState).find(r => 
+                isUserRideOwner(r, currentUser) && 
+                r.status !== 'CANCELLED' && r.status !== 'COMPLETED'
+            );
+            if (existingActiveRide) {
+                alert(`You already have an active ride request (${existingActiveRide.id}). Cancel it before posting a new one.`);
+                return;
+            }
+
             try {
                 const res = await fetch('/api/rides', {
                     method: 'POST',
@@ -2603,8 +2631,20 @@
                 return;
             }
 
+            // Enforce 1 active published route at a time
+            const existingActiveTrip = Object.values(captainTripsState).find(t => {
+                if (!currentUser) return false;
+                const phoneMatch = currentUser.phone && t.phone && String(t.phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '');
+                const nameMatch = currentUser.name && t.captain_name && t.captain_name.trim().toLowerCase() === currentUser.name.trim().toLowerCase();
+                return (phoneMatch || nameMatch) && t.status !== 'CANCELLED' && t.status !== 'COMPLETED';
+            });
+            if (existingActiveTrip) {
+                alert(`You already have an active published route (${existingActiveTrip.id}). Cancel it before publishing a new one.`);
+                return;
+            }
+
             try {
-                await fetch('/api/captain-trips', {
+                const res = await fetch('/api/captain-trips', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -2615,9 +2655,15 @@
                         departure_time: t,
                         vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : "Car",
                         rating: (currentUser && currentUser.rating) ? currentUser.rating : 5.0,
-                        available_seats: 3
+                        available_seats: 3,
+                        phone: currentUser.phone || "+92 300 1234567"
                     })
                 });
+                if (!res.ok) {
+                    const err = await res.json();
+                    alert(err.detail || 'Could not post route');
+                    return;
+                }
                 showToast("Scheduled Driving Route Published!", 'fa-check-circle');
                 renderCaptainOwnRoutes();
             } catch(e) {
@@ -2743,6 +2789,11 @@
                 return;
             }
 
+            const capModal = document.getElementById('captainRoutesModal');
+            if (capModal && capModal.style.display === 'flex') {
+                const modalList = document.getElementById('captainRoutesModalList');
+                if (modalList) setTimeout(() => { modalList.innerHTML = container.innerHTML; }, 50);
+            }
             container.innerHTML = trips.map(t => {
                 const bookings = t.bookings || [];
                 const pendingBids = bookings.filter(b => b.status === 'PENDING');
@@ -4095,6 +4146,22 @@
         document.getElementById('bidsModal').addEventListener('click', function(e) {
             if (e.target === this) closeBidsModal();
         });
+
+        function openCaptainRoutesModal() {
+            const src = document.getElementById('captainOwnRoutesList');
+            const dest = document.getElementById('captainRoutesModalList');
+            if (src && dest) dest.innerHTML = src.innerHTML;
+            document.getElementById('captainRoutesModal').style.display = 'flex';
+        }
+        function closeCaptainRoutesModal() {
+            document.getElementById('captainRoutesModal').style.display = 'none';
+        }
+        const capModalEl = document.getElementById('captainRoutesModal');
+        if (capModalEl) {
+            capModalEl.addEventListener('click', function(e) {
+                if (e.target === this) closeCaptainRoutesModal();
+            });
+        }
 
         function updateAcceptLabel(tripId, pricePerSeat) {
             const countEl = document.getElementById(`seatCountInput-${tripId}`);

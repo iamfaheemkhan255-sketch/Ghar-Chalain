@@ -301,6 +301,15 @@ def get_captain_trips():
 
 @app.post("/api/captain-trips")
 async def create_captain_trip(req: CreateCaptainTripRequest):
+    c_phone = "".join(filter(str.isdigit, req.phone or ""))
+    c_name = (req.captain_name or "").strip().lower()
+    for t in store.captain_trips.values():
+        if t.get("status") not in ["CANCELLED", "COMPLETED"]:
+            t_phone = "".join(filter(str.isdigit, t.get("phone") or ""))
+            t_name = (t.get("captain_name") or "").strip().lower()
+            if (c_phone and t_phone and c_phone == t_phone) or (c_name and t_name and c_name == t_name):
+                raise HTTPException(status_code=400, detail=f"You already have an active published route ({t['id']}). Cancel it before publishing a new one.")
+
     trip = store.create_captain_trip(req)
     await manager.broadcast({
         "type": "NEW_CAPTAIN_TRIP",
@@ -314,6 +323,15 @@ async def create_captain_trip(req: CreateCaptainTripRequest):
 
 @app.post("/api/rides")
 async def create_ride(req: CreateRideRequest, background_tasks: BackgroundTasks):
+    clean_p = "".join(filter(str.isdigit, req.passenger_phone or ""))
+    p_id = str(req.passenger_id) if req.passenger_id else None
+    for r in store.rides.values():
+        if r.get("status") not in ["CANCELLED", "COMPLETED", "EXPIRED"]:
+            r_phone = "".join(filter(str.isdigit, r.get("passenger_phone") or ""))
+            r_id = str(r.get("passenger_id") or "")
+            if (clean_p and r_phone and clean_p == r_phone) or (p_id and r_id and p_id == r_id):
+                raise HTTPException(status_code=400, detail=f"You already have an active ride request ({r['id']}). Cancel it before posting a new one.")
+
     ride = store.create_ride(req)
     log_audit_event("RIDE_CREATED", None, ride["id"], f"From {ride['pickup']['name']} to {ride['destination']['name']} for PKR {ride['passenger_offer']}")
     await manager.broadcast({
