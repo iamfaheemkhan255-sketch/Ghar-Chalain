@@ -1427,22 +1427,16 @@
                             <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
                                 <div>
                                     <h3 class="font-display font-bold text-sm text-slate-100 flex items-center gap-2">
-                                        <i class="fas fa-calendar-check text-teal-400"></i> Your Published Routes
+                                        
                                         <i class="fas fa-hand-holding-usd text-amber-400"></i> Live Passenger
                                         Counter-Bids
                                     </h3>
-                                    <p class="text-[11px] text-slate-400">Routes you have published for passengers to
-                                        book</p>
                                     <p class="text-[11px] text-slate-400">Real-time bids submitted by passengers on your
                                         routes</p>
                                 </div>
-                                <span id="captainOwnRoutesCount"
-                                    class="text-xs bg-slate-900 text-amber-400 border border-slate-800 px-3 py-1 rounded-full font-mono font-bold">0
-                                    Routes</span>
                                 <div class="flex items-center gap-2">
                                     <span id="captainOwnRoutesCount"
-                                        class="text-xs bg-slate-900 text-amber-400 border border-slate-800 px-3 py-1 rounded-full font-mono font-bold">0
-                                        Routes</span>
+                                        class="text-xs bg-slate-900 text-amber-400 border border-slate-800 px-3 py-1 rounded-full font-mono font-bold">0 Bids</span>
                                     <button onclick="openCaptainRoutesModal()" title="Expand all routes & bids"
                                         class="text-slate-400 hover:text-white transition text-sm px-2 py-1 rounded-lg hover:bg-slate-800 cursor-pointer">
                                         <i class="fas fa-expand-alt"></i>
@@ -3310,7 +3304,8 @@
                 return false;
             });
 
-            countBadge.innerText = `${trips.length} Routes`;
+            const totalBids = trips.reduce((sum, t) => sum + ((t.bookings || []).filter(b => b.status === 'PENDING').length), 0);
+            countBadge.innerText = `${totalBids} Bids`;
 
             if (!trips || trips.length === 0) {
                 container.innerHTML = `
@@ -3567,11 +3562,9 @@
 
         function renderCaptainFeed() {
             const container = document.getElementById('captainFeedList');
-            // Filter: only active rides, exclude own passenger rides
+            // Filter: only active rides (SEARCHING, OPEN, BIDDING)
             const rides = Object.values(ridesState).filter(r => {
                 if (r.status !== 'SEARCHING' && r.status !== 'OPEN' && r.status !== 'BIDDING') return false;
-                // Don't show captain their own passenger ride request
-                if (currentUser && isUserRideOwner(r, currentUser)) return false;
                 return true;
             });
 
@@ -3595,7 +3588,7 @@
                         <div>
                             <div class="flex items-center justify-between border-b border-slate-900 pb-2">
                                 <span class="text-xs text-amber-400 font-mono font-bold">${r.id}</span>
-                                <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-800/50 font-semibold">${r.vehicle_category}</span>
+                                <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-800/50 font-semibold">${r.vehicle_category}${currentUser && isUserRideOwner(r, currentUser) ? ' • YOUR POST' : ''}</span>
                             </div>
                             <div class="mt-2 space-y-0.5">
                                 <h4 class="text-sm font-bold text-white">${origName} ➔ ${destName}</h4>
@@ -3621,7 +3614,7 @@
                     <div>
                         <div class="flex items-center justify-between border-b border-slate-900 pb-2">
                             <span class="text-xs text-amber-400 font-mono font-bold">${r.id}</span>
-                            <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-800/50 font-semibold">${r.vehicle_category}</span>
+                            <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-800/50 font-semibold">${r.vehicle_category}${currentUser && isUserRideOwner(r, currentUser) ? ' • YOUR POST' : ''}</span>
                         </div>
                         <div class="mt-2 space-y-0.5">
                             <h4 class="text-sm font-bold text-white">${origName} ➔ ${destName}</h4>
@@ -4998,7 +4991,7 @@
             if (targetPage) targetPage.classList.remove('hidden');
 
             // Refresh live data whenever captain switches to Ride Requests tab
-            if (tabId === 'CAPTAIN_RIDE_REQUESTS' || tabId === 'CAPTAIN_BIDS') {
+            if (tabId === 'CAPTAIN-FEED' || tabId === 'CAPTAIN-POST') {
                 refreshLiveData();
             }
 
