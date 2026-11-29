@@ -1,3 +1,4 @@
+from backend.store import safe_created_at
 import os
 import time
 import sqlite3
@@ -336,6 +337,8 @@ def load_all_rides() -> List[dict]:
     
     for r in rows:
         bids = db_fetch_all("SELECT * FROM bids WHERE ride_id = ?", (r["id"],))
+        for b in bids:
+            b["created_at"] = safe_created_at(b.get("created_at"))
         accepted_bid = json.loads(r["accepted_bid_json"]) if r.get("accepted_bid_json") else None
         
         pickup_obj = {"name": r["pickup_name"], "lat": r["pickup_lat"], "lng": r["pickup_lng"]}
@@ -387,6 +390,8 @@ def load_all_captain_trips() -> List[dict]:
     
     for t in rows:
         bookings = db_fetch_all("SELECT * FROM trip_bookings WHERE trip_id = ?", (t["id"],))
+        for b in bookings:
+            b["created_at"] = safe_created_at(b.get("created_at"))
         trip_dict = {
             "id": t["id"],
             "origin": {"name": t["origin_name"], "lat": t["origin_lat"], "lng": t["origin_lng"]},

@@ -914,7 +914,7 @@
         </header>
 
         <!-- FLOATING TOAST NOTIFICATION CONTAINER -->
-        <div id="toastContainer" class="fixed top-20 right-4 z-50 pointer-events-none max-w-sm w-full space-y-2"></div>
+        <div id="toastContainer" class="fixed top-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none max-w-md w-full px-4 space-y-2"></div>
 
         <!-- MAIN WEBSITE CONTENT AREA -->
         <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-5 py-2.5 sm:py-3 space-y-2.5 pb-24 md:pb-6">
@@ -2155,7 +2155,7 @@
                     <i class="fas fa-phone-alt"></i>
                     <span>Call Captain</span>
                 </a>
-                <button onclick="alert('SOS Alert sent to Safar Emergency Team!')" class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/40 font-bold py-3 rounded-xl text-center text-xs transition flex items-center justify-center space-x-2 active:scale-95">
+                <button onclick="showToast('SOS Alert sent to Safar Emergency Team!', 'fa-shield-alt')" class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/40 font-bold py-3 rounded-xl text-center text-xs transition flex items-center justify-center space-x-2 active:scale-95">
                     <i class="fas fa-shield-alt"></i>
                     <span>SOS Emergency</span>
                 </button>
@@ -2238,14 +2238,18 @@
 
         function showToast(msg, icon = 'fa-info-circle') {
             const container = document.getElementById('toastContainer');
+            if (!container) return;
             const toast = document.createElement('div');
-            toast.className = 'glass-card p-4 text-xs flex items-center space-x-3 text-white border-l-4 border-emerald-400 shadow-2xl animate-toast pointer-events-auto';
-            toast.innerHTML = `<i class="fas ${icon} text-emerald-400 text-base"></i><span class="font-semibold">${msg}</span>`;
+            const isWarn = icon.includes('triangle') || icon.includes('times') || icon.includes('exclamation') || icon.includes('ban');
+            const borderCol = isWarn ? 'border-amber-400 bg-slate-950/95 text-amber-200 shadow-amber-900/30' : 'border-emerald-400 bg-slate-950/95 text-white shadow-emerald-900/30';
+            const iconCol = isWarn ? 'text-amber-400' : 'text-emerald-400';
+            toast.className = `p-3.5 rounded-2xl text-xs flex items-center space-x-3 border-l-4 ${borderCol} border border-slate-700/80 shadow-2xl transition-all duration-300 transform translate-y-0 opacity-100 backdrop-blur-md pointer-events-auto`;
+            toast.innerHTML = `<i class="fas ${icon} ${iconCol} text-base shrink-0"></i><span class="font-medium leading-relaxed">${msg}</span>`;
             container.appendChild(toast);
             setTimeout(() => {
-                toast.classList.add('opacity-0', 'transition-opacity');
+                toast.classList.add('opacity-0', '-translate-y-2');
                 setTimeout(() => toast.remove(), 300);
-            }, 5000);
+            }, 3500);
         }
 
         function connectWebSocket() {
@@ -2492,7 +2496,7 @@
             const offer = parseFloat(document.getElementById('offerAmount').value);
 
             if (pickup === dest) {
-                alert("Pickup and Destination cities must be different!");
+                showToast("Pickup and Destination cities must be different!", "fa-exclamation-triangle");
                 return;
             }
 
@@ -2502,7 +2506,7 @@
                 r.status !== 'CANCELLED' && r.status !== 'COMPLETED'
             );
             if (existingActiveRide) {
-                alert(`You already have an active ride request (${existingActiveRide.id}). Cancel it before posting a new one.`);
+                showToast(`You already have an active ride request (${existingActiveRide.id}). Cancel it before posting a new one.`, "fa-exclamation-triangle");
                 return;
             }
 
@@ -2525,7 +2529,7 @@
                 showToast(`Ride Broadcasted! ID: ${data.id}`, 'fa-paper-plane');
                 renderAll();
             } catch(e) {
-                alert("Error broadcasting ride: " + e);
+                showToast("Error broadcasting ride: " + (e.message || e), "fa-exclamation-triangle");
             }
         }
 
@@ -2541,10 +2545,10 @@
                     renderAll();
                 } else {
                     const err = await res.json();
-                    alert(err.detail || 'Could not cancel ride');
+                    showToast(err.detail || 'Could not cancel ride', 'fa-exclamation-triangle');
                 }
             } catch(e) {
-                alert('Error cancelling ride: ' + e);
+                showToast('Error cancelling ride: ' + (e.message || e), 'fa-exclamation-triangle');
             }
         }
 
@@ -2564,10 +2568,10 @@
                     renderAll();
                 } else {
                     const err = await res.json();
-                    alert(err.detail || 'Could not cancel route');
+                    showToast(err.detail || 'Could not cancel route', 'fa-exclamation-triangle');
                 }
             } catch(e) {
-                alert('Error cancelling route: ' + e);
+                showToast('Error cancelling route: ' + (e.message || e), 'fa-exclamation-triangle');
             }
         }
 
@@ -2585,11 +2589,11 @@
             if (!amount || amount <= 0) return;
 
             try {
-                await fetch(`/api/rides/${rideId}/bid`, {
+                const res = await fetch(`/api/rides/${rideId}/bid`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        captain_id: currentUser ? currentUser.id : "CAP-USER",
+                        captain_id: currentUser ? (currentUser.id || currentUser.phone) : "CAP-USER",
                         captain_name: currentUser ? currentUser.name : "Captain",
                         captain_phone: (currentUser && currentUser.phone) ? currentUser.phone : "",
                         vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : "Vehicle",
@@ -2597,10 +2601,22 @@
                         amount: amount
                     })
                 });
-                const label = overrideAmount ? `Offer Accepted: PKR ${amount}` : `Counter-Bid Sent: PKR ${amount}`;
-                showToast(label, 'fa-check');
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showToast(data.detail || "Failed to submit bid", "fa-exclamation-triangle");
+                    return;
+                }
+                
+                // Track bid in captain session with server created_at
+                myCaptainBids[rideId] = {
+                    id: data.id,
+                    amount: data.amount || amount,
+                    created_at: data.created_at || (Date.now() / 1000)
+                };
+                sessionStorage.setItem('my_captain_bids', JSON.stringify(myCaptainBids));
+                renderCaptainFeed();
             } catch(e) {
-                alert("Failed to submit bid: " + e);
+                showToast("Failed to submit bid: " + (e.message || e), "fa-exclamation-triangle");
             }
         }
 
@@ -2612,7 +2628,7 @@
                     body: JSON.stringify({ bid_id: bidId })
                 });
             } catch(e) {
-                alert("Failed to accept bid: " + e);
+                showToast("Failed to accept bid: " + (e.message || e), "fa-exclamation-triangle");
             }
         }
 
@@ -2627,7 +2643,7 @@
             const t = document.getElementById('tripDepTime').value;
 
             if (o === d) {
-                alert("Departure and Destination cities must be different!");
+                showToast("Departure and Destination cities must be different!", "fa-exclamation-triangle");
                 return;
             }
 
@@ -2639,7 +2655,7 @@
                 return (phoneMatch || nameMatch) && t.status !== 'CANCELLED' && t.status !== 'COMPLETED';
             });
             if (existingActiveTrip) {
-                alert(`You already have an active published route (${existingActiveTrip.id}). Cancel it before publishing a new one.`);
+                showToast(`You already have an active published route (${existingActiveTrip.id}). Cancel it before publishing a new one.`, "fa-exclamation-triangle");
                 return;
             }
 
@@ -2661,13 +2677,13 @@
                 });
                 if (!res.ok) {
                     const err = await res.json();
-                    alert(err.detail || 'Could not post route');
+                    showToast(err.detail || 'Could not post route', 'fa-exclamation-triangle');
                     return;
                 }
                 showToast("Scheduled Driving Route Published!", 'fa-check-circle');
                 renderCaptainOwnRoutes();
             } catch(e) {
-                alert("Error posting route: " + e);
+                showToast("Error posting route: " + (e.message || e), "fa-exclamation-triangle");
             }
         }
 
@@ -2700,16 +2716,27 @@
         const BID_EXPIRY_SECONDS = 60;
         const bidCreationTimes = {};
 
+        let myCaptainBids = {};
+        try {
+            myCaptainBids = JSON.parse(sessionStorage.getItem('my_captain_bids') || '{}');
+        } catch(e) { myCaptainBids = {}; }
+
+        let myPassengerTripBids = {};
+        try {
+            myPassengerTripBids = JSON.parse(sessionStorage.getItem('my_pass_trip_bids') || '{}');
+        } catch(e) { myPassengerTripBids = {}; }
+
         function getBidRemainingSeconds(b) {
-            if (!b || !b.id) return 0;
+            if (!b) return 0;
             let created = b.created_at;
-            if (!created) {
-                if (!bidCreationTimes[b.id]) {
+            if (!created || isNaN(Number(created))) {
+                if (b.id && !bidCreationTimes[b.id]) {
                     bidCreationTimes[b.id] = Date.now() / 1000;
                 }
-                created = bidCreationTimes[b.id];
+                created = b.id ? bidCreationTimes[b.id] : (Date.now() / 1000);
             } else {
-                bidCreationTimes[b.id] = created;
+                created = Number(created);
+                if (b.id) bidCreationTimes[b.id] = created;
             }
             const now = Date.now() / 1000;
             return Math.max(0, BID_EXPIRY_SECONDS - (now - created));
@@ -2737,13 +2764,24 @@
             }
 
             container.innerHTML = trips.map(t => {
-                const myTripBooking = (t.bookings || []).find(b => {
-                    if (!currentUser) return false;
-                    const phoneMatch = currentUser.phone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '');
-                    const nameMatch = currentUser.name && b.passenger_name && b.passenger_name.trim().toLowerCase() === currentUser.name.trim().toLowerCase();
-                    const idMatch = currentUser.id && b.passenger_id && String(b.passenger_id) === String(currentUser.id);
-                    return (phoneMatch || nameMatch || idMatch) && b.status === 'PENDING' && isBidActive(b);
-                });
+                let myTripBooking = null;
+                const trackedPass = myPassengerTripBids[t.id];
+                if (trackedPass) {
+                    if (isBidActive(trackedPass)) {
+                        myTripBooking = trackedPass;
+                    } else {
+                        delete myPassengerTripBids[t.id];
+                        sessionStorage.setItem('my_pass_trip_bids', JSON.stringify(myPassengerTripBids));
+                    }
+                }
+                if (!myTripBooking) {
+                    myTripBooking = (t.bookings || []).find(b => {
+                        if (!currentUser) return false;
+                        const phoneMatch = currentUser.phone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '');
+                        const idMatch = currentUser.id && b.passenger_id && String(b.passenger_id) === String(currentUser.id);
+                        return (phoneMatch || idMatch) && b.status === 'PENDING' && isBidActive(b);
+                    });
+                }
 
                 let bidActionHtml = '';
                 if (myTripBooking) {
@@ -2832,9 +2870,11 @@
                 return false;
             });
             
-            countBadge.innerText = `${trips.length} Routes`;
+            // Enforce single active route display: only show latest published route
+            const activeTrips = trips.length > 0 ? [trips[trips.length - 1]] : [];
+            countBadge.innerText = `${activeTrips.length} Route`;
 
-            if (!trips || trips.length === 0) {
+            if (!activeTrips || activeTrips.length === 0) {
                 container.innerHTML = `
                     <div class="p-4 bg-amber-950/30 border border-amber-500/30 rounded-2xl text-center space-y-1.5">
                         <i class="fas fa-route text-amber-400 text-2xl"></i>
@@ -2850,7 +2890,7 @@
                 const modalList = document.getElementById('captainRoutesModalList');
                 if (modalList) setTimeout(() => { modalList.innerHTML = container.innerHTML; }, 50);
             }
-            container.innerHTML = trips.map(t => {
+            container.innerHTML = activeTrips.map(t => {
                 const bookings = t.bookings || [];
                 const pendingBids = bookings.filter(b => b.status === 'PENDING' && isBidActive(b));
                 const acceptedBids = bookings.filter(b => b.status === 'ACCEPTED');
@@ -3079,12 +3119,39 @@
                 const destName = r.destination?.name || 'Destination';
                 const fare = r.proposed_fare || r.passenger_offer || 0;
 
-                const myActiveBid = (r.bids || []).find(b => {
-                    if (!currentUser) return false;
-                    const phoneMatch = currentUser.phone && b.phone && String(b.phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '');
-                    const nameMatch = currentUser.name && b.captain_name && b.captain_name.trim().toLowerCase() === currentUser.name.trim().toLowerCase();
-                    return (phoneMatch || nameMatch) && isBidActive(b);
-                });
+                // If this is the current user's own passenger ride request, display clear owner status and disable bidding
+                if (currentUser && isUserRideOwner(r, currentUser)) {
+                    return `
+                    <div class="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-3 shadow-md flex flex-col justify-between opacity-85">
+                        <div>
+                            <div class="flex items-center justify-between border-b border-slate-900 pb-2">
+                                <span class="text-xs text-amber-400 font-mono font-bold">${r.id}</span>
+                                <span class="text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded border border-emerald-800/50 font-semibold">YOUR PASSENGER POST</span>
+                            </div>
+                            <div class="mt-2 space-y-0.5">
+                                <h4 class="text-sm font-bold text-white">${origName} ➔ ${destName}</h4>
+                                <p class="text-xs text-slate-300">Passenger: <span class="font-bold text-emerald-400">${r.passenger_name} (You)</span></p>
+                                <div class="text-xs font-mono font-extrabold text-emerald-400">Your Proposed Fare: PKR ${fare}</div>
+                            </div>
+                        </div>
+                        <div class="p-2.5 bg-slate-900/90 rounded-xl border border-slate-800 text-center">
+                            <span class="text-[11px] text-slate-400 font-medium"><i class="fas fa-satellite-dish text-emerald-400 mr-1.5"></i>Live Request active. Waiting for Captains nearby.</span>
+                        </div>
+                    </div>
+                    `;
+                }
+
+                // Strictly check if current captain placed a bid on this ride in this session
+                let myActiveBid = null;
+                const tracked = myCaptainBids[r.id];
+                if (tracked) {
+                    if (isBidActive(tracked)) {
+                        myActiveBid = (r.bids || []).find(b => b.id === tracked.id) || tracked;
+                    } else {
+                        delete myCaptainBids[r.id];
+                        sessionStorage.setItem('my_captain_bids', JSON.stringify(myCaptainBids));
+                    }
+                }
 
                 let bidActionHtml = '';
                 if (myActiveBid) {
@@ -3094,7 +3161,7 @@
                     <div class="bg-black/50 p-2.5 rounded-xl border border-amber-500/40 space-y-1 relative overflow-hidden">
                         <div class="flex items-center justify-between text-xs">
                             <span class="text-amber-400 font-bold flex items-center gap-1.5">
-                                <i class="fas fa-paper-plane text-[10px]"></i> Your Counter-Bid: PKR ${myActiveBid.amount}
+                                <i class="fas fa-check-circle text-emerald-400 text-[10px]"></i> Your Counter-Bid: PKR ${myActiveBid.amount} Sent!
                             </span>
                             <span class="text-amber-400 font-mono text-[11px] font-bold" id="mybid-timer-text-${myActiveBid.id}">${remSec}s</span>
                         </div>
@@ -4203,11 +4270,11 @@
                     labelSpan.innerText = file.name.length > 18 ? file.name.substring(0, 16) + '...' : file.name;
                     showToast('Car Photo Uploaded!', 'fa-camera');
                 } else {
-                    alert('Car photo upload failed: ' + (data.detail || 'Unknown error'));
+                    showToast('Car photo upload failed: ' + (data.detail || 'Unknown error'), 'fa-exclamation-triangle');
                     labelSpan.innerText = 'Upload Vehicle Photo';
                 }
             } catch (e) {
-                alert('Upload network error: ' + e);
+                showToast('Upload network error: ' + (e.message || e), 'fa-exclamation-triangle');
                 labelSpan.innerText = 'Upload Vehicle Photo';
             }
         }
@@ -4234,11 +4301,11 @@
                     labelSpan.innerText = (isFront ? 'Front: ' : 'Back: ') + (file.name.length > 12 ? file.name.substring(0, 10) + '...' : file.name);
                     showToast(`${isFront ? 'CNIC Front' : 'CNIC Back'} Uploaded!`, 'fa-id-card');
                 } else {
-                    alert('Document upload failed: ' + (data.detail || 'Unknown error'));
+                    showToast('Document upload failed: ' + (data.detail || 'Unknown error'), 'fa-exclamation-triangle');
                     labelSpan.innerText = isFront ? 'Front Side' : 'Back Side';
                 }
             } catch (e) {
-                alert('Document network error: ' + e);
+                showToast('Document network error: ' + (e.message || e), 'fa-exclamation-triangle');
                 labelSpan.innerText = isFront ? 'Front Side' : 'Back Side';
             }
         }
@@ -4308,7 +4375,7 @@
                 if (!resp.ok) throw new Error(data.detail || 'Failed to reserve seat');
                 showToast(`Asking Price Accepted: PKR ${totalAmount} (${seats} seat) sent to Captain!`, 'fa-check-circle');
             } catch (err) {
-                alert("Error: " + err.message);
+                showToast(err.message, "fa-exclamation-triangle");
             }
         }
 
@@ -4337,11 +4404,21 @@
                         amount: amount
                     })
                 });
-                const data = await resp.json();
-                if (!resp.ok) throw new Error(data.detail || 'Failed to submit bid');
-                showToast(`Counter-Bid of PKR ${amount} (${seats} seat) sent to Captain!`, 'fa-paper-plane');
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) {
+                    showToast(data.detail || 'Failed to submit bid', 'fa-exclamation-triangle');
+                    return;
+                }
+                myPassengerTripBids[tripId] = {
+                    id: data.id,
+                    amount: data.amount || amount,
+                    seats: seats,
+                    created_at: data.created_at || (Date.now() / 1000)
+                };
+                sessionStorage.setItem('my_pass_trip_bids', JSON.stringify(myPassengerTripBids));
+                renderCaptainTrips();
             } catch (err) {
-                alert("Error: " + err.message);
+                showToast(err.message || 'Failed to submit bid', "fa-exclamation-triangle");
             }
         }
 
@@ -4447,7 +4524,7 @@
                 playChimeAccepted();
                 showToast(`Seat Bid Accepted!`, 'fa-check-circle');
             } catch(e) {
-                alert("Failed to accept bid: " + e.message);
+                showToast("Failed to accept bid: " + e.message, "fa-exclamation-triangle");
             }
         }
 
@@ -4460,7 +4537,7 @@
                 if (!resp.ok) throw new Error(data.detail || 'Failed to decline bid');
                 showToast(`Seat bid declined.`, 'fa-times');
             } catch(e) {
-                alert("Failed to decline bid: " + e.message);
+                showToast("Failed to decline bid: " + e.message, "fa-exclamation-triangle");
             }
         }
 
@@ -4586,6 +4663,9 @@
                 Object.values(ridesState).forEach(r => {
                     (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
                 });
+                if (!targetBid) {
+                    Object.values(myCaptainBids).forEach(b => { if (b.id === id) targetBid = b; });
+                }
                 if (targetBid) {
                     const rem = getBidRemainingSeconds(targetBid);
                     if (rem <= 0) needsReRender = true;

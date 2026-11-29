@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import os
 import json
 import logging
@@ -26,7 +26,7 @@ from backend.database import (
     get_user_by_identifier, get_user_by_id, get_user_by_phone, log_audit_event,
     db_fetch_all, db_execute
 )
-from backend.store import store, PAKISTAN_CITIES
+from backend.store import store, safe_created_at, PAKISTAN_CITIES
 from backend.manager import manager
 from backend.simulator import trigger_simulated_bids_for_ride, simulate_ride_progress
 from backend.otp import send_email_otp, verify_otp_code, is_email_verified, generate_otp
@@ -388,9 +388,9 @@ async def book_captain_trip_seat(trip_id: str, req: CreateTripBookingRequest):
         if b.get("status") == "PENDING":
             b_phone = "".join(filter(str.isdigit, b.get("passenger_phone") or ""))
             b_name = (b.get("passenger_name") or "").strip().lower()
-            b_created = b.get("created_at") or 0
+            b_created = safe_created_at(b.get("created_at"))
             if (clean_p and b_phone and clean_p == b_phone) or (p_name and b_name and p_name == b_name):
-                if now_ts - b_created < 60:
+                if b_created > 0 and (now_ts - b_created < 60):
                     rem = int(60 - (now_ts - b_created))
                     raise HTTPException(status_code=400, detail=f"Your seat counter-bid is already active ({rem}s left). Wait for it to expire before bidding again.")
 
@@ -462,9 +462,9 @@ async def submit_bid(ride_id: str, req: CreateBidRequest):
     for b in ride.get("bids", []):
         b_phone = "".join(filter(str.isdigit, b.get("phone") or ""))
         b_name = (b.get("captain_name") or "").strip().lower()
-        b_created = b.get("created_at") or 0
+        b_created = safe_created_at(b.get("created_at"))
         if (clean_phone and b_phone and clean_phone == b_phone) or (c_name and b_name and c_name == b_name):
-            if now_ts - b_created < 60:
+            if b_created > 0 and (now_ts - b_created < 60):
                 rem = int(60 - (now_ts - b_created))
                 raise HTTPException(status_code=400, detail=f"Your counter-bid is already active ({rem}s left). Wait for it to expire before bidding again.")
 

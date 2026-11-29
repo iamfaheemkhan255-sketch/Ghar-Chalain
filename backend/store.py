@@ -37,6 +37,14 @@ def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> fl
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return round(R * c, 1)
 
+def safe_created_at(val) -> float:
+    if val is None:
+        return 0.0
+    try:
+        return float(val)
+    except (ValueError, TypeError):
+        return 0.0
+
 class MarketplaceStore:
     def __init__(self):
         init_db()
@@ -85,10 +93,23 @@ class MarketplaceStore:
         now = time.time()
         for r in self.rides.values():
             if r.get("status") not in ["ACCEPTED", "COMPLETED", "CANCELLED"]:
-                r["bids"] = [b for b in r.get("bids", []) if now - (b.get("created_at") or now) < 60]
+                active_bids = []
+                for b in r.get("bids", []):
+                    c_at = safe_created_at(b.get("created_at"))
+                    if c_at > 0 and (now - c_at < 60):
+                        active_bids.append(b)
+                r["bids"] = active_bids
         for t in self.captain_trips.values():
             if "bookings" in t:
-                t["bookings"] = [b for b in t.get("bookings", []) if b.get("status") != "PENDING" or now - (b.get("created_at") or now) < 60]
+                active_bookings = []
+                for b in t.get("bookings", []):
+                    if b.get("status") != "PENDING":
+                        active_bookings.append(b)
+                    else:
+                        c_at = safe_created_at(b.get("created_at"))
+                        if c_at > 0 and (now - c_at < 60):
+                            active_bookings.append(b)
+                t["bookings"] = active_bookings
 
     def get_all_rides(self) -> List[dict]:
         self.clean_expired_bids()
