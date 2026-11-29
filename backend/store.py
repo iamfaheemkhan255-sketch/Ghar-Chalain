@@ -194,7 +194,8 @@ class MarketplaceStore:
             "amount": amount,
             "eta_mins": eta_mins,
             "distance_km": distance_km,
-            "timestamp": time.strftime("%H:%M:%S")
+            "timestamp": time.strftime("%H:%M:%S"),
+            "created_at": time.time()
         }
         
         self.rides[ride_id]["bids"].append(bid_dict)
@@ -263,7 +264,8 @@ class MarketplaceStore:
             "seats": seats,
             "amount": amount,
             "status": "PENDING",
-            "timestamp": time.strftime("%H:%M:%S")
+            "timestamp": time.strftime("%H:%M:%S"),
+            "created_at": time.time()
         }
         trip["bookings"].append(booking)
         save_trip_booking(booking)

@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import os
 import json
 import logging
@@ -380,6 +380,20 @@ async def book_captain_trip_seat(trip_id: str, req: CreateTripBookingRequest):
     if not trip:
         raise HTTPException(status_code=404, detail="Captain route not found")
     
+    # Enforce single active pending bid per passenger within 120s
+    now_ts = time.time()
+    clean_p = "".join(filter(str.isdigit, req.passenger_phone or ""))
+    p_name = (req.passenger_name or "").strip().lower()
+    for b in trip.get("bookings", []):
+        if b.get("status") == "PENDING":
+            b_phone = "".join(filter(str.isdigit, b.get("passenger_phone") or ""))
+            b_name = (b.get("passenger_name") or "").strip().lower()
+            b_created = b.get("created_at") or 0
+            if (clean_p and b_phone and clean_p == b_phone) or (p_name and b_name and p_name == b_name):
+                if now_ts - b_created < 120:
+                    rem = int(120 - (now_ts - b_created))
+                    raise HTTPException(status_code=400, detail=f"Your seat counter-bid is already active ({rem}s left). Wait for it to expire before bidding again.")
+
     booking = store.add_trip_booking(
         trip_id=trip_id,
         passenger_id=req.passenger_id,
@@ -435,7 +449,25 @@ async def decline_trip_booking(trip_id: str, booking_id: str):
 
 @app.post("/api/rides/{ride_id}/bid")
 async def submit_bid(ride_id: str, req: CreateBidRequest):
+    ride = store.get_ride(ride_id)
+    if not ride:
+        raise HTTPException(status_code=404, detail="Ride not found")
+
     phone = req.captain_phone or req.phone or "+92 300 9988776"
+    clean_phone = "".join(filter(str.isdigit, phone))
+    c_name = (req.captain_name or "").strip().lower()
+
+    # Enforce single active counter-bid per captain within 120s
+    now_ts = time.time()
+    for b in ride.get("bids", []):
+        b_phone = "".join(filter(str.isdigit, b.get("phone") or ""))
+        b_name = (b.get("captain_name") or "").strip().lower()
+        b_created = b.get("created_at") or 0
+        if (clean_phone and b_phone and clean_phone == b_phone) or (c_name and b_name and c_name == b_name):
+            if now_ts - b_created < 120:
+                rem = int(120 - (now_ts - b_created))
+                raise HTTPException(status_code=400, detail=f"Your counter-bid is already active ({rem}s left). Wait for it to expire before bidding again.")
+
     avatar = req.captain_avatar or "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80"
     bid = store.add_bid(
         ride_id=ride_id,

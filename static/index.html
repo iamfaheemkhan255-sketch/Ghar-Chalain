@@ -16,7 +16,83 @@
             document.documentElement.classList.remove('dark');
             localStorage.setItem('safar_theme', 'light');
         })();
-    </script>
+            // Global 1-second countdown tick for all active bid timer bars
+        setInterval(() => {
+            let needsReRender = false;
+
+            // 1. Passenger view captain bids
+            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('bid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`bid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 2. Captain radar own bid
+            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('mybid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            // 3. Captain own routes passenger bids
+            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('trip-booking-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 4. Passenger view on captain routes tab
+            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('pass-trip-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            if (needsReRender) {
+                renderAll();
+            }
+        }, 1000);
+</script>
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,10 +100,238 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     
     <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com">        // Global 1-second countdown tick for all active bid timer bars
+        setInterval(() => {
+            let needsReRender = false;
+
+            // 1. Passenger view captain bids
+            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('bid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`bid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 2. Captain radar own bid
+            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('mybid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            // 3. Captain own routes passenger bids
+            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('trip-booking-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 4. Passenger view on captain routes tab
+            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('pass-trip-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            if (needsReRender) {
+                renderAll();
+            }
+        }, 1000);
+</script>
     <!-- Firebase SDK (For Live Phone SMS OTP) -->
-    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js">        // Global 1-second countdown tick for all active bid timer bars
+        setInterval(() => {
+            let needsReRender = false;
+
+            // 1. Passenger view captain bids
+            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('bid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`bid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 2. Captain radar own bid
+            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('mybid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            // 3. Captain own routes passenger bids
+            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('trip-booking-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 4. Passenger view on captain routes tab
+            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('pass-trip-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            if (needsReRender) {
+                renderAll();
+            }
+        }, 1000);
+</script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js">        // Global 1-second countdown tick for all active bid timer bars
+        setInterval(() => {
+            let needsReRender = false;
+
+            // 1. Passenger view captain bids
+            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('bid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`bid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 2. Captain radar own bid
+            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('mybid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            // 3. Captain own routes passenger bids
+            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('trip-booking-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 4. Passenger view on captain routes tab
+            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('pass-trip-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            if (needsReRender) {
+                renderAll();
+            }
+        }, 1000);
+</script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -75,7 +379,83 @@
                 }
             }
         }
-    </script>
+            // Global 1-second countdown tick for all active bid timer bars
+        setInterval(() => {
+            let needsReRender = false;
+
+            // 1. Passenger view captain bids
+            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('bid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`bid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 2. Captain radar own bid
+            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('mybid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            // 3. Captain own routes passenger bids
+            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('trip-booking-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 4. Passenger view on captain routes tab
+            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('pass-trip-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            if (needsReRender) {
+                renderAll();
+            }
+        }, 1000);
+</script>
     
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -2697,6 +3077,27 @@
             }
         }
 
+        const BID_EXPIRY_SECONDS = 120;
+
+        function getBidRemainingSeconds(b) {
+            if (!b) return 0;
+            let created = b.created_at;
+            if (!created) {
+                if (b._client_created_at) {
+                    created = b._client_created_at;
+                } else {
+                    b._client_created_at = Date.now() / 1000;
+                    created = b._client_created_at;
+                }
+            }
+            const now = Date.now() / 1000;
+            return Math.max(0, BID_EXPIRY_SECONDS - (now - created));
+        }
+
+        function isBidActive(b) {
+            return getBidRemainingSeconds(b) > 0;
+        }
+
         function renderAll() {
             renderPassengerBids();
             renderCaptainFeed();
@@ -2714,7 +3115,53 @@
                 return;
             }
 
-            container.innerHTML = trips.map(t => `
+            container.innerHTML = trips.map(t => {
+                const myTripBooking = (t.bookings || []).find(b => {
+                    if (!currentUser) return false;
+                    const phoneMatch = currentUser.phone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '');
+                    const nameMatch = currentUser.name && b.passenger_name && b.passenger_name.trim().toLowerCase() === currentUser.name.trim().toLowerCase();
+                    const idMatch = currentUser.id && b.passenger_id && String(b.passenger_id) === String(currentUser.id);
+                    return (phoneMatch || nameMatch || idMatch) && b.status === 'PENDING' && isBidActive(b);
+                });
+
+                let bidActionHtml = '';
+                if (myTripBooking) {
+                    const remSec = Math.round(getBidRemainingSeconds(myTripBooking));
+                    const pct = Math.max(0, Math.min(100, (remSec / BID_EXPIRY_SECONDS) * 100));
+                    bidActionHtml = `
+                    <div class="bg-black/50 p-2.5 rounded-xl border border-amber-500/40 space-y-1 relative overflow-hidden">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-amber-400 font-bold flex items-center gap-1.5">
+                                <i class="fas fa-paper-plane text-[10px]"></i> Your Counter-Bid: PKR ${myTripBooking.amount} (${myTripBooking.seats} seat${myTripBooking.seats > 1 ? 's' : ''})
+                            </span>
+                            <span class="text-amber-400 font-mono text-[11px] font-bold" id="pass-trip-timer-text-${myTripBooking.id}">${remSec}s</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400">Waiting for Captain to accept. Expires in 2 minutes.</p>
+                        <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-slate-800">
+                            <div id="pass-trip-timer-bar-${myTripBooking.id}" class="h-full bg-amber-400 transition-all duration-1000 ease-linear" style="width:${pct}%;"></div>
+                        </div>
+                    </div>
+                    `;
+                } else {
+                    bidActionHtml = `
+                    <div class="bg-black/50 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+                        <span class="text-[10px] text-slate-400 font-medium block">Or Propose Counter-Bid (PKR)</span>
+                        <div class="flex space-x-2 items-center">
+                            <input id="passengerBidInput-${t.id}" type="number" value="${Math.max(100, t.seat_price - 100)}" step="50"
+                                class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1 text-xs text-amber-400 font-bold focus:outline-none font-mono">
+                            <select id="seatCountInput-${t.id}" class="bg-slate-900 text-white rounded-xl px-1.5 py-1 text-[10px] border border-slate-700 focus:outline-none cursor-pointer shrink-0 font-mono">
+                                ${Array.from({length: Math.min(t.available_seats || 1, 4)}, (_, i) => `<option value="${i+1}">${i+1} Seat${i>0?'s':''}</option>`).join('')}
+                            </select>
+                            <button onclick="submitPassengerTripBid('${t.id}')"
+                                class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
+                                Counter-Bid
+                            </button>
+                        </div>
+                    </div>
+                    `;
+                }
+
+                return `
                 <div class="p-4 bg-slate-950 border border-teal-900/50 rounded-2xl space-y-3 shadow-md flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between border-b border-slate-900 pb-2">
@@ -2734,23 +3181,11 @@
                             <i class="fas fa-check-circle"></i>
                             <span>Accept Offer: PKR ${t.seat_price}</span>
                         </button>
-                        <div class="bg-black/50 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
-                            <span class="text-[10px] text-slate-400 font-medium block">Or Propose Counter-Bid (PKR)</span>
-                            <div class="flex space-x-2 items-center">
-                                <input id="passengerBidInput-${t.id}" type="number" value="${Math.max(100, t.seat_price - 100)}" step="50"
-                                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1 text-xs text-amber-400 font-bold focus:outline-none font-mono">
-                                <select id="seatCountInput-${t.id}" class="bg-slate-900 text-white rounded-xl px-1.5 py-1 text-[10px] border border-slate-700 focus:outline-none cursor-pointer shrink-0 font-mono">
-                                    ${Array.from({length: Math.min(t.available_seats || 1, 4)}, (_, i) => `<option value="${i+1}">${i+1} Seat${i>0?'s':''}</option>`).join('')}
-                                </select>
-                                <button onclick="submitPassengerTripBid('${t.id}')"
-                                    class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
-                                    Counter-Bid
-                                </button>
-                            </div>
-                        </div>
+                        ${bidActionHtml}
                     </div>
                 </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         function isUserRideOwner(ride, user) {
@@ -2796,7 +3231,7 @@
             }
             container.innerHTML = trips.map(t => {
                 const bookings = t.bookings || [];
-                const pendingBids = bookings.filter(b => b.status === 'PENDING');
+                const pendingBids = bookings.filter(b => b.status === 'PENDING' && isBidActive(b));
                 const acceptedBids = bookings.filter(b => b.status === 'ACCEPTED');
 
                 let bidsHtml = '';
@@ -2809,14 +3244,17 @@
                             </span>
                             <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-mono font-bold">${pendingBids.length} Bid(s)</span>
                         </div>
-                        ${pendingBids.map(b => `
-                            <div class="p-2.5 rounded-xl border border-slate-700 space-y-2" style="background:#0f172a;">
+                        ${pendingBids.map(b => {
+                            const remSec = Math.round(getBidRemainingSeconds(b));
+                            const pct = Math.max(0, Math.min(100, (remSec / BID_EXPIRY_SECONDS) * 100));
+                            return `
+                            <div class="p-2.5 rounded-xl border border-slate-700 space-y-2 relative overflow-hidden" style="background:#0f172a;" id="trip-booking-card-${b.id}">
                                 <div class="flex items-center justify-between">
                                     <div class="flex items-center gap-2">
                                         <img src="${b.passenger_avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80'}" class="w-7 h-7 rounded-full object-cover border border-slate-600">
                                         <div>
                                             <h5 class="text-xs font-bold text-white">${b.passenger_name}</h5>
-                                            <p class="text-[10px] text-slate-400 font-mono">${b.passenger_phone || ''} • ${b.seats} seat(s)</p>
+                                            <p class="text-[10px] text-slate-400 font-mono">${b.passenger_phone || ''} • ${b.seats} seat(s) • <span id="trip-booking-timer-text-${b.id}" class="text-amber-400 font-bold">${remSec}s left</span></p>
                                         </div>
                                     </div>
                                     <div class="text-right">
@@ -2832,8 +3270,13 @@
                                         Decline
                                     </button>
                                 </div>
+                                <!-- Thin 2-minute timer line at bottom -->
+                                <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-slate-800">
+                                    <div id="trip-booking-timer-bar-${b.id}" class="h-full bg-amber-400 transition-all duration-1000 ease-linear" style="width:${pct}%;"></div>
+                                </div>
                             </div>
-                        `).join('')}
+                        `;
+                        }).join('')}
                     </div>
                     `;
                 }
@@ -2900,7 +3343,6 @@
             const badge = document.getElementById('bidsCountBadge');
 
             let activeRide = null;
-            // 1. Only look at activeRideId if it belongs to currentUser
             if (activeRideId && ridesState[activeRideId] && ridesState[activeRideId].status !== 'CANCELLED') {
                 const r = ridesState[activeRideId];
                 if (!currentUser || isUserRideOwner(r, currentUser)) {
@@ -2909,7 +3351,6 @@
                     activeRideId = null;
                 }
             }
-            // 2. If no activeRideId, find ANY active ride owned by currentUser (never another person's ride)
             if (!activeRide && currentUser) {
                 const myActiveRides = Object.values(ridesState).filter(r => 
                     r.status !== 'CANCELLED' && 
@@ -2922,7 +3363,9 @@
                 }
             }
 
-            if (!activeRide || !activeRide.bids || activeRide.bids.length === 0) {
+            const activeBids = (activeRide ? activeRide.bids || [] : []).filter(b => isBidActive(b));
+
+            if (!activeRide || activeBids.length === 0) {
                 badge.innerText = '0 Bids';
                 if (!activeRide) {
                     container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">No active request broadcasted yet.</p>`;
@@ -2944,24 +3387,31 @@
                         </div>
                     `;
                 }
+                const modal = document.getElementById('bidsModal');
+                if (modal && modal.style.display === 'flex') {
+                    const modalList = document.getElementById('bidsModalList');
+                    if (modalList) modalList.innerHTML = container.innerHTML;
+                }
                 return;
             }
 
-            badge.innerText = `${activeRide.bids.length} Bids`;
+            badge.innerText = `${activeBids.length} Bids`;
             const origName = activeRide.origin?.name || activeRide.pickup?.name || 'Origin';
             const destName = activeRide.destination?.name || 'Destination';
             const fare = activeRide.proposed_fare || activeRide.passenger_offer || 0;
 
-            const bidsHtml = activeRide.bids.map(b => {
+            const bidsHtml = activeBids.map(b => {
                 const timeStr = b.timestamp ? (b.timestamp.includes('T') ? b.timestamp.split('T')[1].split('.')[0] : b.timestamp) : '';
+                const remSec = Math.round(getBidRemainingSeconds(b));
+                const pct = Math.max(0, Math.min(100, (remSec / BID_EXPIRY_SECONDS) * 100));
                 return `
-                <div class="p-3.5 border border-slate-200 rounded-2xl flex items-center justify-between shadow-sm" style="background:#f8fafc;">
+                <div class="p-3.5 border border-slate-200 rounded-2xl flex items-center justify-between shadow-sm relative overflow-hidden" style="background:#f8fafc;" id="bid-card-${b.id}">
                     <div class="flex items-center space-x-3">
                         <img src="${b.captain_avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80'}" class="w-10 h-10 rounded-full border-2 border-emerald-400 object-cover">
                         <div>
                             <h4 class="text-xs font-bold text-slate-900">${b.captain_name} <span class="text-amber-500 text-[10px]">★ ${b.rating}</span></h4>
                             <p class="text-[10px] text-slate-500">${b.vehicle}</p>
-                            <p class="text-[9px] text-slate-400 font-mono">${timeStr}</p>
+                            <p class="text-[9px] text-slate-400 font-mono">${timeStr} • <span id="bid-timer-text-${b.id}" class="text-emerald-600 font-bold">${remSec}s left</span></p>
                         </div>
                     </div>
                     <div class="text-right">
@@ -2969,6 +3419,10 @@
                         <button onclick="acceptBid('${activeRide.id}', '${b.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs mt-1 transition active:scale-95 shadow cursor-pointer">
                             Accept Bid
                         </button>
+                    </div>
+                    <!-- Thin 2-minute timer line at bottom -->
+                    <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-slate-200">
+                        <div id="bid-timer-bar-${b.id}" class="h-full bg-emerald-500 transition-all duration-1000 ease-linear" style="width:${pct}%;"></div>
                     </div>
                 </div>
             `;
@@ -2986,6 +3440,12 @@
                 </div>
                 ${bidsHtml}
             `;
+
+            const modal = document.getElementById('bidsModal');
+            if (modal && modal.style.display === 'flex') {
+                const modalList = document.getElementById('bidsModalList');
+                if (modalList) modalList.innerHTML = container.innerHTML;
+            }
         }
 
         function renderCaptainFeed() {
@@ -3001,6 +3461,47 @@
                 const origName = r.origin?.name || r.pickup?.name || 'Origin';
                 const destName = r.destination?.name || 'Destination';
                 const fare = r.proposed_fare || r.passenger_offer || 0;
+
+                const myActiveBid = (r.bids || []).find(b => {
+                    if (!currentUser) return false;
+                    const phoneMatch = currentUser.phone && b.phone && String(b.phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '');
+                    const nameMatch = currentUser.name && b.captain_name && b.captain_name.trim().toLowerCase() === currentUser.name.trim().toLowerCase();
+                    return (phoneMatch || nameMatch) && isBidActive(b);
+                });
+
+                let bidActionHtml = '';
+                if (myActiveBid) {
+                    const remSec = Math.round(getBidRemainingSeconds(myActiveBid));
+                    const pct = Math.max(0, Math.min(100, (remSec / BID_EXPIRY_SECONDS) * 100));
+                    bidActionHtml = `
+                    <div class="bg-black/50 p-2.5 rounded-xl border border-amber-500/40 space-y-1 relative overflow-hidden">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-amber-400 font-bold flex items-center gap-1.5">
+                                <i class="fas fa-paper-plane text-[10px]"></i> Your Counter-Bid: PKR ${myActiveBid.amount}
+                            </span>
+                            <span class="text-amber-400 font-mono text-[11px] font-bold" id="mybid-timer-text-${myActiveBid.id}">${remSec}s</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400">Waiting for passenger response. Expires in 2 minutes.</p>
+                        <!-- Thin 2-minute timer line at bottom -->
+                        <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-slate-800">
+                            <div id="mybid-timer-bar-${myActiveBid.id}" class="h-full bg-amber-400 transition-all duration-1000 ease-linear" style="width:${pct}%;"></div>
+                        </div>
+                    </div>
+                    `;
+                } else {
+                    bidActionHtml = `
+                    <div class="bg-black/50 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+                        <label class="text-[10px] text-slate-400 font-medium block">Or Propose Higher Counter-Bid (PKR)</label>
+                        <div class="flex space-x-2">
+                            <input id="bidInput-${r.id}" type="number" value="${fare + 200}" step="50" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1 text-xs text-amber-400 font-bold focus:outline-none font-mono">
+                            <button onclick="submitCaptainBid('${r.id}')" class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
+                                Counter-Bid
+                            </button>
+                        </div>
+                    </div>
+                    `;
+                }
+
                 return `
                 <div class="p-4 bg-slate-950 border border-amber-900/50 rounded-2xl space-y-3 shadow-md flex flex-col justify-between">
                     <div>
@@ -3020,19 +3521,10 @@
                             <i class="fas fa-check-circle"></i>
                             <span>Accept Offer: PKR ${fare}</span>
                         </button>
-
-                        <div class="bg-black/50 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
-                            <label class="text-[10px] text-slate-400 font-medium block">Or Propose Higher Counter-Bid (PKR)</label>
-                            <div class="flex space-x-2">
-                                <input id="bidInput-${r.id}" type="number" value="${fare + 200}" step="50" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1 text-xs text-amber-400 font-bold focus:outline-none font-mono">
-                                <button onclick="submitCaptainBid('${r.id}')" class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
-                                    Counter-Bid
-                                </button>
-                            </div>
-                        </div>
+                        ${bidActionHtml}
                     </div>
                 </div>
-            `;
+                `;
             }).join('');
         }
 
@@ -4447,6 +4939,82 @@
             connectWebSocket();
             initUserSession();
         });
-    </script>
+            // Global 1-second countdown tick for all active bid timer bars
+        setInterval(() => {
+            let needsReRender = false;
+
+            // 1. Passenger view captain bids
+            document.querySelectorAll('[id^="bid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('bid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`bid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 2. Captain radar own bid
+            document.querySelectorAll('[id^="mybid-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('mybid-timer-bar-', '');
+                let targetBid = null;
+                Object.values(ridesState).forEach(r => {
+                    (r.bids || []).forEach(b => { if (b.id === id) targetBid = b; });
+                });
+                if (targetBid) {
+                    const rem = getBidRemainingSeconds(targetBid);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`mybid-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            // 3. Captain own routes passenger bids
+            document.querySelectorAll('[id^="trip-booking-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('trip-booking-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`trip-booking-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's left';
+                }
+            });
+
+            // 4. Passenger view on captain routes tab
+            document.querySelectorAll('[id^="pass-trip-timer-bar-"]').forEach(el => {
+                const id = el.id.replace('pass-trip-timer-bar-', '');
+                let targetBooking = null;
+                Object.values(captainTripsState).forEach(t => {
+                    (t.bookings || []).forEach(b => { if (b.id === id) targetBooking = b; });
+                });
+                if (targetBooking) {
+                    const rem = getBidRemainingSeconds(targetBooking);
+                    if (rem <= 0) needsReRender = true;
+                    const pct = Math.max(0, Math.min(100, (rem / BID_EXPIRY_SECONDS) * 100));
+                    el.style.width = pct + '%';
+                    const textEl = document.getElementById(`pass-trip-timer-text-${id}`);
+                    if (textEl) textEl.innerText = Math.round(rem) + 's';
+                }
+            });
+
+            if (needsReRender) {
+                renderAll();
+            }
+        }, 1000);
+</script>
 </body>
 </html>
