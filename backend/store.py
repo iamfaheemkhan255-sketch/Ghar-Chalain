@@ -5,7 +5,7 @@ import logging
 from typing import Dict, List, Optional
 from backend.models import Ride, Bid, Location, RideStatus, CreateRideRequest, CreateCaptainTripRequest
 from backend.database import (
-    init_db, save_ride, save_bid, save_captain_trip, delete_captain_trip,
+    init_db, save_ride, save_bid, delete_bid, save_captain_trip, delete_captain_trip,
     load_all_rides, load_all_captain_trips, save_trip_booking,
     update_trip_booking_status, update_captain_trip_seats
 )
@@ -107,8 +107,18 @@ class MarketplaceStore:
                 active_bids = []
                 for b in r.get("bids", []):
                     c_at = safe_created_at(b.get("created_at"))
+                    # If valid timestamp and active (< 60s)
                     if c_at > 0 and (now - c_at < 60):
                         active_bids.append(b)
+                    elif c_at > now:
+                        # Clock skew safety - keep for up to 60s
+                        active_bids.append(b)
+                    else:
+                        # Expired: permanently delete from DB
+                        try:
+                            delete_bid(b.get("id"))
+                        except Exception:
+                            pass
                 r["bids"] = active_bids
         for t in self.captain_trips.values():
             if "bookings" in t:
