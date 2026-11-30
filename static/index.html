@@ -1174,17 +1174,81 @@
 
                         <!-- DEPARTURE DATE, PICKUP & DESTINATION (3 COLS IN 1 ROW) -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            <div>
-                                <label class="text-xs text-slate-300 font-semibold block mb-1 truncate">
-                                    <i class="fas fa-calendar-alt text-amber-400 text-[10px] mr-1"></i> Departure Date & Time
+                            <div class="relative">
+                                <label class="text-xs text-slate-600 font-semibold block mb-1 truncate">
+                                    <i class="fas fa-calendar-alt text-amber-500 text-[10px] mr-1"></i> Departure Date & Time
                                 </label>
-                                <button type="button" id="passengerDepDateBtn" onclick="openCustomCalendarModal()"
+                                <button type="button" id="passengerDepDateBtn" onclick="toggleCustomCalendarDropdown(event)"
                                     class="w-full rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold flex items-center justify-between text-left transition cursor-pointer"
                                     style="background:#e8edf4;box-shadow:inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;color:#0f172a;">
                                     <span id="passengerDepDateDisplay" class="truncate">Today @ 5:00 PM</span>
                                     <i class="fas fa-calendar-alt text-slate-500 text-xs shrink-0 ml-1"></i>
                                 </button>
                                 <input type="hidden" id="passengerDepDate" value="Today @ 5:00 PM">
+
+                                <!-- COMPACT CALENDAR & TIME DROPDOWN (Matches Site UI) -->
+                                <div id="customCalendarModal" class="hidden absolute top-full left-0 mt-1.5 z-50 w-[270px] rounded-2xl p-3 bg-white border border-slate-200/90 shadow-2xl select-none"
+                                    style="box-shadow: 0 12px 30px -4px rgba(15, 23, 42, 0.18), 0 4px 8px -2px rgba(15, 23, 42, 0.08);"
+                                    onclick="event.stopPropagation()">
+                                    
+                                    <!-- Header: Month Year + Prev/Next -->
+                                    <div class="flex items-center justify-between pb-2 mb-1.5 border-b border-slate-100">
+                                        <span id="calMonthYearLabel" class="text-xs font-bold text-slate-800">
+                                            December 2026
+                                        </span>
+                                        <div class="flex items-center space-x-1">
+                                            <button type="button" onclick="calPrevMonth()" class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer">
+                                                <i class="fas fa-chevron-left text-[10px]"></i>
+                                            </button>
+                                            <button type="button" onclick="calNextMonth()" class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer">
+                                                <i class="fas fa-chevron-right text-[10px]"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Weekdays Header -->
+                                    <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 mb-1">
+                                        <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+                                    </div>
+
+                                    <!-- Days Grid -->
+                                    <div id="calDaysGrid" class="grid grid-cols-7 gap-0.5 text-center mb-2">
+                                        <!-- Populated dynamically -->
+                                    </div>
+
+                                    <!-- Time Selector Row -->
+                                    <div class="flex items-center justify-between border-t border-slate-100 pt-2 mb-2">
+                                        <span class="text-[11px] font-semibold text-slate-600 flex items-center gap-1">
+                                            <i class="far fa-clock text-slate-400 text-[10px]"></i> Time
+                                        </span>
+                                        <div class="flex items-center space-x-0.5 px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50">
+                                            <select id="calTimeHour" class="bg-transparent text-[11px] font-bold text-slate-800 focus:outline-none cursor-pointer">
+                                                <option value="1">01</option><option value="2">02</option><option value="3">03</option><option value="4">04</option>
+                                                <option value="5" selected>05</option><option value="6">06</option><option value="7">07</option><option value="8">08</option>
+                                                <option value="9">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                                            </select>
+                                            <span class="text-[11px] font-bold text-slate-400">:</span>
+                                            <select id="calTimeMin" class="bg-transparent text-[11px] font-bold text-slate-800 focus:outline-none cursor-pointer">
+                                                <option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option>
+                                            </select>
+                                            <select id="calTimeAmPm" class="bg-transparent text-[11px] font-bold text-emerald-700 focus:outline-none cursor-pointer ml-1">
+                                                <option value="AM">AM</option><option value="PM" selected>PM</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Footer: Reset + Done -->
+                                    <div class="flex items-center justify-between pt-1">
+                                        <button type="button" onclick="resetCustomCalendar()"
+                                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer">
+                                            Reset
+                                        </button>
+                                        <button type="button" onclick="confirmCustomCalendar()"
+                                            class="px-3.5 py-1 rounded-xl text-[11px] font-bold text-white bg-[#044e42] hover:bg-[#033b32] transition cursor-pointer shadow-sm">
+                                            Done
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                             <div>
                                 <label class="text-xs text-slate-300 font-semibold block mb-1 truncate">
@@ -1316,70 +1380,7 @@
                         </div>
                     </div>
 
-                    <!-- CUSTOM CALENDAR & TIME PICKER MODAL (anchored dropdown) -->
-                    <div id="customCalendarModal"
-                        class="hidden fixed z-[200] shadow-2xl"
-                        style="min-width:300px;">
-                        <div class="w-[320px] rounded-[22px] p-5 text-white shadow-2xl space-y-4 border border-slate-700/60"
-                            style="background: #2b303c;" onclick="event.stopPropagation()">
-                            
-                            <!-- Header: Month Year + Arrows -->
-                            <div class="flex items-center justify-between">
-                                <span id="calMonthYearLabel" class="text-sm font-extrabold text-white flex items-center gap-1.5 cursor-pointer">
-                                    December 2026 <i class="fas fa-chevron-right text-[10px] text-slate-400"></i>
-                                </span>
-                                <div class="flex items-center space-x-1">
-                                    <button type="button" onclick="calPrevMonth()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700/50 transition cursor-pointer">
-                                        <i class="fas fa-chevron-left text-xs"></i>
-                                    </button>
-                                    <button type="button" onclick="calNextMonth()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700/50 transition cursor-pointer">
-                                        <i class="fas fa-chevron-right text-xs"></i>
-                                    </button>
-                                </div>
-                            </div>
 
-                            <!-- Weekdays Header -->
-                            <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 tracking-wider">
-                                <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
-                            </div>
-
-                            <!-- Days Grid -->
-                            <div id="calDaysGrid" class="grid grid-cols-7 gap-1 text-center">
-                                <!-- Populated dynamically -->
-                            </div>
-
-                            <!-- Time Row -->
-                            <div class="flex items-center justify-between border-t border-slate-700/60 pt-3">
-                                <span class="text-xs font-semibold text-slate-300">Time</span>
-                                <div class="flex items-center space-x-1 bg-slate-900/90 border border-slate-700/80 rounded-xl px-2.5 py-1">
-                                    <select id="calTimeHour" class="bg-transparent text-xs font-bold text-white font-mono focus:outline-none cursor-pointer">
-                                        <option value="1">01</option><option value="2">02</option><option value="3">03</option><option value="4">04</option>
-                                        <option value="5" selected>05</option><option value="6">06</option><option value="7">07</option><option value="8">08</option>
-                                        <option value="9">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
-                                    </select>
-                                    <span class="text-xs font-bold text-slate-400 font-mono">:</span>
-                                    <select id="calTimeMin" class="bg-transparent text-xs font-bold text-white font-mono focus:outline-none cursor-pointer">
-                                        <option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option>
-                                    </select>
-                                    <select id="calTimeAmPm" class="bg-transparent text-xs font-bold text-blue-400 font-mono focus:outline-none cursor-pointer ml-1">
-                                        <option value="AM">AM</option><option value="PM" selected>PM</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- Footer: Reset + Confirm -->
-                            <div class="flex items-center justify-between pt-1">
-                                <button type="button" onclick="resetCustomCalendar()"
-                                    class="px-5 py-2 rounded-full text-xs font-bold text-slate-300 bg-slate-700/80 hover:bg-slate-600 transition active:scale-95 cursor-pointer">
-                                    Reset
-                                </button>
-                                <button type="button" onclick="confirmCustomCalendar()"
-                                    class="w-10 h-10 rounded-full bg-blue-500 hover:bg-blue-400 text-white flex items-center justify-center text-sm shadow-lg shadow-blue-500/40 transition active:scale-95 cursor-pointer">
-                                    <i class="fas fa-check font-bold"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
 
                 </div>
 
@@ -3130,24 +3131,20 @@
             if (hiddenInp) hiddenInp.value = defaultStr;
         }
 
+        function toggleCustomCalendarDropdown(e) {
+            if (e) e.stopPropagation();
+            const modal = document.getElementById('customCalendarModal');
+            if (!modal) return;
+            if (!modal.classList.contains('hidden')) {
+                closeCustomCalendarModal();
+            } else {
+                openCustomCalendarModal();
+            }
+        }
+
         function openCustomCalendarModal() {
             const modal = document.getElementById('customCalendarModal');
-            const btn = document.getElementById('passengerDepDateBtn');
-            if (!modal || !btn) return;
-
-            // Position dropdown below the trigger button
-            const rect = btn.getBoundingClientRect();
-            const spaceBelow = window.innerHeight - rect.bottom;
-            if (spaceBelow < 420) {
-                // Not enough room below — open above
-                modal.style.top = '';
-                modal.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
-            } else {
-                modal.style.bottom = '';
-                modal.style.top = (rect.bottom + window.scrollY + 6) + 'px';
-            }
-            modal.style.left = Math.max(4, Math.min(rect.left, window.innerWidth - 328)) + 'px';
-
+            if (!modal) return;
             modal.classList.remove('hidden');
 
             if (!calSelectedDate) {
@@ -3198,7 +3195,7 @@
         function renderCustomCalendarGrid() {
             const label = document.getElementById('calMonthYearLabel');
             if (label) {
-                label.innerHTML = `${MONTH_NAMES[calCurrentMonth]} ${calCurrentYear} <i class="fas fa-chevron-right text-[10px] text-slate-400"></i>`;
+                label.innerText = `${MONTH_NAMES[calCurrentMonth]} ${calCurrentYear}`;
             }
             const grid = document.getElementById('calDaysGrid');
             if (!grid) return;
@@ -3221,20 +3218,20 @@
 
             for (let i = startDayIdx - 1; i >= 0; i--) {
                 const d = daysInPrevMonth - i;
-                html += `<span class="h-9 flex items-center justify-center text-xs text-slate-600 cursor-not-allowed select-none">${d}</span>`;
+                html += `<span class="w-7 h-7 mx-auto flex items-center justify-center text-[10px] text-slate-300 select-none">${d}</span>`;
             }
 
             for (let d = 1; d <= daysInMonth; d++) {
                 const isSelected = (calCurrentYear === selY && calCurrentMonth === selM && d === selD);
                 const isToday = (calCurrentYear === todayY && calCurrentMonth === todayM && d === todayD);
                 
-                let cls = 'w-9 h-9 mx-auto rounded-full flex items-center justify-center text-xs font-semibold cursor-pointer transition select-none';
+                let cls = 'w-7 h-7 mx-auto rounded-lg flex items-center justify-center text-[11px] font-medium cursor-pointer transition select-none';
                 if (isSelected) {
-                    cls += ' bg-blue-600 text-white font-bold shadow-md shadow-blue-500/30';
+                    cls += ' bg-[#044e42] text-white font-bold shadow-sm';
                 } else if (isToday) {
-                    cls += ' text-blue-400 font-bold hover:bg-slate-700/60';
+                    cls += ' text-[#044e42] font-bold border border-[#044e42]/40 hover:bg-emerald-50';
                 } else {
-                    cls += ' text-slate-200 hover:bg-slate-700/60';
+                    cls += ' text-slate-700 hover:bg-slate-100 hover:text-slate-900';
                 }
 
                 html += `<button type="button" onclick="selectCalDay(${d})" class="${cls}">${d}</button>`;
