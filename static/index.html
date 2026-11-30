@@ -1207,38 +1207,79 @@
                                         </button>
                                     </div>
 
-                                    <!-- 4 Columns Side-by-Side: Date | Hour | Min | AM/PM -->
-                                    <div class="grid grid-cols-4 gap-1.5 py-1 select-none">
-                                        <!-- 1. DATE COLUMN -->
-                                        <div class="flex flex-col items-center bg-slate-100/60 rounded-xl p-1 border border-slate-200/60">
+                                    <!-- 4 Columns Side-by-Side: Date | Hour | Min | AM/PM in ONE Single Horizontal Line -->
+                                    <div class="grid grid-cols-12 gap-1.5 py-1 select-none items-center">
+                                        <!-- 1. DATE COLUMN (col-span-4) -->
+                                        <div class="col-span-4 flex flex-col items-center bg-slate-100/70 rounded-xl p-1 border border-slate-200/80"
+                                            onwheel="event.preventDefault(); stepWheel('date', event.deltaY > 0 ? 1 : -1)">
                                             <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Date</span>
-                                            <button type="button" onclick="stepWheel('date', -1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-up"></i></button>
-                                            <div id="wheelDates" class="w-full overflow-y-auto max-h-[115px] space-y-1 no-scrollbar text-center py-0.5"></div>
-                                            <button type="button" onclick="stepWheel('date', 1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-down"></i></button>
+                                            <button type="button" onclick="stepWheel('date', -1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg">
+                                                <i class="fas fa-chevron-up"></i>
+                                            </button>
+                                            <!-- Single Value Box -->
+                                            <div id="dispWheelDate" class="w-full h-[46px] rounded-lg flex flex-col items-center justify-center transition shadow-sm px-1 cursor-pointer select-none active:scale-95"
+                                                style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);"
+                                                onclick="stepWheel('date', 1)">
+                                                <div id="dispWheelDateLabel" class="text-[9px] font-extrabold uppercase leading-tight tracking-wider" style="color: #ffffff !important;">Today</div>
+                                                <div id="dispWheelDateSub" class="text-xs font-black leading-tight mt-0.5" style="color: #ffffff !important;">Dec 1</div>
+                                            </div>
+                                            <button type="button" onclick="stepWheel('date', 1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg">
+                                                <i class="fas fa-chevron-down"></i>
+                                            </button>
                                         </div>
 
-                                        <!-- 2. HOUR COLUMN -->
-                                        <div class="flex flex-col items-center bg-slate-100/60 rounded-xl p-1 border border-slate-200/60">
+                                        <!-- 2. HOUR COLUMN (col-span-3) -->
+                                        <div class="col-span-3 flex flex-col items-center bg-slate-100/70 rounded-xl p-1 border border-slate-200/80"
+                                            onwheel="event.preventDefault(); stepWheel('hour', event.deltaY > 0 ? 1 : -1)">
                                             <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Hour</span>
-                                            <button type="button" onclick="stepWheel('hour', -1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-up"></i></button>
-                                            <div id="wheelHours" class="w-full overflow-y-auto max-h-[115px] space-y-1 no-scrollbar text-center py-0.5"></div>
-                                            <button type="button" onclick="stepWheel('hour', 1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-down"></i></button>
+                                            <button type="button" onclick="stepWheel('hour', -1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg">
+                                                <i class="fas fa-chevron-up"></i>
+                                            </button>
+                                            <!-- Single Value Box -->
+                                            <div id="dispWheelHour" class="w-full h-[46px] rounded-lg flex items-center justify-center transition shadow-sm px-1 cursor-pointer select-none active:scale-95 text-base font-black tracking-wide"
+                                                style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);"
+                                                onclick="stepWheel('hour', 1)">
+                                                05
+                                            </div>
+                                            <button type="button" onclick="stepWheel('hour', 1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg">
+                                                <i class="fas fa-chevron-down"></i>
+                                            </button>
                                         </div>
 
-                                        <!-- 3. MINUTE COLUMN -->
-                                        <div class="flex flex-col items-center bg-slate-100/60 rounded-xl p-1 border border-slate-200/60">
+                                        <!-- 3. MINUTE COLUMN (col-span-3) -->
+                                        <div class="col-span-3 flex flex-col items-center bg-slate-100/70 rounded-xl p-1 border border-slate-200/80"
+                                            onwheel="event.preventDefault(); stepWheel('min', event.deltaY > 0 ? 1 : -1)">
                                             <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Min</span>
-                                            <button type="button" onclick="stepWheel('min', -1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-up"></i></button>
-                                            <div id="wheelMins" class="w-full overflow-y-auto max-h-[115px] space-y-1 no-scrollbar text-center py-0.5"></div>
-                                            <button type="button" onclick="stepWheel('min', 1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-down"></i></button>
+                                            <button type="button" onclick="stepWheel('min', -1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg">
+                                                <i class="fas fa-chevron-up"></i>
+                                            </button>
+                                            <!-- Single Value Box -->
+                                            <div id="dispWheelMin" class="w-full h-[46px] rounded-lg flex items-center justify-center transition shadow-sm px-1 cursor-pointer select-none active:scale-95 text-base font-black tracking-wide"
+                                                style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);"
+                                                onclick="stepWheel('min', 1)">
+                                                :00
+                                            </div>
+                                            <button type="button" onclick="stepWheel('min', 1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg">
+                                                <i class="fas fa-chevron-down"></i>
+                                            </button>
                                         </div>
 
-                                        <!-- 4. AM / PM COLUMN -->
-                                        <div class="flex flex-col items-center bg-slate-100/60 rounded-xl p-1 border border-slate-200/60">
+                                        <!-- 4. AM / PM COLUMN (col-span-2) -->
+                                        <div class="col-span-2 flex flex-col items-center bg-slate-100/70 rounded-xl p-1 border border-slate-200/80"
+                                            onwheel="event.preventDefault(); stepWheel('ampm', -1)">
                                             <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-0.5">AM/PM</span>
-                                            <button type="button" onclick="stepWheel('ampm', -1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-up"></i></button>
-                                            <div id="wheelAmPm" class="w-full overflow-y-auto max-h-[115px] space-y-1 no-scrollbar text-center py-0.5"></div>
-                                            <button type="button" onclick="stepWheel('ampm', 1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-down"></i></button>
+                                            <button type="button" onclick="stepWheel('ampm', -1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg">
+                                                <i class="fas fa-chevron-up"></i>
+                                            </button>
+                                            <!-- Single Value Box -->
+                                            <div id="dispWheelAmPm" class="w-full h-[46px] rounded-lg flex items-center justify-center transition shadow-sm px-1 cursor-pointer select-none active:scale-95 text-xs font-black tracking-wider"
+                                                style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);"
+                                                onclick="stepWheel('ampm', 1)">
+                                                PM
+                                            </div>
+                                            <button type="button" onclick="stepWheel('ampm', 1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg">
+                                                <i class="fas fa-chevron-down"></i>
+                                            </button>
                                         </div>
                                     </div>
 
@@ -3191,125 +3232,27 @@
         }
 
         function renderWheelDates() {
-            const container = document.getElementById('wheelDates');
-            if (!container) return;
             if (!wheelDateList || wheelDateList.length === 0) buildWheelDateList();
-
-            let html = '';
-            wheelDateList.forEach((item, idx) => {
-                const isSel = (idx === wheelDateIdx);
-                if (isSel) {
-                    html += `
-                    <button type="button" onclick="selectWheelDate(${idx})" id="wheel-date-opt-${idx}"
-                        class="w-full py-1.5 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 shadow-md flex flex-col items-center justify-center"
-                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);">
-                        <div class="text-[9px] font-extrabold uppercase leading-tight tracking-wider" style="color: #ffffff !important;">${item.label}</div>
-                        <div class="text-[11px] font-black leading-tight mt-0.5" style="color: #ffffff !important;">${item.sub}</div>
-                    </button>`;
-                } else {
-                    html += `
-                    <button type="button" onclick="selectWheelDate(${idx})" id="wheel-date-opt-${idx}"
-                        class="w-full py-1.5 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 hover:bg-slate-200/70 flex flex-col items-center justify-center"
-                        style="background: #ffffff; color: #1e293b; box-shadow: 1px 1px 2px rgba(0,0,0,0.04);">
-                        <div class="text-[8px] font-bold text-slate-400 uppercase leading-tight tracking-wider">${item.label}</div>
-                        <div class="text-[10px] font-bold text-slate-800 leading-tight mt-0.5">${item.sub}</div>
-                    </button>`;
-                }
-            });
-            container.innerHTML = html;
-
-            const activeEl = document.getElementById(`wheel-date-opt-${wheelDateIdx}`);
-            if (activeEl) {
-                activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            }
+            const item = wheelDateList[wheelDateIdx] || wheelDateList[0];
+            const labelEl = document.getElementById('dispWheelDateLabel');
+            const subEl = document.getElementById('dispWheelDateSub');
+            if (labelEl) labelEl.innerText = item.label;
+            if (subEl) subEl.innerText = item.sub;
         }
 
         function renderWheelHours() {
-            const container = document.getElementById('wheelHours');
-            if (!container) return;
-
-            let html = '';
-            for (let h = 1; h <= 12; h++) {
-                const isSel = (h === wheelHour);
-                if (isSel) {
-                    html += `
-                    <button type="button" onclick="selectWheelHour(${h})" id="wheel-hour-opt-${h}"
-                        class="w-full py-2 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 shadow-md"
-                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);">
-                        <div class="text-xs font-black" style="color: #ffffff !important;">${String(h).padStart(2, '0')}</div>
-                    </button>`;
-                } else {
-                    html += `
-                    <button type="button" onclick="selectWheelHour(${h})" id="wheel-hour-opt-${h}"
-                        class="w-full py-2 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 hover:bg-slate-200/70"
-                        style="background: #ffffff; color: #1e293b; box-shadow: 1px 1px 2px rgba(0,0,0,0.04);">
-                        <div class="text-xs font-bold text-slate-800">${String(h).padStart(2, '0')}</div>
-                    </button>`;
-                }
-            }
-            container.innerHTML = html;
-
-            const activeEl = document.getElementById(`wheel-hour-opt-${wheelHour}`);
-            if (activeEl) {
-                activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            }
+            const el = document.getElementById('dispWheelHour');
+            if (el) el.innerText = String(wheelHour).padStart(2, '0');
         }
 
         function renderWheelMins() {
-            const container = document.getElementById('wheelMins');
-            if (!container) return;
-
-            let html = '';
-            WHEEL_MIN_OPTIONS.forEach(m => {
-                const isSel = (m === wheelMin);
-                if (isSel) {
-                    html += `
-                    <button type="button" onclick="selectWheelMin('${m}')" id="wheel-min-opt-${m}"
-                        class="w-full py-2 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 shadow-md"
-                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);">
-                        <div class="text-xs font-black" style="color: #ffffff !important;">:${m}</div>
-                    </button>`;
-                } else {
-                    html += `
-                    <button type="button" onclick="selectWheelMin('${m}')" id="wheel-min-opt-${m}"
-                        class="w-full py-2 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 hover:bg-slate-200/70"
-                        style="background: #ffffff; color: #1e293b; box-shadow: 1px 1px 2px rgba(0,0,0,0.04);">
-                        <div class="text-xs font-bold text-slate-800">:${m}</div>
-                    </button>`;
-                }
-            });
-            container.innerHTML = html;
-
-            const activeEl = document.getElementById(`wheel-min-opt-${wheelMin}`);
-            if (activeEl) {
-                activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            }
+            const el = document.getElementById('dispWheelMin');
+            if (el) el.innerText = ':' + wheelMin;
         }
 
         function renderWheelAmPm() {
-            const container = document.getElementById('wheelAmPm');
-            if (!container) return;
-
-            let html = '';
-            ['AM', 'PM'].forEach(ap => {
-                const isSel = (ap === wheelAmPm);
-                if (isSel) {
-                    html += `
-                    <button type="button" onclick="selectWheelAmPm('${ap}')" id="wheel-ampm-opt-${ap}"
-                        class="w-full py-2.5 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 shadow-md"
-                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);">
-                        <div class="text-xs font-black tracking-wider" style="color: #ffffff !important;">${ap}</div>
-                    </button>`;
-                } else {
-                    html += `
-                    <button type="button" onclick="selectWheelAmPm('${ap}')" id="wheel-ampm-opt-${ap}"
-                        class="w-full py-2.5 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 hover:bg-slate-200/70"
-                        style="background: #ffffff; color: #1e293b; box-shadow: 1px 1px 2px rgba(0,0,0,0.04);">
-                        <div class="text-xs font-bold text-slate-800 tracking-wider">${ap}</div>
-                    </button>`;
-                }
-            });
-            container.innerHTML = html;
+            const el = document.getElementById('dispWheelAmPm');
+            if (el) el.innerText = wheelAmPm;
         }
 
         function renderAllWheelColumns() {
