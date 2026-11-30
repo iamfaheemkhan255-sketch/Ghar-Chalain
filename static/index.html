@@ -1186,97 +1186,67 @@
                                 </button>
                                 <input type="hidden" id="passengerDepDate" value="Today @ 5:00 PM">
 
-                                <!-- UBER RESERVE STYLE DEPARTURE DATE & TIME PICKER -->
-                                <div id="customCalendarModal" class="hidden absolute top-full left-0 mt-2 z-50 w-[285px] rounded-[22px] p-3.5 border border-white/95 shadow-2xl select-none"
-                                    style="background: linear-gradient(145deg, #ffffff 0%, #f4f7fb 100%); box-shadow: 0 16px 36px -6px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255,255,255,0.9);"
+                                <!-- MOBILE BACKDROP -->
+                                <div id="calendarMobileBackdrop" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-[190] sm:hidden" onclick="closeCustomCalendarModal()"></div>
+
+                                <!-- 4-COLUMN WHEEL PICKER (Dropdown on Desktop, Native Bottom Sheet on Mobile) -->
+                                <div id="customCalendarModal" class="hidden fixed sm:absolute inset-x-0 bottom-0 sm:inset-auto sm:top-full sm:left-0 sm:mt-2 z-[200] w-full sm:w-[325px] rounded-t-[28px] sm:rounded-[22px] p-4 pb-6 sm:pb-4 border border-white/95 shadow-2xl select-none animate-slide-up sm:animate-none"
+                                    style="background: linear-gradient(145deg, #ffffff 0%, #f4f7fb 100%); box-shadow: 0 -8px 25px rgba(0,0,0,0.15), 0 16px 36px -6px rgba(15, 23, 42, 0.18);"
                                     onclick="event.stopPropagation()">
                                     
+                                    <!-- Mobile Drag Handle -->
+                                    <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden"></div>
+
                                     <!-- Header -->
-                                    <div class="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200/80">
+                                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/80">
                                         <span class="text-xs font-black text-slate-800 flex items-center gap-1.5 font-display tracking-wide">
-                                            <i class="fas fa-calendar-check text-emerald-600 text-xs"></i> Schedule Departure
+                                            <i class="fas fa-clock text-amber-500 text-xs"></i> Select Departure
                                         </span>
                                         <button type="button" onclick="closeCustomCalendarModal()" class="text-slate-400 hover:text-slate-700 text-xs px-1 cursor-pointer">
                                             <i class="fas fa-times"></i>
                                         </button>
                                     </div>
 
-                                    <!-- 1. Day Selector: Uber Horizontal Strip -->
-                                    <div class="mb-3">
-                                        <div class="flex items-center justify-between mb-1.5">
-                                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Select Day</span>
-                                            <button type="button" onclick="toggleUberMoreCalendar()" id="uberMoreCalBtn" class="text-[10px] font-bold text-teal-700 hover:text-teal-900 cursor-pointer flex items-center gap-1">
-                                                <span>More dates</span> <i class="fas fa-chevron-down text-[8px]" id="uberMoreChevron"></i>
-                                            </button>
+                                    <!-- 4 Columns Side-by-Side: Date | Hour | Min | AM/PM -->
+                                    <div class="grid grid-cols-4 gap-1.5 py-1 select-none">
+                                        <!-- 1. DATE COLUMN -->
+                                        <div class="flex flex-col items-center bg-slate-100/60 rounded-xl p-1 border border-slate-200/60">
+                                            <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Date</span>
+                                            <button type="button" onclick="stepWheel('date', -1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-up"></i></button>
+                                            <div id="wheelDates" class="w-full overflow-y-auto max-h-[115px] space-y-1 no-scrollbar text-center py-0.5"></div>
+                                            <button type="button" onclick="stepWheel('date', 1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-down"></i></button>
                                         </div>
-                                        <div id="uberDayStrip" class="grid grid-cols-4 gap-1.5">
-                                            <!-- Dynamically filled with Today, Tomorrow, Day+2, Day+3 -->
+
+                                        <!-- 2. HOUR COLUMN -->
+                                        <div class="flex flex-col items-center bg-slate-100/60 rounded-xl p-1 border border-slate-200/60">
+                                            <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Hour</span>
+                                            <button type="button" onclick="stepWheel('hour', -1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-up"></i></button>
+                                            <div id="wheelHours" class="w-full overflow-y-auto max-h-[115px] space-y-1 no-scrollbar text-center py-0.5"></div>
+                                            <button type="button" onclick="stepWheel('hour', 1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-down"></i></button>
+                                        </div>
+
+                                        <!-- 3. MINUTE COLUMN -->
+                                        <div class="flex flex-col items-center bg-slate-100/60 rounded-xl p-1 border border-slate-200/60">
+                                            <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Min</span>
+                                            <button type="button" onclick="stepWheel('min', -1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-up"></i></button>
+                                            <div id="wheelMins" class="w-full overflow-y-auto max-h-[115px] space-y-1 no-scrollbar text-center py-0.5"></div>
+                                            <button type="button" onclick="stepWheel('min', 1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-down"></i></button>
+                                        </div>
+
+                                        <!-- 4. AM / PM COLUMN -->
+                                        <div class="flex flex-col items-center bg-slate-100/60 rounded-xl p-1 border border-slate-200/60">
+                                            <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-0.5">AM/PM</span>
+                                            <button type="button" onclick="stepWheel('ampm', -1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-up"></i></button>
+                                            <div id="wheelAmPm" class="w-full overflow-y-auto max-h-[115px] space-y-1 no-scrollbar text-center py-0.5"></div>
+                                            <button type="button" onclick="stepWheel('ampm', 1)" class="w-full text-center text-slate-400 hover:text-slate-800 text-[10px] py-0.5 cursor-pointer transition active:scale-90"><i class="fas fa-chevron-down"></i></button>
                                         </div>
                                     </div>
 
-                                    <!-- Optional Mini Month View (Hidden by default, shown when clicking 'More dates') -->
-                                    <div id="uberMoreCalendarView" class="hidden mb-3 p-2 rounded-xl bg-slate-50 border border-slate-200/80">
-                                        <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-200">
-                                            <span id="calMonthYearLabel" class="text-[10px] font-black text-slate-800"></span>
-                                            <div class="flex items-center space-x-1">
-                                                <button type="button" onclick="calPrevMonth()" class="w-5 h-5 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 text-[8px]"><i class="fas fa-chevron-left"></i></button>
-                                                <button type="button" onclick="calNextMonth()" class="w-5 h-5 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 text-[8px]"><i class="fas fa-chevron-right"></i></button>
-                                            </div>
-                                        </div>
-                                        <div class="grid grid-cols-7 text-center text-[8px] font-bold text-slate-400 mb-1">
-                                            <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
-                                        </div>
-                                        <div id="calDaysGrid" class="grid grid-cols-7 gap-0.5 text-center"></div>
-                                    </div>
-
-                                    <!-- 2. Time Selector: Popular Time Chips -->
-                                    <div class="mb-3">
-                                        <div class="flex items-center justify-between mb-1.5">
-                                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Departure Time</span>
-                                            <button type="button" onclick="toggleCustomTimePop()" class="text-[10px] font-bold text-teal-700 hover:text-teal-900 cursor-pointer flex items-center gap-1">
-                                                <i class="far fa-clock text-[9px]"></i> <span id="uberCustomTimeLabel">Custom time</span>
-                                            </button>
-                                        </div>
-                                        <div id="uberTimeChipsGrid" class="grid grid-cols-2 gap-1.5">
-                                            <!-- Chips: Morning 8:00 AM, Afternoon 2:00 PM, Evening 5:00 PM, Night 9:00 PM -->
-                                        </div>
-                                    </div>
-
-                                    <!-- Hidden inputs for time values -->
-                                    <input type="hidden" id="calTimeHour" value="5">
-                                    <input type="hidden" id="calTimeMin" value="00">
-                                    <input type="hidden" id="calTimeAmPm" value="PM">
-
-                                    <!-- Custom Scroll Time Pop-up (Opens when clicking Custom Time) -->
-                                    <div id="calTimePickerPop" class="hidden mb-3 p-2.5 rounded-xl border border-white/90 shadow-xl bg-gradient-to-b from-white to-slate-100">
-                                        <div class="flex items-center justify-between pb-1 mb-1.5 border-b border-slate-200 text-[10px] font-bold text-slate-700">
-                                            <span class="flex items-center gap-1"><i class="fas fa-sliders-h text-amber-500 text-[9px]"></i> Scroll Custom Time</span>
-                                            <button type="button" onclick="closeCustomTimePop()" class="text-slate-400 hover:text-slate-700 text-[10px]"><i class="fas fa-times"></i></button>
-                                        </div>
-                                        <div class="grid grid-cols-3 gap-1.5 text-center py-0.5">
-                                            <div>
-                                                <div class="text-[8px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Hour</div>
-                                                <div id="timeScrollHours" class="overflow-y-auto max-h-[70px] pr-0.5 space-y-0.5 no-scrollbar"></div>
-                                            </div>
-                                            <div>
-                                                <div class="text-[8px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Min</div>
-                                                <div id="timeScrollMins" class="overflow-y-auto max-h-[70px] pr-0.5 space-y-0.5 no-scrollbar"></div>
-                                            </div>
-                                            <div>
-                                                <div class="text-[8px] font-black text-slate-400 uppercase tracking-wider mb-0.5">AM/PM</div>
-                                                <div id="timeScrollAmPm" class="overflow-y-auto max-h-[70px] space-y-0.5 no-scrollbar"></div>
-                                            </div>
-                                        </div>
-                                        <button type="button" onclick="applyCustomTimePop()" class="w-full mt-1.5 py-1 rounded-lg text-[10px] font-bold text-white transition active:scale-95 shadow-sm" style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%);">
-                                            Apply Time
-                                        </button>
-                                    </div>
-
-                                    <!-- 3. Bottom Summary & Done Button -->
-                                    <div class="flex items-center justify-between pt-2 border-t border-slate-200/80">
+                                    <!-- Bottom Summary & Done Button -->
+                                    <div class="flex items-center justify-between pt-2.5 mt-2 border-t border-slate-200/80">
                                         <div class="min-w-0 pr-2">
                                             <div class="text-[9px] font-bold text-slate-400 uppercase">Selected:</div>
-                                            <div id="uberSelectionSummary" class="text-xs font-black text-[#044e42] truncate">Today @ 5:00 PM</div>
+                                            <div id="wheelSelectionSummary" class="text-xs font-black text-[#044e42] truncate">Today @ 5:00 PM</div>
                                         </div>
                                         <button type="button" onclick="confirmCustomCalendar()"
                                             class="px-5 py-2 rounded-xl text-xs font-black text-white transition active:scale-95 cursor-pointer flex items-center gap-1.5 shadow-md shrink-0"
@@ -3137,81 +3107,265 @@
         let passengerRideType = 'SHARED';
         let passengerSeats = 1;
 
-        let calCurrentYear = 2026;
-        let calCurrentMonth = 11; // 0-indexed (11 = Dec)
-        let calSelectedDate = null; // Date object
+        // ==========================================
+        // 4-COLUMN WHEEL PICKER (Option A)
+        // Date | Hour | Min | AM/PM
+        // ==========================================
+        let wheelDateList = [];
+        let wheelDateIdx = 0; // 0 = Today, 1 = Tomorrow, 2..13 = next days
+        let wheelHour = 5;
+        let wheelMin = '00';
+        let wheelAmPm = 'PM';
 
-        const MONTH_NAMES = [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        ];
+        const WHEEL_MIN_OPTIONS = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
+        const WHEEL_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const WHEEL_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-        function initDepartureDate() {
-            if (!calSelectedDate) {
-                calSelectedDate = new Date();
-                calSelectedDate.setHours(calSelectedDate.getHours() + 2);
-                calSelectedDate.setMinutes(calSelectedDate.getMinutes() >= 30 ? 30 : 0);
+        function buildWheelDateList() {
+            wheelDateList = [];
+            const now = new Date();
+            for (let i = 0; i < 14; i++) {
+                const d = new Date(now);
+                d.setDate(now.getDate() + i);
+                let label = '';
+                let sub = `${WHEEL_MONTHS[d.getMonth()]} ${d.getDate()}`;
+                if (i === 0) {
+                    label = 'Today';
+                } else if (i === 1) {
+                    label = 'Tmrw';
+                } else {
+                    label = WHEEL_DAYS[d.getDay()];
+                }
+                wheelDateList.push({
+                    dateObj: d,
+                    label: label,
+                    sub: sub
+                });
             }
-            calCurrentYear = calSelectedDate.getFullYear();
-            calCurrentMonth = calSelectedDate.getMonth();
-
-            let h = calSelectedDate.getHours();
-            const ap = h >= 12 ? 'PM' : 'AM';
-            h = h % 12 || 12;
-            const m = calSelectedDate.getMinutes() >= 30 ? '30' : '00';
-
-            const defaultStr = `Today @ ${h}:${m} ${ap}`;
-            const dispEl = document.getElementById('passengerDepDateDisplay');
-            if (dispEl) dispEl.innerText = defaultStr;
-            const hiddenInp = document.getElementById('passengerDepDate');
-            if (hiddenInp) hiddenInp.value = defaultStr;
         }
 
-        let calSelectedHour = 5;
-        let calSelectedMin = '00';
-        let calSelectedAmPm = 'PM';
-
-        const UBER_TIME_PRESETS = [
-            { id: 'morning', label: 'Morning', time: '8:00 AM', h: 8, m: '00', ap: 'AM', icon: 'fa-sun text-amber-500' },
-            { id: 'afternoon', label: 'Afternoon', time: '2:00 PM', h: 2, m: '00', ap: 'PM', icon: 'fa-cloud-sun text-amber-400' },
-            { id: 'evening', label: 'Evening', time: '5:00 PM', h: 5, m: '00', ap: 'PM', icon: 'fa-sunset text-orange-500' },
-            { id: 'night', label: 'Night', time: '9:00 PM', h: 9, m: '00', ap: 'PM', icon: 'fa-moon text-indigo-400' }
-        ];
-
         function initDepartureDate() {
-            if (!calSelectedDate) {
-                calSelectedDate = new Date();
-                calSelectedDate.setHours(calSelectedDate.getHours() + 2);
-                calSelectedDate.setMinutes(calSelectedDate.getMinutes() >= 30 ? 30 : 0);
-            }
-            calCurrentYear = calSelectedDate.getFullYear();
-            calCurrentMonth = calSelectedDate.getMonth();
+            buildWheelDateList();
+            wheelDateIdx = 0;
 
-            let h = calSelectedDate.getHours();
-            const ap = h >= 12 ? 'PM' : 'AM';
+            const now = new Date();
+            now.setHours(now.getHours() + 2);
+            let h = now.getHours();
+            wheelAmPm = h >= 12 ? 'PM' : 'AM';
             h = h % 12 || 12;
-            const m = calSelectedDate.getMinutes() >= 30 ? '30' : '00';
+            wheelHour = h;
 
-            calSelectedHour = h;
-            calSelectedMin = m;
-            calSelectedAmPm = ap;
+            let m = Math.round(now.getMinutes() / 5) * 5;
+            if (m >= 60) m = 55;
+            wheelMin = String(m).padStart(2, '0');
 
-            const hEl = document.getElementById('calTimeHour');
-            const mEl = document.getElementById('calTimeMin');
-            const apEl = document.getElementById('calTimeAmPm');
-            if (hEl) hEl.value = String(h);
-            if (mEl) mEl.value = m;
-            if (apEl) apEl.value = ap;
-
-            renderUberDayStrip();
-            renderUberTimeChips();
-            updateUberSelectionSummary();
-
-            const defaultStr = getFormattedDepartureString();
+            const initStr = getFormattedWheelString();
             const dispEl = document.getElementById('passengerDepDateDisplay');
-            if (dispEl) dispEl.innerText = defaultStr;
+            if (dispEl) dispEl.innerText = initStr;
             const hiddenInp = document.getElementById('passengerDepDate');
-            if (hiddenInp) hiddenInp.value = defaultStr;
+            if (hiddenInp) hiddenInp.value = initStr;
+
+            renderAllWheelColumns();
+        }
+
+        function getFormattedWheelString() {
+            if (!wheelDateList || !wheelDateList.length) {
+                buildWheelDateList();
+            }
+            const item = wheelDateList[wheelDateIdx] || wheelDateList[0];
+            const timeStr = `${wheelHour}:${wheelMin} ${wheelAmPm}`;
+            if (wheelDateIdx === 0) {
+                return `Today @ ${timeStr}`;
+            } else if (wheelDateIdx === 1) {
+                return `Tomorrow @ ${timeStr}`;
+            } else {
+                return `${item.sub} @ ${timeStr}`;
+            }
+        }
+
+        function updateWheelSelectionSummary() {
+            const summaryEl = document.getElementById('wheelSelectionSummary');
+            if (summaryEl) {
+                summaryEl.innerText = getFormattedWheelString();
+            }
+        }
+
+        function renderWheelDates() {
+            const container = document.getElementById('wheelDates');
+            if (!container) return;
+            if (!wheelDateList || wheelDateList.length === 0) buildWheelDateList();
+
+            let html = '';
+            wheelDateList.forEach((item, idx) => {
+                const isSel = (idx === wheelDateIdx);
+                if (isSel) {
+                    html += `
+                    <button type="button" onclick="selectWheelDate(${idx})" id="wheel-date-opt-${idx}"
+                        class="w-full py-1.5 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 shadow-md flex flex-col items-center justify-center"
+                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);">
+                        <div class="text-[9px] font-extrabold uppercase leading-tight tracking-wider" style="color: #ffffff !important;">${item.label}</div>
+                        <div class="text-[11px] font-black leading-tight mt-0.5" style="color: #ffffff !important;">${item.sub}</div>
+                    </button>`;
+                } else {
+                    html += `
+                    <button type="button" onclick="selectWheelDate(${idx})" id="wheel-date-opt-${idx}"
+                        class="w-full py-1.5 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 hover:bg-slate-200/70 flex flex-col items-center justify-center"
+                        style="background: #ffffff; color: #1e293b; box-shadow: 1px 1px 2px rgba(0,0,0,0.04);">
+                        <div class="text-[8px] font-bold text-slate-400 uppercase leading-tight tracking-wider">${item.label}</div>
+                        <div class="text-[10px] font-bold text-slate-800 leading-tight mt-0.5">${item.sub}</div>
+                    </button>`;
+                }
+            });
+            container.innerHTML = html;
+
+            const activeEl = document.getElementById(`wheel-date-opt-${wheelDateIdx}`);
+            if (activeEl) {
+                activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }
+
+        function renderWheelHours() {
+            const container = document.getElementById('wheelHours');
+            if (!container) return;
+
+            let html = '';
+            for (let h = 1; h <= 12; h++) {
+                const isSel = (h === wheelHour);
+                if (isSel) {
+                    html += `
+                    <button type="button" onclick="selectWheelHour(${h})" id="wheel-hour-opt-${h}"
+                        class="w-full py-2 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 shadow-md"
+                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);">
+                        <div class="text-xs font-black" style="color: #ffffff !important;">${String(h).padStart(2, '0')}</div>
+                    </button>`;
+                } else {
+                    html += `
+                    <button type="button" onclick="selectWheelHour(${h})" id="wheel-hour-opt-${h}"
+                        class="w-full py-2 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 hover:bg-slate-200/70"
+                        style="background: #ffffff; color: #1e293b; box-shadow: 1px 1px 2px rgba(0,0,0,0.04);">
+                        <div class="text-xs font-bold text-slate-800">${String(h).padStart(2, '0')}</div>
+                    </button>`;
+                }
+            }
+            container.innerHTML = html;
+
+            const activeEl = document.getElementById(`wheel-hour-opt-${wheelHour}`);
+            if (activeEl) {
+                activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }
+
+        function renderWheelMins() {
+            const container = document.getElementById('wheelMins');
+            if (!container) return;
+
+            let html = '';
+            WHEEL_MIN_OPTIONS.forEach(m => {
+                const isSel = (m === wheelMin);
+                if (isSel) {
+                    html += `
+                    <button type="button" onclick="selectWheelMin('${m}')" id="wheel-min-opt-${m}"
+                        class="w-full py-2 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 shadow-md"
+                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);">
+                        <div class="text-xs font-black" style="color: #ffffff !important;">:${m}</div>
+                    </button>`;
+                } else {
+                    html += `
+                    <button type="button" onclick="selectWheelMin('${m}')" id="wheel-min-opt-${m}"
+                        class="w-full py-2 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 hover:bg-slate-200/70"
+                        style="background: #ffffff; color: #1e293b; box-shadow: 1px 1px 2px rgba(0,0,0,0.04);">
+                        <div class="text-xs font-bold text-slate-800">:${m}</div>
+                    </button>`;
+                }
+            });
+            container.innerHTML = html;
+
+            const activeEl = document.getElementById(`wheel-min-opt-${wheelMin}`);
+            if (activeEl) {
+                activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }
+
+        function renderWheelAmPm() {
+            const container = document.getElementById('wheelAmPm');
+            if (!container) return;
+
+            let html = '';
+            ['AM', 'PM'].forEach(ap => {
+                const isSel = (ap === wheelAmPm);
+                if (isSel) {
+                    html += `
+                    <button type="button" onclick="selectWheelAmPm('${ap}')" id="wheel-ampm-opt-${ap}"
+                        class="w-full py-2.5 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 shadow-md"
+                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);">
+                        <div class="text-xs font-black tracking-wider" style="color: #ffffff !important;">${ap}</div>
+                    </button>`;
+                } else {
+                    html += `
+                    <button type="button" onclick="selectWheelAmPm('${ap}')" id="wheel-ampm-opt-${ap}"
+                        class="w-full py-2.5 px-0.5 rounded-lg text-center transition cursor-pointer active:scale-95 hover:bg-slate-200/70"
+                        style="background: #ffffff; color: #1e293b; box-shadow: 1px 1px 2px rgba(0,0,0,0.04);">
+                        <div class="text-xs font-bold text-slate-800 tracking-wider">${ap}</div>
+                    </button>`;
+                }
+            });
+            container.innerHTML = html;
+        }
+
+        function renderAllWheelColumns() {
+            renderWheelDates();
+            renderWheelHours();
+            renderWheelMins();
+            renderWheelAmPm();
+            updateWheelSelectionSummary();
+        }
+
+        function selectWheelDate(idx) {
+            wheelDateIdx = idx;
+            renderWheelDates();
+            updateWheelSelectionSummary();
+        }
+
+        function selectWheelHour(h) {
+            wheelHour = h;
+            renderWheelHours();
+            updateWheelSelectionSummary();
+        }
+
+        function selectWheelMin(m) {
+            wheelMin = m;
+            renderWheelMins();
+            updateWheelSelectionSummary();
+        }
+
+        function selectWheelAmPm(ap) {
+            wheelAmPm = ap;
+            renderWheelAmPm();
+            updateWheelSelectionSummary();
+        }
+
+        function stepWheel(col, dir) {
+            if (col === 'date') {
+                if (!wheelDateList || wheelDateList.length === 0) buildWheelDateList();
+                wheelDateIdx = (wheelDateIdx + dir + wheelDateList.length) % wheelDateList.length;
+                renderWheelDates();
+            } else if (col === 'hour') {
+                let nextH = wheelHour + dir;
+                if (nextH > 12) nextH = 1;
+                if (nextH < 1) nextH = 12;
+                wheelHour = nextH;
+                renderWheelHours();
+            } else if (col === 'min') {
+                let idx = WHEEL_MIN_OPTIONS.indexOf(wheelMin);
+                if (idx === -1) idx = 0;
+                idx = (idx + dir + WHEEL_MIN_OPTIONS.length) % WHEEL_MIN_OPTIONS.length;
+                wheelMin = WHEEL_MIN_OPTIONS[idx];
+                renderWheelMins();
+            } else if (col === 'ampm') {
+                wheelAmPm = (wheelAmPm === 'AM') ? 'PM' : 'AM';
+                renderWheelAmPm();
+            }
+            updateWheelSelectionSummary();
         }
 
         function toggleCustomCalendarDropdown(e) {
@@ -3230,374 +3384,26 @@
             if (!modal) return;
             modal.classList.remove('hidden');
 
-            if (!calSelectedDate) {
-                calSelectedDate = new Date();
-                calSelectedDate.setHours(calSelectedDate.getHours() + 2);
-            }
-            calCurrentYear = calSelectedDate.getFullYear();
-            calCurrentMonth = calSelectedDate.getMonth();
+            const backdrop = document.getElementById('calendarMobileBackdrop');
+            if (backdrop) backdrop.classList.remove('hidden');
 
-            renderUberDayStrip();
-            renderUberTimeChips();
-            updateUberSelectionSummary();
+            renderAllWheelColumns();
         }
 
         function closeCustomCalendarModal() {
             const modal = document.getElementById('customCalendarModal');
             if (modal) modal.classList.add('hidden');
-            const moreView = document.getElementById('uberMoreCalendarView');
-            if (moreView) moreView.classList.add('hidden');
-            const moreChev = document.getElementById('uberMoreChevron');
-            if (moreChev) moreChev.style.transform = 'rotate(0deg)';
-            closeCustomTimePop();
-        }
 
-        function renderUberDayStrip() {
-            const container = document.getElementById('uberDayStrip');
-            if (!container) return;
-
-            const days = [];
-            const today = new Date();
-
-            for (let i = 0; i < 4; i++) {
-                const d = new Date(today);
-                d.setDate(today.getDate() + i);
-                days.push(d);
-            }
-
-            let html = '';
-            days.forEach((d, idx) => {
-                const isSelected = calSelectedDate &&
-                    calSelectedDate.getFullYear() === d.getFullYear() &&
-                    calSelectedDate.getMonth() === d.getMonth() &&
-                    calSelectedDate.getDate() === d.getDate();
-
-                let topLabel = '';
-                if (idx === 0) topLabel = 'TODAY';
-                else if (idx === 1) topLabel = 'TOMORROW';
-                else {
-                    const weekdayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-                    topLabel = weekdayNames[d.getDay()];
-                }
-
-                const mon = MONTH_NAMES[d.getMonth()].slice(0, 3);
-                const botLabel = `${mon} ${d.getDate()}`;
-
-                if (isSelected) {
-                    html += `
-                    <button type="button" onclick="selectUberDay(${d.getFullYear()}, ${d.getMonth()}, ${d.getDate()})"
-                        class="p-2 rounded-xl text-center transition cursor-pointer active:scale-95 shadow-md"
-                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; box-shadow: 0 4px 10px rgba(4,78,66,0.35); border: 1px solid rgba(255,255,255,0.3);">
-                        <div class="text-[8px] font-extrabold tracking-wider" style="color: #ffffff !important;">${topLabel}</div>
-                        <div class="text-xs font-black mt-0.5" style="color: #ffffff !important;">${botLabel}</div>
-                    </button>`;
-                } else {
-                    html += `
-                    <button type="button" onclick="selectUberDay(${d.getFullYear()}, ${d.getMonth()}, ${d.getDate()})"
-                        class="p-2 rounded-xl text-center transition cursor-pointer active:scale-95"
-                        style="background: #f1f5f9; box-shadow: 2px 2px 4px #d1d5db, -2px -2px 4px #ffffff; color: #1e293b;">
-                        <div class="text-[8px] font-bold text-slate-400 tracking-wider">${topLabel}</div>
-                        <div class="text-xs font-bold text-slate-800 mt-0.5">${botLabel}</div>
-                    </button>`;
-                }
-            });
-
-            container.innerHTML = html;
-        }
-
-        function selectUberDay(year, month, day) {
-            if (!calSelectedDate) calSelectedDate = new Date();
-            calSelectedDate.setFullYear(year);
-            calSelectedDate.setMonth(month);
-            calSelectedDate.setDate(day);
-            renderUberDayStrip();
-            renderCustomCalendarGrid();
-            updateUberSelectionSummary();
-        }
-
-        function renderUberTimeChips() {
-            const container = document.getElementById('uberTimeChipsGrid');
-            if (!container) return;
-
-            let html = '';
-            UBER_TIME_PRESETS.forEach(p => {
-                const isSelected = (parseInt(calSelectedHour) === p.h && calSelectedMin === p.m && calSelectedAmPm === p.ap);
-
-                if (isSelected) {
-                    html += `
-                    <button type="button" onclick="selectUberTimeChip(${p.h}, '${p.m}', '${p.ap}')"
-                        class="p-2 rounded-xl text-left transition cursor-pointer active:scale-95 shadow-md flex items-center justify-between"
-                        style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; box-shadow: 0 3px 8px rgba(4,78,66,0.35); border: 1px solid rgba(255,255,255,0.3);">
-                        <div>
-                            <div class="text-[8px] font-extrabold tracking-wider" style="color: #ffffff !important;">${p.label}</div>
-                            <div class="text-xs font-black" style="color: #ffffff !important;">${p.time}</div>
-                        </div>
-                        <i class="fas fa-check text-[10px]" style="color: #ffffff !important;"></i>
-                    </button>`;
-                } else {
-                    html += `
-                    <button type="button" onclick="selectUberTimeChip(${p.h}, '${p.m}', '${p.ap}')"
-                        class="p-2 rounded-xl text-left transition cursor-pointer active:scale-95 flex items-center justify-between"
-                        style="background: #f1f5f9; box-shadow: 2px 2px 4px #d1d5db, -2px -2px 4px #ffffff; color: #1e293b;">
-                        <div>
-                            <div class="text-[8px] font-bold text-slate-400 tracking-wider">${p.label}</div>
-                            <div class="text-xs font-bold text-slate-800">${p.time}</div>
-                        </div>
-                        <i class="fas ${p.icon} text-xs"></i>
-                    </button>`;
-                }
-            });
-
-            container.innerHTML = html;
-        }
-
-        function selectUberTimeChip(h, m, ap) {
-            calSelectedHour = h;
-            calSelectedMin = m;
-            calSelectedAmPm = ap;
-
-            const hEl = document.getElementById('calTimeHour');
-            const mEl = document.getElementById('calTimeMin');
-            const apEl = document.getElementById('calTimeAmPm');
-            if (hEl) hEl.value = String(h);
-            if (mEl) mEl.value = m;
-            if (apEl) apEl.value = ap;
-
-            closeCustomTimePop();
-            renderUberTimeChips();
-            updateUberSelectionSummary();
-        }
-
-        function toggleUberMoreCalendar() {
-            const moreView = document.getElementById('uberMoreCalendarView');
-            const moreChev = document.getElementById('uberMoreChevron');
-            if (!moreView) return;
-
-            if (moreView.classList.contains('hidden')) {
-                moreView.classList.remove('hidden');
-                if (moreChev) moreChev.style.transform = 'rotate(180deg)';
-                renderCustomCalendarGrid();
-            } else {
-                moreView.classList.add('hidden');
-                if (moreChev) moreChev.style.transform = 'rotate(0deg)';
-            }
-        }
-
-        function toggleCustomTimePop() {
-            const pop = document.getElementById('calTimePickerPop');
-            if (!pop) return;
-            if (pop.classList.contains('hidden')) {
-                pop.classList.remove('hidden');
-                renderTimePickerColumns();
-            } else {
-                closeCustomTimePop();
-            }
-        }
-
-        function closeCustomTimePop() {
-            const pop = document.getElementById('calTimePickerPop');
-            if (pop) pop.classList.add('hidden');
-        }
-
-        function applyCustomTimePop() {
-            closeCustomTimePop();
-            renderUberTimeChips();
-            updateUberSelectionSummary();
-        }
-
-        function renderTimePickerColumns() {
-            const hoursContainer = document.getElementById('timeScrollHours');
-            if (hoursContainer) {
-                let hHtml = '';
-                for (let h = 1; h <= 12; h++) {
-                    const isSel = (h === parseInt(calSelectedHour));
-                    const cls = isSel
-                        ? 'w-full py-0.5 rounded text-[10px] font-bold text-white shadow-sm'
-                        : 'w-full py-0.5 rounded text-[10px] font-semibold text-slate-700 hover:bg-slate-200';
-                    const sty = isSel ? 'background: linear-gradient(135deg, #044e42 0%, #0f766e 100%);' : '';
-                    hHtml += `<button type="button" onclick="selectTimeHour(${h})" class="${cls}" style="${sty}">${String(h).padStart(2, '0')}</button>`;
-                }
-                hoursContainer.innerHTML = hHtml;
-            }
-
-            const minsContainer = document.getElementById('timeScrollMins');
-            if (minsContainer) {
-                const minOptions = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
-                let mHtml = '';
-                minOptions.forEach(m => {
-                    const isSel = (m === String(calSelectedMin).padStart(2, '0'));
-                    const cls = isSel
-                        ? 'w-full py-0.5 rounded text-[10px] font-bold text-white shadow-sm'
-                        : 'w-full py-0.5 rounded text-[10px] font-semibold text-slate-700 hover:bg-slate-200';
-                    const sty = isSel ? 'background: linear-gradient(135deg, #044e42 0%, #0f766e 100%);' : '';
-                    mHtml += `<button type="button" onclick="selectTimeMin('${m}')" class="${cls}" style="${sty}">${m}</button>`;
-                });
-                minsContainer.innerHTML = mHtml;
-            }
-
-            const ampmContainer = document.getElementById('timeScrollAmPm');
-            if (ampmContainer) {
-                let apHtml = '';
-                ['AM', 'PM'].forEach(ap => {
-                    const isSel = (ap === calSelectedAmPm);
-                    const cls = isSel
-                        ? 'w-full py-0.5 rounded text-[10px] font-bold text-white shadow-sm'
-                        : 'w-full py-0.5 rounded text-[10px] font-semibold text-slate-700 hover:bg-slate-200';
-                    const sty = isSel ? 'background: linear-gradient(135deg, #044e42 0%, #0f766e 100%);' : '';
-                    apHtml += `<button type="button" onclick="selectTimeAmPm('${ap}')" class="${cls}" style="${sty}">${ap}</button>`;
-                });
-                ampmContainer.innerHTML = apHtml;
-            }
-        }
-
-        function selectTimeHour(h) {
-            calSelectedHour = h;
-            const hEl = document.getElementById('calTimeHour');
-            if (hEl) hEl.value = String(h);
-            renderTimePickerColumns();
-            updateUberSelectionSummary();
-        }
-
-        function selectTimeMin(m) {
-            calSelectedMin = m;
-            const mEl = document.getElementById('calTimeMin');
-            if (mEl) mEl.value = m;
-            renderTimePickerColumns();
-            updateUberSelectionSummary();
-        }
-
-        function selectTimeAmPm(ap) {
-            calSelectedAmPm = ap;
-            const apEl = document.getElementById('calTimeAmPm');
-            if (apEl) apEl.value = ap;
-            renderTimePickerColumns();
-            updateUberSelectionSummary();
-        }
-
-        function getFormattedDepartureString() {
-            if (!calSelectedDate) calSelectedDate = new Date();
-            const today = new Date();
-            const tomorrow = new Date();
-            tomorrow.setDate(today.getDate() + 1);
-
-            const timeStr = `${calSelectedHour}:${calSelectedMin} ${calSelectedAmPm}`;
-            if (calSelectedDate.toDateString() === today.toDateString()) {
-                return `Today @ ${timeStr}`;
-            } else if (calSelectedDate.toDateString() === tomorrow.toDateString()) {
-                return `Tomorrow @ ${timeStr}`;
-            } else {
-                const mon = MONTH_NAMES[calSelectedDate.getMonth()].slice(0, 3);
-                return `${mon} ${calSelectedDate.getDate()} @ ${timeStr}`;
-            }
-        }
-
-        function updateUberSelectionSummary() {
-            const summaryEl = document.getElementById('uberSelectionSummary');
-            const summaryStr = getFormattedDepartureString();
-            if (summaryEl) summaryEl.innerText = summaryStr;
-
-            const customLabel = document.getElementById('uberCustomTimeLabel');
-            if (customLabel) customLabel.innerText = `${calSelectedHour}:${calSelectedMin} ${calSelectedAmPm}`;
-        }
-
-        function calPrevMonth() {
-            calCurrentMonth--;
-            if (calCurrentMonth < 0) {
-                calCurrentMonth = 11;
-                calCurrentYear--;
-            }
-            renderCustomCalendarGrid();
-        }
-
-        function calNextMonth() {
-            calCurrentMonth++;
-            if (calCurrentMonth > 11) {
-                calCurrentMonth = 0;
-                calCurrentYear++;
-            }
-            renderCustomCalendarGrid();
-        }
-
-        function renderCustomCalendarGrid() {
-            const label = document.getElementById('calMonthYearLabel');
-            if (label) {
-                label.innerText = `${MONTH_NAMES[calCurrentMonth]} ${calCurrentYear}`;
-            }
-            const grid = document.getElementById('calDaysGrid');
-            if (!grid) return;
-
-            const firstDay = new Date(calCurrentYear, calCurrentMonth, 1);
-            let startDayIdx = (firstDay.getDay() + 6) % 7; 
-            const daysInMonth = new Date(calCurrentYear, calCurrentMonth + 1, 0).getDate();
-            const daysInPrevMonth = new Date(calCurrentYear, calCurrentMonth, 0).getDate();
-
-            const today = new Date();
-            const todayY = today.getFullYear();
-            const todayM = today.getMonth();
-            const todayD = today.getDate();
-
-            const selY = calSelectedDate ? calSelectedDate.getFullYear() : todayY;
-            const selM = calSelectedDate ? calSelectedDate.getMonth() : todayM;
-            const selD = calSelectedDate ? calSelectedDate.getDate() : todayD;
-
-            let html = '';
-
-            for (let i = startDayIdx - 1; i >= 0; i--) {
-                const d = daysInPrevMonth - i;
-                html += `<span class="w-6 h-6 mx-auto flex items-center justify-center text-[9px] text-slate-300 select-none">${d}</span>`;
-            }
-
-            for (let d = 1; d <= daysInMonth; d++) {
-                const isSelected = (calCurrentYear === selY && calCurrentMonth === selM && d === selD);
-                const isToday = (calCurrentYear === todayY && calCurrentMonth === todayM && d === todayD);
-                
-                let cls = 'w-6 h-6 mx-auto rounded-lg flex items-center justify-center text-[10px] font-semibold cursor-pointer transition active:scale-95 select-none ';
-                let sty = '';
-                if (isSelected) {
-                    cls += 'font-extrabold shadow-sm';
-                    sty = 'background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; box-shadow: 0 2px 6px rgba(4,78,66,0.35); border: 1px solid rgba(255,255,255,0.4);';
-                } else if (isToday) {
-                    cls += 'text-[#044e42] font-extrabold';
-                    sty = 'background: #e8edf4; box-shadow: inset 1px 1px 3px #cbd5e1, inset -1px -1px 3px #ffffff; border: 1px solid #0f766e;';
-                } else {
-                    cls += 'text-slate-700 hover:text-slate-900';
-                    sty = 'background: #f1f5f9; box-shadow: 1px 1px 3px #d1d5db, -1px -1px 3px #ffffff;';
-                }
-
-                html += `<button type="button" onclick="selectCalDay(${d})" class="${cls}" style="${sty}">${d}</button>`;
-            }
-
-            grid.innerHTML = html;
-        }
-
-        function selectCalDay(day) {
-            if (!calSelectedDate) calSelectedDate = new Date();
-            calSelectedDate.setFullYear(calCurrentYear);
-            calSelectedDate.setMonth(calCurrentMonth);
-            calSelectedDate.setDate(day);
-            renderUberDayStrip();
-            renderCustomCalendarGrid();
-            updateUberSelectionSummary();
+            const backdrop = document.getElementById('calendarMobileBackdrop');
+            if (backdrop) backdrop.classList.add('hidden');
         }
 
         function confirmCustomCalendar() {
-            const h = parseInt(document.getElementById('calTimeHour')?.value || calSelectedHour) || 5;
-            const m = document.getElementById('calTimeMin')?.value || calSelectedMin || '00';
-            const ap = document.getElementById('calTimeAmPm')?.value || calSelectedAmPm || 'PM';
-
-            let hours24 = h;
-            if (ap === 'PM' && hours24 < 12) hours24 += 12;
-            if (ap === 'AM' && hours24 === 12) hours24 = 0;
-
-            if (!calSelectedDate) calSelectedDate = new Date();
-            calSelectedDate.setHours(hours24);
-            calSelectedDate.setMinutes(parseInt(m) || 0);
-
-            const displayStr = getFormattedDepartureString();
+            const finalStr = getFormattedWheelString();
             const dispEl = document.getElementById('passengerDepDateDisplay');
-            if (dispEl) dispEl.innerText = displayStr;
+            if (dispEl) dispEl.innerText = finalStr;
             const hiddenInp = document.getElementById('passengerDepDate');
-            if (hiddenInp) hiddenInp.value = displayStr;
+            if (hiddenInp) hiddenInp.value = finalStr;
 
             closeCustomCalendarModal();
         }
