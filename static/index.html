@@ -1316,10 +1316,11 @@
                         </div>
                     </div>
 
-                    <!-- CUSTOM CALENDAR & TIME PICKER MODAL (Image 2 & 3 Style) -->
-                    <div id="customCalendarModal" onclick="closeCustomCalendarModal()"
-                        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
-                        <div class="w-full max-w-[340px] rounded-[28px] p-5 text-white shadow-2xl space-y-4 border border-slate-700/60 animate-scale-in"
+                    <!-- CUSTOM CALENDAR & TIME PICKER MODAL (anchored dropdown) -->
+                    <div id="customCalendarModal"
+                        class="hidden fixed z-[200] shadow-2xl"
+                        style="min-width:300px;">
+                        <div class="w-[320px] rounded-[22px] p-5 text-white shadow-2xl space-y-4 border border-slate-700/60"
                             style="background: #2b303c;" onclick="event.stopPropagation()">
                             
                             <!-- Header: Month Year + Arrows -->
@@ -3131,21 +3132,36 @@
 
         function openCustomCalendarModal() {
             const modal = document.getElementById('customCalendarModal');
-            if (!modal) return;
+            const btn = document.getElementById('passengerDepDateBtn');
+            if (!modal || !btn) return;
+
+            // Position dropdown below the trigger button
+            const rect = btn.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom;
+            if (spaceBelow < 420) {
+                // Not enough room below — open above
+                modal.style.top = '';
+                modal.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
+            } else {
+                modal.style.bottom = '';
+                modal.style.top = (rect.bottom + window.scrollY + 6) + 'px';
+            }
+            modal.style.left = Math.max(4, Math.min(rect.left, window.innerWidth - 328)) + 'px';
+
             modal.classList.remove('hidden');
-            modal.classList.add('flex');
+
             if (!calSelectedDate) {
                 calSelectedDate = new Date();
                 calSelectedDate.setHours(calSelectedDate.getHours() + 2);
             }
             calCurrentYear = calSelectedDate.getFullYear();
             calCurrentMonth = calSelectedDate.getMonth();
-            
+
             let hours = calSelectedDate.getHours();
             const ampm = hours >= 12 ? 'PM' : 'AM';
             hours = hours % 12 || 12;
             const mins = calSelectedDate.getMinutes() >= 30 ? '30' : '00';
-            
+
             const hEl = document.getElementById('calTimeHour');
             const mEl = document.getElementById('calTimeMin');
             const apEl = document.getElementById('calTimeAmPm');
@@ -3158,10 +3174,7 @@
 
         function closeCustomCalendarModal() {
             const modal = document.getElementById('customCalendarModal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
+            if (modal) modal.classList.add('hidden');
         }
 
         function calPrevMonth() {
@@ -5688,6 +5701,16 @@
             connectWebSocket();
             initUserSession();
             initDepartureDate();
+
+            // Close calendar dropdown when clicking outside
+            document.addEventListener('click', function(e) {
+                const modal = document.getElementById('customCalendarModal');
+                const btn = document.getElementById('passengerDepDateBtn');
+                if (modal && !modal.classList.contains('hidden') &&
+                    !modal.contains(e.target) && btn && !btn.contains(e.target)) {
+                    closeCustomCalendarModal();
+                }
+            });
         });
     </script>
 </body>
