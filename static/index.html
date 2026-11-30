@@ -1178,8 +1178,13 @@
                                 <label class="text-xs text-slate-300 font-semibold block mb-1 truncate">
                                     <i class="fas fa-calendar-alt text-amber-400 text-[10px] mr-1"></i> Departure Date & Time
                                 </label>
-                                <input id="passengerDepDate" type="datetime-local" onclick="this.showPicker && this.showPicker()"
-                                    class="w-full rounded-xl py-2 px-3 text-xs font-semibold focus:outline-none transition cursor-pointer">
+                                <button type="button" id="passengerDepDateBtn" onclick="openCustomCalendarModal()"
+                                    class="w-full rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold flex items-center justify-between text-left transition cursor-pointer"
+                                    style="background:#e8edf4;box-shadow:inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;color:#0f172a;">
+                                    <span id="passengerDepDateDisplay" class="truncate">Today @ 5:00 PM</span>
+                                    <i class="fas fa-calendar-alt text-slate-500 text-xs shrink-0 ml-1"></i>
+                                </button>
+                                <input type="hidden" id="passengerDepDate" value="Today @ 5:00 PM">
                             </div>
                             <div>
                                 <label class="text-xs text-slate-300 font-semibold block mb-1 truncate">
@@ -1308,6 +1313,70 @@
                                         class="fas fa-times"></i></button>
                             </div>
                             <div id="bidsModalList" class="overflow-y-auto flex-1 p-4 space-y-3"></div>
+                        </div>
+                    </div>
+
+                    <!-- CUSTOM CALENDAR & TIME PICKER MODAL (Image 2 & 3 Style) -->
+                    <div id="customCalendarModal" onclick="closeCustomCalendarModal()"
+                        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+                        <div class="w-full max-w-[340px] rounded-[28px] p-5 text-white shadow-2xl space-y-4 border border-slate-700/60 animate-scale-in"
+                            style="background: #2b303c;" onclick="event.stopPropagation()">
+                            
+                            <!-- Header: Month Year + Arrows -->
+                            <div class="flex items-center justify-between">
+                                <span id="calMonthYearLabel" class="text-sm font-extrabold text-white flex items-center gap-1.5 cursor-pointer">
+                                    December 2026 <i class="fas fa-chevron-right text-[10px] text-slate-400"></i>
+                                </span>
+                                <div class="flex items-center space-x-1">
+                                    <button type="button" onclick="calPrevMonth()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700/50 transition cursor-pointer">
+                                        <i class="fas fa-chevron-left text-xs"></i>
+                                    </button>
+                                    <button type="button" onclick="calNextMonth()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700/50 transition cursor-pointer">
+                                        <i class="fas fa-chevron-right text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Weekdays Header -->
+                            <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 tracking-wider">
+                                <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
+                            </div>
+
+                            <!-- Days Grid -->
+                            <div id="calDaysGrid" class="grid grid-cols-7 gap-1 text-center">
+                                <!-- Populated dynamically -->
+                            </div>
+
+                            <!-- Time Row -->
+                            <div class="flex items-center justify-between border-t border-slate-700/60 pt-3">
+                                <span class="text-xs font-semibold text-slate-300">Time</span>
+                                <div class="flex items-center space-x-1 bg-slate-900/90 border border-slate-700/80 rounded-xl px-2.5 py-1">
+                                    <select id="calTimeHour" class="bg-transparent text-xs font-bold text-white font-mono focus:outline-none cursor-pointer">
+                                        <option value="1">01</option><option value="2">02</option><option value="3">03</option><option value="4">04</option>
+                                        <option value="5" selected>05</option><option value="6">06</option><option value="7">07</option><option value="8">08</option>
+                                        <option value="9">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                                    </select>
+                                    <span class="text-xs font-bold text-slate-400 font-mono">:</span>
+                                    <select id="calTimeMin" class="bg-transparent text-xs font-bold text-white font-mono focus:outline-none cursor-pointer">
+                                        <option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option>
+                                    </select>
+                                    <select id="calTimeAmPm" class="bg-transparent text-xs font-bold text-blue-400 font-mono focus:outline-none cursor-pointer ml-1">
+                                        <option value="AM">AM</option><option value="PM" selected>PM</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Footer: Reset + Confirm -->
+                            <div class="flex items-center justify-between pt-1">
+                                <button type="button" onclick="resetCustomCalendar()"
+                                    class="px-5 py-2 rounded-full text-xs font-bold text-slate-300 bg-slate-700/80 hover:bg-slate-600 transition active:scale-95 cursor-pointer">
+                                    Reset
+                                </button>
+                                <button type="button" onclick="confirmCustomCalendar()"
+                                    class="w-10 h-10 rounded-full bg-blue-500 hover:bg-blue-400 text-white flex items-center justify-center text-sm shadow-lg shadow-blue-500/40 transition active:scale-95 cursor-pointer">
+                                    <i class="fas fa-check font-bold"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -3030,46 +3099,200 @@
         let passengerRideType = 'SHARED';
         let passengerSeats = 1;
 
-        function initDepartureDate() {
-            const depInput = document.getElementById('passengerDepDate');
-            if (depInput && !depInput.value) {
-                const now = new Date();
-                now.setHours(now.getHours() + 2);
-                now.setMinutes(now.getMinutes() >= 30 ? 30 : 0);
-                now.setSeconds(0);
-                now.setMilliseconds(0);
-                const pad = n => String(n).padStart(2, '0');
-                const yyyy = now.getFullYear();
-                const mm = pad(now.getMonth() + 1);
-                const dd = pad(now.getDate());
-                const hh = pad(now.getHours());
-                const min = pad(now.getMinutes());
-                depInput.value = `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+        let calCurrentYear = 2026;
+        let calCurrentMonth = 11; // 0-indexed (11 = Dec)
+        let calSelectedDate = null; // Date object
 
-                const today = new Date();
-                depInput.min = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}T${pad(today.getHours())}:${pad(today.getMinutes())}`;
+        const MONTH_NAMES = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        ];
+
+        function initDepartureDate() {
+            if (!calSelectedDate) {
+                calSelectedDate = new Date();
+                calSelectedDate.setHours(calSelectedDate.getHours() + 2);
+                calSelectedDate.setMinutes(calSelectedDate.getMinutes() >= 30 ? 30 : 0);
+            }
+            calCurrentYear = calSelectedDate.getFullYear();
+            calCurrentMonth = calSelectedDate.getMonth();
+
+            let h = calSelectedDate.getHours();
+            const ap = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            const m = calSelectedDate.getMinutes() >= 30 ? '30' : '00';
+
+            const defaultStr = `Today @ ${h}:${m} ${ap}`;
+            const dispEl = document.getElementById('passengerDepDateDisplay');
+            if (dispEl) dispEl.innerText = defaultStr;
+            const hiddenInp = document.getElementById('passengerDepDate');
+            if (hiddenInp) hiddenInp.value = defaultStr;
+        }
+
+        function openCustomCalendarModal() {
+            const modal = document.getElementById('customCalendarModal');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (!calSelectedDate) {
+                calSelectedDate = new Date();
+                calSelectedDate.setHours(calSelectedDate.getHours() + 2);
+            }
+            calCurrentYear = calSelectedDate.getFullYear();
+            calCurrentMonth = calSelectedDate.getMonth();
+            
+            let hours = calSelectedDate.getHours();
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12 || 12;
+            const mins = calSelectedDate.getMinutes() >= 30 ? '30' : '00';
+            
+            const hEl = document.getElementById('calTimeHour');
+            const mEl = document.getElementById('calTimeMin');
+            const apEl = document.getElementById('calTimeAmPm');
+            if (hEl) hEl.value = String(hours);
+            if (mEl) mEl.value = mins;
+            if (apEl) apEl.value = ampm;
+
+            renderCustomCalendarGrid();
+        }
+
+        function closeCustomCalendarModal() {
+            const modal = document.getElementById('customCalendarModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
             }
         }
 
-        function formatDepartureDateTime(val) {
-            if (!val) return "Today @ 5:00 PM";
-            try {
-                const d = new Date(val);
-                if (isNaN(d.getTime())) return val;
-                const today = new Date();
-                const tomorrow = new Date();
-                tomorrow.setDate(today.getDate() + 1);
-                const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
-                if (d.toDateString() === today.toDateString()) {
-                    return `Today @ ${timeStr}`;
-                } else if (d.toDateString() === tomorrow.toDateString()) {
-                    return `Tomorrow @ ${timeStr}`;
-                }
-                const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-                return `${dateStr} @ ${timeStr}`;
-            } catch (e) {
-                return val;
+        function calPrevMonth() {
+            calCurrentMonth--;
+            if (calCurrentMonth < 0) {
+                calCurrentMonth = 11;
+                calCurrentYear--;
             }
+            renderCustomCalendarGrid();
+        }
+
+        function calNextMonth() {
+            calCurrentMonth++;
+            if (calCurrentMonth > 11) {
+                calCurrentMonth = 0;
+                calCurrentYear++;
+            }
+            renderCustomCalendarGrid();
+        }
+
+        function renderCustomCalendarGrid() {
+            const label = document.getElementById('calMonthYearLabel');
+            if (label) {
+                label.innerHTML = `${MONTH_NAMES[calCurrentMonth]} ${calCurrentYear} <i class="fas fa-chevron-right text-[10px] text-slate-400"></i>`;
+            }
+            const grid = document.getElementById('calDaysGrid');
+            if (!grid) return;
+
+            const firstDay = new Date(calCurrentYear, calCurrentMonth, 1);
+            let startDayIdx = (firstDay.getDay() + 6) % 7; 
+            const daysInMonth = new Date(calCurrentYear, calCurrentMonth + 1, 0).getDate();
+            const daysInPrevMonth = new Date(calCurrentYear, calCurrentMonth, 0).getDate();
+
+            const today = new Date();
+            const todayY = today.getFullYear();
+            const todayM = today.getMonth();
+            const todayD = today.getDate();
+
+            const selY = calSelectedDate ? calSelectedDate.getFullYear() : todayY;
+            const selM = calSelectedDate ? calSelectedDate.getMonth() : todayM;
+            const selD = calSelectedDate ? calSelectedDate.getDate() : todayD;
+
+            let html = '';
+
+            for (let i = startDayIdx - 1; i >= 0; i--) {
+                const d = daysInPrevMonth - i;
+                html += `<span class="h-9 flex items-center justify-center text-xs text-slate-600 cursor-not-allowed select-none">${d}</span>`;
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const isSelected = (calCurrentYear === selY && calCurrentMonth === selM && d === selD);
+                const isToday = (calCurrentYear === todayY && calCurrentMonth === todayM && d === todayD);
+                
+                let cls = 'w-9 h-9 mx-auto rounded-full flex items-center justify-center text-xs font-semibold cursor-pointer transition select-none';
+                if (isSelected) {
+                    cls += ' bg-blue-600 text-white font-bold shadow-md shadow-blue-500/30';
+                } else if (isToday) {
+                    cls += ' text-blue-400 font-bold hover:bg-slate-700/60';
+                } else {
+                    cls += ' text-slate-200 hover:bg-slate-700/60';
+                }
+
+                html += `<button type="button" onclick="selectCalDay(${d})" class="${cls}">${d}</button>`;
+            }
+
+            grid.innerHTML = html;
+        }
+
+        function selectCalDay(day) {
+            if (!calSelectedDate) calSelectedDate = new Date();
+            calSelectedDate.setFullYear(calCurrentYear);
+            calSelectedDate.setMonth(calCurrentMonth);
+            calSelectedDate.setDate(day);
+            renderCustomCalendarGrid();
+        }
+
+        function resetCustomCalendar() {
+            calSelectedDate = new Date();
+            calSelectedDate.setHours(calSelectedDate.getHours() + 2);
+            calCurrentYear = calSelectedDate.getFullYear();
+            calCurrentMonth = calSelectedDate.getMonth();
+            
+            let hours = calSelectedDate.getHours();
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12 || 12;
+            const mins = calSelectedDate.getMinutes() >= 30 ? '30' : '00';
+            
+            const hEl = document.getElementById('calTimeHour');
+            const mEl = document.getElementById('calTimeMin');
+            const apEl = document.getElementById('calTimeAmPm');
+            if (hEl) hEl.value = String(hours);
+            if (mEl) mEl.value = mins;
+            if (apEl) apEl.value = ampm;
+
+            renderCustomCalendarGrid();
+        }
+
+        function confirmCustomCalendar() {
+            const h = parseInt(document.getElementById('calTimeHour').value) || 5;
+            const m = document.getElementById('calTimeMin').value || '00';
+            const ap = document.getElementById('calTimeAmPm').value || 'PM';
+
+            let hours24 = h;
+            if (ap === 'PM' && hours24 < 12) hours24 += 12;
+            if (ap === 'AM' && hours24 === 12) hours24 = 0;
+
+            if (!calSelectedDate) calSelectedDate = new Date();
+            calSelectedDate.setHours(hours24);
+            calSelectedDate.setMinutes(parseInt(m) || 0);
+
+            const today = new Date();
+            const tomorrow = new Date();
+            tomorrow.setDate(today.getDate() + 1);
+
+            const timeStr = `${h}:${m} ${ap}`;
+            let displayStr = '';
+            if (calSelectedDate.toDateString() === today.toDateString()) {
+                displayStr = `Today @ ${timeStr}`;
+            } else if (calSelectedDate.toDateString() === tomorrow.toDateString()) {
+                displayStr = `Tomorrow @ ${timeStr}`;
+            } else {
+                const mon = MONTH_NAMES[calSelectedDate.getMonth()].slice(0, 3);
+                displayStr = `${mon} ${calSelectedDate.getDate()} @ ${timeStr}`;
+            }
+
+            const dispEl = document.getElementById('passengerDepDateDisplay');
+            if (dispEl) dispEl.innerText = displayStr;
+            const hiddenInp = document.getElementById('passengerDepDate');
+            if (hiddenInp) hiddenInp.value = displayStr;
+
+            closeCustomCalendarModal();
         }
 
         setTimeout(initDepartureDate, 100);
@@ -3148,7 +3371,7 @@
             const pickup = document.getElementById('pickupCity').value;
             const dest = document.getElementById('destCity').value;
             const offer = parseFloat(document.getElementById('offerAmount').value);
-            const depDate = formatDepartureDateTime(document.getElementById('passengerDepDate')?.value);
+            const depDate = document.getElementById('passengerDepDate')?.value || "Today @ 5:00 PM";
 
             if (pickup === dest) {
                 showToast("Pickup and Destination cities must be different!", "fa-exclamation-triangle"); return;
