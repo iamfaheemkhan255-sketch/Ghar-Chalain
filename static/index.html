@@ -283,6 +283,16 @@
             color: #64748b !important;
         }
 
+        input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            opacity: 0.65;
+            transition: opacity 0.2s;
+        }
+
+        input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
+            opacity: 1;
+        }
+
         /* Primary CTA Buttons (Dark Ink -> Deep Teal Gloss) */
         button.bg-emerald-500:not(.svc-tab-btn),
         #btnLoginStep1,
@@ -1166,10 +1176,10 @@
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="text-xs text-slate-300 font-semibold block mb-1 truncate">
-                                    <i class="fas fa-calendar-alt text-amber-400 text-[10px] mr-1"></i> Departure Date
+                                    <i class="fas fa-calendar-alt text-amber-400 text-[10px] mr-1"></i> Departure Date & Time
                                 </label>
-                                <input id="passengerDepDate" type="text" value="Today @ 5:00 PM"
-                                    class="w-full rounded-xl py-2 px-3 text-sm focus:outline-none transition">
+                                <input id="passengerDepDate" type="datetime-local" onclick="this.showPicker && this.showPicker()"
+                                    class="w-full rounded-xl py-2 px-3 text-xs font-semibold focus:outline-none transition cursor-pointer">
                             </div>
                             <div>
                                 <label class="text-xs text-slate-300 font-semibold block mb-1 truncate">
@@ -2821,7 +2831,6 @@
                 ));
                 if (isMyRide) {
                     playChimeNewBid();
-                    showToast(`Counter-Bid from ${data.bid.captain_name}: PKR ${data.bid.amount}`, 'fa-hand-holding-usd');
                 }
                 renderAll();
             }
@@ -3021,6 +3030,50 @@
         let passengerRideType = 'SHARED';
         let passengerSeats = 1;
 
+        function initDepartureDate() {
+            const depInput = document.getElementById('passengerDepDate');
+            if (depInput && !depInput.value) {
+                const now = new Date();
+                now.setHours(now.getHours() + 2);
+                now.setMinutes(now.getMinutes() >= 30 ? 30 : 0);
+                now.setSeconds(0);
+                now.setMilliseconds(0);
+                const pad = n => String(n).padStart(2, '0');
+                const yyyy = now.getFullYear();
+                const mm = pad(now.getMonth() + 1);
+                const dd = pad(now.getDate());
+                const hh = pad(now.getHours());
+                const min = pad(now.getMinutes());
+                depInput.value = `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+
+                const today = new Date();
+                depInput.min = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}T${pad(today.getHours())}:${pad(today.getMinutes())}`;
+            }
+        }
+
+        function formatDepartureDateTime(val) {
+            if (!val) return "Today @ 5:00 PM";
+            try {
+                const d = new Date(val);
+                if (isNaN(d.getTime())) return val;
+                const today = new Date();
+                const tomorrow = new Date();
+                tomorrow.setDate(today.getDate() + 1);
+                const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+                if (d.toDateString() === today.toDateString()) {
+                    return `Today @ ${timeStr}`;
+                } else if (d.toDateString() === tomorrow.toDateString()) {
+                    return `Tomorrow @ ${timeStr}`;
+                }
+                const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+                return `${dateStr} @ ${timeStr}`;
+            } catch (e) {
+                return val;
+            }
+        }
+
+        setTimeout(initDepartureDate, 100);
+
         function onPassengerRideTypeChange(val) {
             passengerRideType = val;
             const seatsSelect = document.getElementById('passengerSeatsSelect');
@@ -3095,7 +3148,7 @@
             const pickup = document.getElementById('pickupCity').value;
             const dest = document.getElementById('destCity').value;
             const offer = parseFloat(document.getElementById('offerAmount').value);
-            const depDate = document.getElementById('passengerDepDate')?.value || "Today @ 5:00 PM";
+            const depDate = formatDepartureDateTime(document.getElementById('passengerDepDate')?.value);
 
             if (pickup === dest) {
                 showToast("Pickup and Destination cities must be different!", "fa-exclamation-triangle"); return;
@@ -5411,6 +5464,7 @@
             applyTheme(currentTheme);
             connectWebSocket();
             initUserSession();
+            initDepartureDate();
         });
     </script>
 </body>
