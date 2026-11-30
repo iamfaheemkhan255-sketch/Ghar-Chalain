@@ -1217,53 +1217,30 @@
                             </div>
                         </div>
 
-                        <!-- RIDE TYPE & SEATS (LEFT) + OFFER FARE INPUT (RIGHT) -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <!-- LEFT: RIDE TYPE & SEATS -->
-                            <div class="bg-slate-950 border border-emerald-900/40 p-2.5 rounded-2xl space-y-1.5 flex flex-col justify-between">
-                                <div class="flex items-center justify-between">
-                                    <label class="text-xs text-slate-200 font-bold flex items-center gap-1">
-                                        <i class="fas fa-users text-emerald-400 text-[10px]"></i> Ride Type & Seats
-                                    </label>
-                                    <span id="passengerRideTypeBadge" class="text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono font-semibold">Shared</span>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <!-- Segmented toggle for Shared vs Private -->
-                                    <div class="flex rounded-xl p-0.5 bg-black/40 border border-slate-700/50 shrink-0 text-xs">
-                                        <button type="button" id="rideTypeBtn-SHARED" onclick="setPassengerRideType('SHARED')"
-                                            class="px-2.5 py-1 rounded-lg font-bold transition text-emerald-400 bg-emerald-950/80 cursor-pointer">
-                                            Shared
-                                        </button>
-                                        <button type="button" id="rideTypeBtn-PRIVATE" onclick="setPassengerRideType('PRIVATE')"
-                                            class="px-2.5 py-1 rounded-lg font-bold transition text-slate-400 hover:text-white cursor-pointer">
-                                            Private
-                                        </button>
-                                    </div>
-                                    <!-- Seat selector for Shared (1-4 seats) -->
-                                    <div id="passengerSeatSelectorContainer" class="flex items-center gap-1 flex-1 justify-end">
-                                        <button type="button" onclick="setPassengerSeats(1)" id="seatBtn-1" class="w-7 h-7 rounded-lg text-xs font-bold transition bg-emerald-500 text-black shadow cursor-pointer">1</button>
-                                        <button type="button" onclick="setPassengerSeats(2)" id="seatBtn-2" class="w-7 h-7 rounded-lg text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">2</button>
-                                        <button type="button" onclick="setPassengerSeats(3)" id="seatBtn-3" class="w-7 h-7 rounded-lg text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">3</button>
-                                        <button type="button" onclick="setPassengerSeats(4)" id="seatBtn-4" class="w-7 h-7 rounded-lg text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">4</button>
-                                    </div>
-                                    <!-- Indicator when Private is selected -->
-                                    <div id="passengerPrivateLabel" class="hidden text-[11px] font-bold text-amber-400 flex-1 text-right pr-1">
-                                        Full Car
-                                    </div>
-                                </div>
+                        <!-- OFFER FARE & RIDE TYPE / SEATS INPUT -->
+                        <div class="bg-slate-950 border border-emerald-900/40 p-3 rounded-2xl space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <label class="text-xs text-slate-200 font-bold">Your Proposed Offer Fare (PKR)</label>
+                                <span id="recFareBadge" class="text-xs text-emerald-400 font-mono font-semibold">Rec: PKR 3200</span>
                             </div>
-
-                            <!-- RIGHT: OFFER FARE INPUT -->
-                            <div class="bg-slate-950 border border-emerald-900/40 p-2.5 rounded-2xl space-y-1.5 flex flex-col justify-between">
-                                <div class="flex justify-between items-center">
-                                    <label class="text-xs text-slate-200 font-bold">Proposed Offer (PKR)</label>
-                                    <span id="recFareBadge" class="text-[11px] text-emerald-400 font-mono font-semibold">Rec: PKR 3200</span>
-                                </div>
-                                <div class="relative flex items-center">
-                                    <span class="absolute left-3.5 text-emerald-400 font-extrabold text-sm">PKR</span>
+                            <div class="flex items-center space-x-2">
+                                <div class="relative flex items-center flex-1 min-w-0">
+                                    <span class="absolute left-4 text-emerald-400 font-extrabold text-sm">PKR</span>
                                     <input id="offerAmount" type="number" value="3200" step="50"
-                                        class="w-full rounded-xl py-1.5 pl-12 pr-3 text-base font-black focus:outline-none transition">
+                                        class="w-full rounded-xl py-2 pl-14 pr-3 text-lg font-black focus:outline-none transition font-mono">
                                 </div>
+                                <select id="passengerRideTypeSelect" onchange="onPassengerRideTypeChange(this.value)"
+                                    class="rounded-xl py-2 px-3 text-xs font-bold focus:outline-none cursor-pointer shrink-0">
+                                    <option value="SHARED">Shared</option>
+                                    <option value="PRIVATE">Private</option>
+                                </select>
+                                <select id="passengerSeatsSelect" onchange="onPassengerSeatsChange(this.value)"
+                                    class="rounded-xl py-2 px-3 text-xs font-bold focus:outline-none cursor-pointer shrink-0">
+                                    <option value="1">1 Seat</option>
+                                    <option value="2">2 Seats</option>
+                                    <option value="3">3 Seats</option>
+                                    <option value="4">4 Seats</option>
+                                </select>
                             </div>
                         </div>
 
@@ -3044,43 +3021,23 @@
         let passengerRideType = 'SHARED';
         let passengerSeats = 1;
 
-        function setPassengerRideType(type) {
-            passengerRideType = type;
-            const btnShared = document.getElementById('rideTypeBtn-SHARED');
-            const btnPrivate = document.getElementById('rideTypeBtn-PRIVATE');
-            const seatContainer = document.getElementById('passengerSeatSelectorContainer');
-            const privateLabel = document.getElementById('passengerPrivateLabel');
-            const badge = document.getElementById('passengerRideTypeBadge');
-
-            if (type === 'SHARED') {
-                if (btnShared) btnShared.className = 'px-2.5 py-1 rounded-lg font-bold transition text-emerald-400 bg-emerald-950/80 cursor-pointer';
-                if (btnPrivate) btnPrivate.className = 'px-2.5 py-1 rounded-lg font-bold transition text-slate-400 hover:text-white cursor-pointer';
-                if (seatContainer) seatContainer.classList.remove('hidden');
-                if (privateLabel) privateLabel.classList.add('hidden');
-                if (badge) badge.innerText = 'Shared';
-            } else {
-                if (btnShared) btnShared.className = 'px-2.5 py-1 rounded-lg font-bold transition text-slate-400 hover:text-white cursor-pointer';
-                if (btnPrivate) btnPrivate.className = 'px-2.5 py-1 rounded-lg font-bold transition text-amber-400 bg-amber-950/80 cursor-pointer';
-                if (seatContainer) seatContainer.classList.add('hidden');
-                if (privateLabel) privateLabel.classList.remove('hidden');
-                if (badge) badge.innerText = 'Private (Full Car)';
+        function onPassengerRideTypeChange(val) {
+            passengerRideType = val;
+            const seatsSelect = document.getElementById('passengerSeatsSelect');
+            if (val === 'PRIVATE') {
+                if (seatsSelect) seatsSelect.classList.add('hidden');
                 passengerSeats = 4;
+            } else {
+                if (seatsSelect) {
+                    seatsSelect.classList.remove('hidden');
+                    passengerSeats = parseInt(seatsSelect.value) || 1;
+                }
             }
             calculateRecommendedFare();
         }
 
-        function setPassengerSeats(num) {
-            passengerSeats = num;
-            for (let i = 1; i <= 4; i++) {
-                const btn = document.getElementById(`seatBtn-${i}`);
-                if (btn) {
-                    if (i === num) {
-                        btn.className = 'w-7 h-7 rounded-lg text-xs font-bold transition bg-emerald-500 text-black shadow cursor-pointer';
-                    } else {
-                        btn.className = 'w-7 h-7 rounded-lg text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer';
-                    }
-                }
-            }
+        function onPassengerSeatsChange(val) {
+            passengerSeats = parseInt(val) || 1;
             calculateRecommendedFare();
         }
 
