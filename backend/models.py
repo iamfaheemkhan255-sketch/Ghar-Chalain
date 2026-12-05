@@ -7,6 +7,7 @@ class RideStatus(str, Enum):
     BIDDING = "BIDDING"
     ACCEPTED = "ACCEPTED"
     EN_ROUTE = "EN_ROUTE"
+    ARRIVED_PICKUP = "ARRIVED_PICKUP"
     TRIP_STARTED = "TRIP_STARTED"
     COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
@@ -173,6 +174,9 @@ class CreateBidRequest(BaseModel):
 
 class AcceptBidRequest(BaseModel):
     bid_id: str
+
+class UpdateRideStatusRequest(BaseModel):
+    status: str
 
 class CaptainTrip(BaseModel):
     id: str

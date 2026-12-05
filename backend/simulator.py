@@ -106,9 +106,9 @@ async def trigger_simulated_bids_for_ride(ride_id: str):
             })
 
 async def simulate_ride_progress(ride_id: str):
-    """Simulates driver en-route, trip start, and trip completion sequence."""
-    statuses = ["EN_ROUTE", "TRIP_STARTED", "COMPLETED"]
-    delays = [4, 8, 12]
+    """Simulates driver en-route, pickup arrival, trip start, and trip completion sequence."""
+    statuses = ["EN_ROUTE", "ARRIVED_PICKUP", "TRIP_STARTED", "COMPLETED"]
+    delays = [4, 6, 8, 12]
 
     for status, delay in zip(statuses, delays):
         await asyncio.sleep(delay)

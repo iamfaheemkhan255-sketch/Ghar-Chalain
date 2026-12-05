@@ -1467,7 +1467,7 @@
                     class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-4 hidden animate-slide-up items-stretch">
 
                     <!-- LEFT COLUMN: TRIP DETAILS (7 COLS ON DESKTOP) -->
-                    <div class="lg:col-span-7 glass-card-glow p-4 sm:p-5 space-y-3 flex flex-col justify-between lg:min-h-[430px]">
+                    <div id="activeRideLeftCard" class="lg:col-span-7 glass-card-glow p-4 sm:p-5 space-y-3 flex flex-col justify-between lg:min-h-[396px]">
                         <div class="space-y-3 flex-1 flex flex-col">
                             <!-- Card Header -->
                             <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5 gap-2 shrink-0">
@@ -1482,7 +1482,7 @@
                             </div>
 
                             <!-- Empty State (Shown when no ride is accepted yet) -->
-                            <div id="activeRideEmptyState" class="flex-1 py-8 px-4 rounded-2xl text-center flex flex-col items-center justify-center space-y-3"
+                            <div id="activeRideEmptyState" class="flex-1 py-6 px-4 rounded-2xl text-center flex flex-col items-center justify-center space-y-3"
                                 style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
                                 <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center text-lg"
                                     style="background:#eef2f6;box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;color:#0f766e;">
@@ -1501,7 +1501,28 @@
                             </div>
 
                             <!-- Active Ride Content -->
-                            <div id="activeRideContent" class="hidden space-y-3">
+                            <div id="activeRideContent" class="hidden space-y-2.5">
+                                <!-- Arrival Notification Banner + Start Ride CTA (Shown on ARRIVED_PICKUP) -->
+                                <div id="activeArrivalAlertBanner" class="hidden p-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border border-teal-500/40"
+                                    style="background:linear-gradient(135deg,rgba(15,118,110,0.12) 0%,rgba(4,78,66,0.06) 100%);box-shadow:0 4px 12px rgba(4,78,66,0.12);">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 animate-pulse"
+                                            style="background:linear-gradient(135deg,#044e42,#0f766e);color:#ffffff !important;">
+                                            <i class="fas fa-bell text-xs" style="color:#ffffff !important;"></i>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-black text-slate-900 leading-tight">Captain Has Arrived at Pickup!</p>
+                                            <p class="text-[10px] text-slate-600 leading-tight mt-0.5">Head to your pickup point & tap Start Ride once seated.</p>
+                                        </div>
+                                    </div>
+                                    <button type="button" onclick="updateRideStatus(activeRideId, 'TRIP_STARTED')"
+                                        class="px-4 py-2 rounded-xl text-xs font-black shrink-0 transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                                        style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;box-shadow:0 4px 10px rgba(4,78,66,0.3);">
+                                        <i class="fas fa-play text-[10px]" style="color:#ffffff !important;"></i>
+                                        <span style="color:#ffffff !important;">Start Ride</span>
+                                    </button>
+                                </div>
+
                                 <!-- Row 1: Departure, Pickup & Destination (Same 3-column strip as Post Ride) -->
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                     <div>
@@ -1527,46 +1548,54 @@
                                     </div>
                                 </div>
 
-                                <!-- Row 2: Connected 4-Step Trip Progress -->
-                                <div class="px-3 py-2.5 rounded-2xl"
+                                <!-- Row 2: Connected 5-Step Trip Progress -->
+                                <div class="px-2.5 py-2.5 rounded-2xl"
                                     style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;">
                                     <div class="relative flex items-center justify-between">
                                         <!-- Background track -->
-                                        <div class="absolute left-6 right-6 top-3.5 h-1 rounded-full bg-slate-300/80"></div>
+                                        <div class="absolute left-5 right-5 top-3.5 h-1 rounded-full bg-slate-300/80"></div>
                                         <!-- Active track fill -->
-                                        <div id="activeProgressFill" class="absolute left-6 top-3.5 h-1 rounded-full transition-all duration-500"
-                                            style="width:0%;max-width:calc(100% - 3rem);background:linear-gradient(90deg,#044e42,#0f766e);"></div>
+                                        <div id="activeProgressFill" class="absolute left-5 top-3.5 h-1 rounded-full transition-all duration-500"
+                                            style="width:0%;max-width:calc(100% - 2.5rem);background:linear-gradient(90deg,#044e42,#0f766e);"></div>
 
-                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/4">
+                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/5">
                                             <div id="activeStepDot-ACCEPTED" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition"
                                                 style="background:linear-gradient(135deg,#044e42 0%,#0f766e 100%);color:#ffffff !important;box-shadow:0 3px 8px rgba(4,78,66,0.3);">
                                                 <i class="fas fa-check" style="color:#ffffff !important;"></i>
                                             </div>
-                                            <span id="activeStepLabel-ACCEPTED" class="text-[10px] font-bold text-slate-900">Accepted</span>
+                                            <span id="activeStepLabel-ACCEPTED" class="text-[9px] sm:text-[10px] font-bold text-slate-900">Accepted</span>
                                         </div>
 
-                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/4">
+                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/5">
                                             <div id="activeStepDot-EN_ROUTE" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition"
                                                 style="background:#e8edf4;color:#64748b;box-shadow:inset 2px 2px 4px #cbd5e1,inset -2px -2px 4px #ffffff;">
                                                 <i class="fas fa-car"></i>
                                             </div>
-                                            <span id="activeStepLabel-EN_ROUTE" class="text-[10px] font-semibold text-slate-500">En Route</span>
+                                            <span id="activeStepLabel-EN_ROUTE" class="text-[9px] sm:text-[10px] font-semibold text-slate-500">On Way</span>
                                         </div>
 
-                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/4">
+                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/5">
+                                            <div id="activeStepDot-ARRIVED_PICKUP" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition"
+                                                style="background:#e8edf4;color:#64748b;box-shadow:inset 2px 2px 4px #cbd5e1,inset -2px -2px 4px #ffffff;">
+                                                <i class="fas fa-map-pin"></i>
+                                            </div>
+                                            <span id="activeStepLabel-ARRIVED_PICKUP" class="text-[9px] sm:text-[10px] font-semibold text-slate-500">Arrived</span>
+                                        </div>
+
+                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/5">
                                             <div id="activeStepDot-TRIP_STARTED" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition"
                                                 style="background:#e8edf4;color:#64748b;box-shadow:inset 2px 2px 4px #cbd5e1,inset -2px -2px 4px #ffffff;">
                                                 <i class="fas fa-road"></i>
                                             </div>
-                                            <span id="activeStepLabel-TRIP_STARTED" class="text-[10px] font-semibold text-slate-500">On Trip</span>
+                                            <span id="activeStepLabel-TRIP_STARTED" class="text-[9px] sm:text-[10px] font-semibold text-slate-500">On Trip</span>
                                         </div>
 
-                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/4">
+                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/5">
                                             <div id="activeStepDot-COMPLETED" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition"
                                                 style="background:#e8edf4;color:#64748b;box-shadow:inset 2px 2px 4px #cbd5e1,inset -2px -2px 4px #ffffff;">
                                                 <i class="fas fa-flag-checkered"></i>
                                             </div>
-                                            <span id="activeStepLabel-COMPLETED" class="text-[10px] font-semibold text-slate-500">Arrived</span>
+                                            <span id="activeStepLabel-COMPLETED" class="text-[9px] sm:text-[10px] font-semibold text-slate-500">Done</span>
                                         </div>
                                     </div>
                                 </div>
@@ -1707,6 +1736,8 @@
                                 </button>
                             </div>
                         </div>
+
+                        <div id="captainActiveTripContainer" class="hidden space-y-3"></div>
 
                         <div id="captainFeedList" class="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[200px]">
                             <!-- Populated dynamically -->
@@ -3054,6 +3085,11 @@
         let citiesData = {};
         let ridesState = {};
         let captainTripsState = {};
+        let captainLocationsState = {};
+        const osrmRouteCache = {};
+        let captainGPSWatchId = null;
+        let captainGPSSentAt = 0;
+        let lastBookPanelHeight = 0;
         let selectedCategory = 'COMFORT';
 
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -3155,7 +3191,16 @@
                 (data.rides || []).forEach(r => ridesState[r.id] = r);
                 captainTripsState = {};
                 (data.captain_trips || []).forEach(t => captainTripsState[t.id] = t);
+                captainLocationsState = data.captain_locations || {};
                 renderAll();
+            }
+            else if (data.type === 'CAPTAIN_LOCATION_UPDATED') {
+                if (data.captain_id) captainLocationsState[data.captain_id] = data;
+                if (data.ride_id) captainLocationsState[`ride:${data.ride_id}`] = data;
+                if (data.captain_name) captainLocationsState[`name:${String(data.captain_name).trim().toLowerCase()}`] = data;
+                if (lastTrackedRideObj && activeTab === 'PASSENGER-ACTIVE') {
+                    updateLiveCaptainMarkerOnMaps(lastTrackedRideObj);
+                }
             }
             else if (data.type === 'NEW_RIDE_REQUEST' || data.type === 'RIDE_CREATED') {
                 ridesState[data.ride.id] = data.ride;
@@ -3213,15 +3258,14 @@
                     (currentUser.phone && data.ride.passenger_phone === currentUser.phone) ||
                     (currentUser.id && data.ride.passenger_id === currentUser.id)
                 ));
-                const isMyBid = currentUser && data.ride.accepted_bid && (
-                    data.ride.accepted_bid.phone === currentUser.phone ||
-                    data.ride.accepted_bid.captain_name === currentUser.name
-                );
+                const isMyBid = isCaptainAssignedToRide(data.ride);
                 if (isMyRide || isMyBid) {
                     playChimeAccepted();
                     showToast(`Bid Accepted! Ride ID: ${data.ride_id}`, 'fa-check-circle');
-                    if (isMyRide) {
+                    if (isMyRide && currentRole === 'PASSENGER') {
                         showTrackingModal(data.ride);
+                    } else if (isMyBid && currentRole === 'CAPTAIN') {
+                        switchAppTab('CAPTAIN-FEED');
                     }
                 }
                 renderAll();
@@ -3231,6 +3275,24 @@
                 renderAll();
                 if (activeRideId === data.ride_id) {
                     updateTrackingModalStatus(data.ride);
+                    if (currentRole === 'PASSENGER') {
+                        if (data.status === 'EN_ROUTE') {
+                            showToast('Captain is on the way to your pickup location!', 'fa-car-side');
+                        } else if (data.status === 'ARRIVED_PICKUP') {
+                            playChimeAccepted();
+                            showToast('🔔 Captain has arrived at pickup! Tap Start Ride once seated.', 'fa-bell');
+                            if ('Notification' in window && Notification.permission === 'granted') {
+                                new Notification('Ghar Chalain — Captain Arrived!', { body: 'Your captain has arrived at the pickup point. Tap Start Ride once inside.' });
+                            }
+                        } else if (data.status === 'TRIP_STARTED') {
+                            showToast('Trip started! Have a safe journey.', 'fa-road');
+                        } else if (data.status === 'COMPLETED') {
+                            showToast('Arrived safely at destination!', 'fa-flag-checkered');
+                        }
+                    }
+                }
+                if (currentRole === 'CAPTAIN' && (data.status === 'COMPLETED' || data.status === 'CANCELLED')) {
+                    stopCaptainGPSWatch();
                 }
             }
             else if (data.type === 'NEW_CAPTAIN_TRIP' || data.type === 'CAPTAIN_TRIP_CREATED') {
@@ -3909,29 +3971,87 @@
             }
         }
 
-        function shareCaptainGPS() {
+        function sendCaptainLocationWS(lat, lng, rideId = null) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            ws.send(JSON.stringify({
+                type: 'UPDATE_CAPTAIN_LOCATION',
+                captain_id: (currentUser && (currentUser.id || currentUser.phone)) ? String(currentUser.id || currentUser.phone) : 'CAP-USER',
+                captain_name: currentUser ? currentUser.name : 'Captain',
+                ride_id: rideId,
+                lat: lat,
+                lng: lng,
+                vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : 'Vehicle'
+            }));
+        }
+
+        function shareCaptainGPS(rideId = null) {
             if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition(pos => {
-                    ws.send(JSON.stringify({
-                        type: 'UPDATE_CAPTAIN_LOCATION',
-                        captain_id: currentUser ? currentUser.id : 'CAP-USER',
-                        captain_name: currentUser ? currentUser.name : 'Captain',
-                        lat: pos.coords.latitude,
-                        lng: pos.coords.longitude,
-                        vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : 'Vehicle'
-                    }));
+                    sendCaptainLocationWS(pos.coords.latitude, pos.coords.longitude, rideId);
                     showToast("Live Captain GPS Transmitted!", 'fa-location-arrow');
                 }, () => {
-                    ws.send(JSON.stringify({
-                        type: 'UPDATE_CAPTAIN_LOCATION',
-                        captain_id: currentUser ? currentUser.id : 'CAP-USER',
-                        captain_name: currentUser ? currentUser.name : 'Captain',
-                        lat: 31.5204,
-                        lng: 74.3587,
-                        vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : 'Vehicle'
-                    }));
-                    showToast("Simulated GPS Location Transmitted!", 'fa-location-arrow');
+                    const ride = rideId ? ridesState[rideId] : null;
+                    const fallback = ride ? resolveRideCoords(ride.origin || ride.pickup, 'Lahore') : { lat: 31.5204, lng: 74.3587 };
+                    sendCaptainLocationWS(fallback.lat, fallback.lng, rideId);
+                    showToast("GPS Location Shared (City Fallback)!", 'fa-location-arrow');
+                }, { enableHighAccuracy: true, timeout: 8000 });
+            }
+        }
+
+        function startCaptainGPSWatch(rideId) {
+            stopCaptainGPSWatch();
+            if (!navigator.geolocation) {
+                shareCaptainGPS(rideId);
+                return;
+            }
+            captainGPSSentAt = 0;
+            captainGPSWatchId = navigator.geolocation.watchPosition(pos => {
+                const now = Date.now();
+                if (now - captainGPSSentAt < 3000) return;
+                captainGPSSentAt = now;
+                sendCaptainLocationWS(pos.coords.latitude, pos.coords.longitude, rideId);
+            }, () => {
+                // Fallback once if device/desktop denies GPS
+                shareCaptainGPS(rideId);
+            }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
+        }
+
+        function stopCaptainGPSWatch() {
+            if (captainGPSWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(captainGPSWatchId);
+                captainGPSWatchId = null;
+            }
+        }
+
+        async function updateRideStatus(rideId, nextStatus) {
+            if (!rideId) return;
+            try {
+                const res = await fetch(`/api/rides/${rideId}/status`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: nextStatus })
                 });
+                const data = await res.json().catch(() => null);
+                if (!res.ok) {
+                    showToast((data && data.detail) || 'Could not update ride status', 'fa-exclamation-circle');
+                    return;
+                }
+                if (data && data.id) {
+                    ridesState[rideId] = data;
+                    if (currentRole === 'CAPTAIN') {
+                        if (nextStatus === 'EN_ROUTE' || nextStatus === 'TRIP_STARTED') {
+                            startCaptainGPSWatch(rideId);
+                        } else if (nextStatus === 'COMPLETED' || nextStatus === 'CANCELLED') {
+                            stopCaptainGPSWatch();
+                        }
+                    }
+                    if (activeRideId === rideId) {
+                        updateTrackingModalStatus(data);
+                    }
+                    renderAll();
+                }
+            } catch (e) {
+                showToast('Error updating ride status: ' + (e.message || e), 'fa-exclamation-circle');
             }
         }
 
@@ -4244,7 +4364,7 @@
                 return;
             }
 
-            const isConfirmedRide = ['ACCEPTED', 'EN_ROUTE', 'TRIP_STARTED', 'COMPLETED'].includes(activeRide.status);
+            const isConfirmedRide = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED', 'COMPLETED'].includes(activeRide.status);
             if (isConfirmedRide) {
                 renderActiveRideTab(activeRide);
             } else {
@@ -4418,7 +4538,86 @@
             } catch(e) { return null; }
         }
 
+        function isCaptainAssignedToRide(ride) {
+            if (!currentUser || !ride || !ride.accepted_bid) return false;
+            const ab = ride.accepted_bid;
+            const myPhone = String(currentUser.phone || '').replace(/\D/g, '');
+            const abPhone = String(ab.phone || '').replace(/\D/g, '');
+            const myName = String(currentUser.name || '').trim().toLowerCase();
+            const abName = String(ab.captain_name || '').trim().toLowerCase();
+            return (myPhone && abPhone && myPhone === abPhone) || (myName && abName && myName === abName);
+        }
+
+        function renderCaptainActiveTrip() {
+            const box = document.getElementById('captainActiveTripContainer');
+            if (!box) return;
+            const activeAssigned = Object.values(ridesState).filter(r =>
+                ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'].includes(r.status) &&
+                isCaptainAssignedToRide(r)
+            );
+            if (!activeAssigned.length) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            box.classList.remove('hidden');
+            box.innerHTML = activeAssigned.map(r => {
+                const origName = r.origin?.name || r.pickup?.name || 'Origin';
+                const destName = r.destination?.name || 'Destination';
+                const depTime = r.departure_time || 'Today';
+                const fare = (r.accepted_bid && r.accepted_bid.amount) || r.proposed_fare || 0;
+                const pPhone = formatPhoneForDial(r.passenger_phone);
+                const statusBadgeMap = {
+                    'ACCEPTED': 'ACCEPTED — Ready for Pickup',
+                    'EN_ROUTE': 'ON THE WAY TO PICKUP',
+                    'ARRIVED_PICKUP': 'ARRIVED — Waiting for Passenger',
+                    'TRIP_STARTED': 'ON TRIP — Highway'
+                };
+                let nextBtnHtml = '';
+                if (r.status === 'ACCEPTED') {
+                    nextBtnHtml = `<button type="button" onclick="updateRideStatus('${r.id}', 'EN_ROUTE')" class="flex-1 py-2.5 px-4 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;"><i class="fas fa-car-side" style="color:#ffffff !important;"></i><span style="color:#ffffff !important;">I'm On My Way</span></button>`;
+                } else if (r.status === 'EN_ROUTE') {
+                    nextBtnHtml = `<button type="button" onclick="updateRideStatus('${r.id}', 'ARRIVED_PICKUP')" class="flex-1 py-2.5 px-4 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;"><i class="fas fa-map-pin" style="color:#ffffff !important;"></i><span style="color:#ffffff !important;">I've Arrived at Pickup</span></button>`;
+                } else if (r.status === 'ARRIVED_PICKUP') {
+                    nextBtnHtml = `<button type="button" onclick="updateRideStatus('${r.id}', 'TRIP_STARTED')" class="flex-1 py-2.5 px-4 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;"><i class="fas fa-play" style="color:#ffffff !important;"></i><span style="color:#ffffff !important;">Start Ride</span></button>`;
+                } else if (r.status === 'TRIP_STARTED') {
+                    nextBtnHtml = `<button type="button" onclick="updateRideStatus('${r.id}', 'COMPLETED')" class="flex-1 py-2.5 px-4 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;"><i class="fas fa-flag-checkered" style="color:#ffffff !important;"></i><span style="color:#ffffff !important;">Complete Trip</span></button>`;
+                }
+
+                return `
+                <div class="p-4 rounded-2xl border border-teal-500/40 space-y-3" style="background:#eef2f6;box-shadow:4px 4px 12px #cbd5e1,-4px -4px 12px #ffffff;">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full animate-pulse" style="background:#0f766e;"></span>
+                            <span class="text-xs font-black text-slate-900 font-display">Confirmed Active Ride (${r.id})</span>
+                        </div>
+                        <span class="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white text-slate-900 border border-slate-200">${statusBadgeMap[r.status] || r.status}</span>
+                    </div>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-black text-slate-900">${origName} ➔ ${destName}</h4>
+                            <p class="text-xs text-slate-600">Passenger: <span class="font-bold text-slate-900">${r.passenger_name || 'Passenger'}</span> • ${depTime}</p>
+                        </div>
+                        <div class="sm:text-right">
+                            <div class="font-display text-base font-black text-slate-900">PKR ${fare}</div>
+                            <div class="text-[10px] text-slate-500 font-mono">${captainGPSWatchId !== null ? '● Live GPS Streaming' : 'Tap status to stream GPS'}</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${nextBtnHtml}
+                        <button type="button" onclick="shareCaptainGPS('${r.id}')" class="px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 transition active:scale-95 cursor-pointer" style="background:#ffffff;border:1px solid #cbd5e1;">
+                            <i class="fas fa-location-arrow mr-1" style="color:#0f766e !important;"></i> Ping GPS
+                        </button>
+                        <a href="tel:${pPhone}" class="px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 transition active:scale-95 cursor-pointer" style="background:#ffffff;border:1px solid #cbd5e1;">
+                            <i class="fas fa-phone-alt mr-1"></i> Call
+                        </a>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
         function renderCaptainFeed() {
+            renderCaptainActiveTrip();
             const container = document.getElementById('captainFeedList');
             // Filter: only active rides (SEARCHING, OPEN, BIDDING)
             const rides = Object.values(ridesState).filter(r => {
@@ -4538,95 +4737,248 @@
             return { name, lat: 31.5204, lng: 74.3587 };
         }
 
-        function renderLeafletRouteInto(containerId, existingMap, existingGroup, ride) {
-            if (typeof L === 'undefined') return { map: existingMap, group: existingGroup };
-            const el = document.getElementById(containerId);
-            if (!el) return { map: existingMap, group: existingGroup };
+        const mapLayerRegistry = {};
 
-            let map = existingMap;
-            let group = existingGroup;
-            if (!map) {
-                map = L.map(containerId, { zoomControl: true, attributionControl: false });
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 18
-                }).addTo(map);
-                group = L.layerGroup().addTo(map);
+        function haversineKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function findCaptainLiveLocation(ride) {
+            if (!ride) return null;
+            if (captainLocationsState[`ride:${ride.id}`]) return captainLocationsState[`ride:${ride.id}`];
+            const b = ride.accepted_bid;
+            if (!b) return null;
+            if (b.captain_id && captainLocationsState[b.captain_id]) return captainLocationsState[b.captain_id];
+            const cName = String(b.captain_name || '').trim().toLowerCase();
+            if (cName && captainLocationsState[`name:${cName}`]) return captainLocationsState[`name:${cName}`];
+            const found = Object.values(captainLocationsState).find(loc =>
+                loc && (
+                    (loc.ride_id && loc.ride_id === ride.id) ||
+                    (cName && loc.captain_name && String(loc.captain_name).trim().toLowerCase() === cName)
+                )
+            );
+            return found || null;
+        }
+
+        function getCaptainMapPosition(ride, orig, dest) {
+            const liveLoc = findCaptainLiveLocation(ride);
+            if (liveLoc && typeof liveLoc.lat === 'number' && typeof liveLoc.lng === 'number') {
+                return { lat: liveLoc.lat, lng: liveLoc.lng, isLive: true, lastUpdated: liveLoc.last_updated || 'Live' };
+            }
+            let t = 0.06;
+            if (ride.status === 'EN_ROUTE') t = 0.16;
+            else if (ride.status === 'ARRIVED_PICKUP') t = 0.0;
+            else if (ride.status === 'TRIP_STARTED') t = 0.50;
+            else if (ride.status === 'COMPLETED') t = 1.0;
+            return {
+                lat: orig.lat + (dest.lat - orig.lat) * t,
+                lng: orig.lng + (dest.lng - orig.lng) * t,
+                isLive: false,
+                lastUpdated: null
+            };
+        }
+
+        function buildCarDivIcon(isLive) {
+            const pulseRing = isLive
+                ? `<span style="position:absolute;inset:-4px;border-radius:999px;border:2px solid #10b981;animation:livePulseRing 1.6s infinite;"></span>`
+                : '';
+            return L.divIcon({
+                className: '',
+                html: `<div style="position:relative;width:32px;height:32px;border-radius:999px;background:linear-gradient(135deg,#044e42,#0f766e);border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(4,78,66,0.45);display:flex;align-items:center;justify-content:center;color:#ffffff;font-size:13px;transform:translate(-6px,-6px);">
+                    ${pulseRing}
+                    <i class="fas fa-car-side" style="color:#ffffff !important;"></i>
+                </div>`,
+                iconSize: [32, 32]
+            });
+        }
+
+        function fetchOsrmRoute(orig, dest, cacheKey, onReady) {
+            if (osrmRouteCache[cacheKey]) {
+                onReady(osrmRouteCache[cacheKey]);
+                return;
+            }
+            const url = `https://router.project-osrm.org/route/v1/driving/${orig.lng},${orig.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`;
+            fetch(url)
+                .then(r => r.ok ? r.json() : null)
+                .then(json => {
+                    if (json && json.routes && json.routes[0] && json.routes[0].geometry && json.routes[0].geometry.coordinates) {
+                        const latLngs = json.routes[0].geometry.coordinates.map(pt => [pt[1], pt[0]]);
+                        osrmRouteCache[cacheKey] = latLngs;
+                        onReady(latLngs);
+                    }
+                })
+                .catch(() => {});
+        }
+
+        function renderLeafletRouteInto(containerId, ride, forceFit = true) {
+            if (typeof L === 'undefined') return;
+            const el = document.getElementById(containerId);
+            if (!el) return;
+
+            let st = mapLayerRegistry[containerId];
+            if (!st) {
+                const map = L.map(containerId, { zoomControl: true, attributionControl: false });
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+                const group = L.layerGroup().addTo(map);
+                st = { map, group, routeLine: null, approachLine: null, carMarker: null, rideKey: null };
+                mapLayerRegistry[containerId] = st;
             }
 
-            group.clearLayers();
-
             if (!ride) {
-                map.setView([31.5, 73.0], 6);
-                setTimeout(() => map.invalidateSize(true), 60);
-                return { map, group };
+                st.group.clearLayers();
+                st.routeLine = null;
+                st.approachLine = null;
+                st.carMarker = null;
+                st.rideKey = null;
+                st.map.setView([31.5, 73.0], 6);
+                setTimeout(() => st.map.invalidateSize(true), 80);
+                return;
             }
 
             const orig = resolveRideCoords(ride.origin || ride.pickup, 'Lahore');
             const dest = resolveRideCoords(ride.destination, 'Islamabad');
             const pLatLng = [orig.lat, orig.lng];
             const dLatLng = [dest.lat, dest.lng];
+            const cacheKey = `${orig.lat.toFixed(4)},${orig.lng.toFixed(4)}->${dest.lat.toFixed(4)},${dest.lng.toFixed(4)}`;
+            const rideKey = `${ride.id}:${cacheKey}`;
 
-            // Teal route polyline
-            L.polyline([pLatLng, dLatLng], {
-                color: '#0f766e',
-                weight: 4,
-                opacity: 0.9
-            }).addTo(group);
+            // Rebuild base route + markers when ride changes
+            if (st.rideKey !== rideKey || !st.carMarker) {
+                st.group.clearLayers();
+                st.rideKey = rideKey;
 
-            // Pickup marker
-            const pickupIcon = L.divIcon({
-                className: '',
-                html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-10px,-10px);">
-                    <div style="width:16px;height:16px;border-radius:999px;background:#0f766e;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>
-                    <span style="background:#ffffff;color:#0f172a;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;">${orig.name}</span>
-                </div>`,
-                iconSize: [20, 20]
-            });
-            L.marker(pLatLng, { icon: pickupIcon }).addTo(group);
+                const initCoords = osrmRouteCache[cacheKey] || [pLatLng, dLatLng];
+                st.routeLine = L.polyline(initCoords, {
+                    color: '#0f766e',
+                    weight: 4.5,
+                    opacity: 0.9
+                }).addTo(st.group);
 
-            // Destination marker
-            const destIcon = L.divIcon({
-                className: '',
-                html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-10px,-10px);">
-                    <div style="width:16px;height:16px;border-radius:999px;background:#e11d48;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>
-                    <span style="background:#ffffff;color:#0f172a;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;">${dest.name}</span>
-                </div>`,
-                iconSize: [20, 20]
-            });
-            L.marker(dLatLng, { icon: destIcon }).addTo(group);
+                const pickupIcon = L.divIcon({
+                    className: '',
+                    html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-10px,-10px);">
+                        <div style="width:16px;height:16px;border-radius:999px;background:#0f766e;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>
+                        <span style="background:#ffffff;color:#0f172a;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;">${orig.name}</span>
+                    </div>`,
+                    iconSize: [20, 20]
+                });
+                L.marker(pLatLng, { icon: pickupIcon }).addTo(st.group);
 
-            // Captain car marker based on trip status
-            let t = 0.08;
-            if (ride.status === 'EN_ROUTE') t = 0.18;
-            else if (ride.status === 'TRIP_STARTED') t = 0.52;
-            else if (ride.status === 'COMPLETED') t = 0.96;
+                const destIcon = L.divIcon({
+                    className: '',
+                    html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-10px,-10px);">
+                        <div style="width:16px;height:16px;border-radius:999px;background:#e11d48;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>
+                        <span style="background:#ffffff;color:#0f172a;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;">${dest.name}</span>
+                    </div>`,
+                    iconSize: [20, 20]
+                });
+                L.marker(dLatLng, { icon: destIcon }).addTo(st.group);
 
-            const carLat = orig.lat + (dest.lat - orig.lat) * t;
-            const carLng = orig.lng + (dest.lng - orig.lng) * t;
-            const carIcon = L.divIcon({
-                className: '',
-                html: `<div style="width:30px;height:30px;border-radius:999px;background:linear-gradient(135deg,#044e42,#0f766e);border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(4,78,66,0.45);display:flex;align-items:center;justify-content:center;color:#ffffff;font-size:12px;transform:translate(-5px,-5px);">
-                    <i class="fas fa-car-side" style="color:#ffffff !important;"></i>
-                </div>`,
-                iconSize: [30, 30]
-            });
-            const capName = (ride.accepted_bid && ride.accepted_bid.captain_name) || 'Captain';
-            L.marker([carLat, carLng], { icon: carIcon }).bindTooltip(capName, { direction: 'top' }).addTo(group);
+                st.approachLine = L.polyline([], {
+                    color: '#f59e0b',
+                    weight: 3,
+                    dashArray: '6, 6',
+                    opacity: 0.9
+                }).addTo(st.group);
 
-            const bounds = L.latLngBounds([pLatLng, dLatLng]);
-            map.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
-            setTimeout(() => {
-                map.invalidateSize(true);
-                map.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
-            }, 90);
+                const carPos = getCaptainMapPosition(ride, orig, dest);
+                const capName = (ride.accepted_bid && ride.accepted_bid.captain_name) || 'Captain';
+                st.carMarker = L.marker([carPos.lat, carPos.lng], { icon: buildCarDivIcon(carPos.isLive) })
+                    .bindTooltip(`${capName}${carPos.isLive ? ' (Live GPS)' : ''}`, { direction: 'top' })
+                    .addTo(st.group);
 
-            return { map, group };
+                if (!osrmRouteCache[cacheKey]) {
+                    fetchOsrmRoute(orig, dest, cacheKey, (roadCoords) => {
+                        if (st.routeLine && st.rideKey === rideKey) {
+                            st.routeLine.setLatLngs(roadCoords);
+                            if (forceFit) {
+                                const bnds = L.latLngBounds(roadCoords);
+                                st.map.fitBounds(bnds, { padding: [32, 32], maxZoom: 12 });
+                            }
+                        }
+                    });
+                }
+
+                if (forceFit) {
+                    const bounds = L.latLngBounds(initCoords);
+                    st.map.fitBounds(bounds, { padding: [34, 34], maxZoom: 11 });
+                    setTimeout(() => {
+                        st.map.invalidateSize(true);
+                        st.map.fitBounds(bounds, { padding: [34, 34], maxZoom: 11 });
+                    }, 100);
+                }
+            }
+
+            // Smoothly update Captain live marker & approach line without resetting zoom
+            updateSingleMapLiveMarker(containerId, ride, orig, dest);
         }
 
-        function refreshActiveRouteMap() {
-            const res = renderLeafletRouteInto('activeRouteMap', activeRouteMapInstance, activeRouteLayerGroup, lastTrackedRideObj);
-            activeRouteMapInstance = res.map;
-            activeRouteLayerGroup = res.group;
+        function updateSingleMapLiveMarker(containerId, ride, orig, dest) {
+            const st = mapLayerRegistry[containerId];
+            if (!st || !st.carMarker || !ride) return;
+            const carPos = getCaptainMapPosition(ride, orig, dest);
+            st.carMarker.setLatLng([carPos.lat, carPos.lng]);
+            st.carMarker.setIcon(buildCarDivIcon(carPos.isLive));
+            const capName = (ride.accepted_bid && ride.accepted_bid.captain_name) || 'Captain';
+            st.carMarker.setTooltipContent(`${capName}${carPos.isLive ? ' • Live GPS' : ''}`);
+
+            if (st.approachLine) {
+                if (carPos.isLive && (ride.status === 'ACCEPTED' || ride.status === 'EN_ROUTE')) {
+                    st.approachLine.setLatLngs([[carPos.lat, carPos.lng], [orig.lat, orig.lng]]);
+                } else if (carPos.isLive && ride.status === 'TRIP_STARTED') {
+                    st.approachLine.setLatLngs([[carPos.lat, carPos.lng], [dest.lat, dest.lng]]);
+                } else {
+                    st.approachLine.setLatLngs([]);
+                }
+            }
+        }
+
+        function updateLiveCaptainMarkerOnMaps(ride) {
+            if (!ride) return;
+            const orig = resolveRideCoords(ride.origin || ride.pickup, 'Lahore');
+            const dest = resolveRideCoords(ride.destination, 'Islamabad');
+            updateSingleMapLiveMarker('activeRouteMap', ride, orig, dest);
+            const modal = document.getElementById('trackMapModal');
+            if (modal && modal.style.display === 'flex') {
+                updateSingleMapLiveMarker('activeRouteMapExpanded', ride, orig, dest);
+            }
+            updateLiveMapTelemetryBadges(ride, orig, dest);
+        }
+
+        function updateLiveMapTelemetryBadges(ride, orig, dest) {
+            const distBadge = document.getElementById('activeRouteDistBadge');
+            const subMapEl = document.getElementById('activeMapSubtitle');
+            const ovRoute = document.getElementById('activeMapOverlayRoute');
+            const ovEta = document.getElementById('activeMapOverlayEta');
+            const carPos = getCaptainMapPosition(ride, orig, dest);
+
+            if (carPos.isLive) {
+                const target = (ride.status === 'TRIP_STARTED') ? dest : orig;
+                const remKm = haversineKm(carPos.lat, carPos.lng, target.lat, target.lng);
+                const remKmTxt = remKm < 1 ? `${Math.round(remKm * 1000)} m` : `${remKm.toFixed(1)} km`;
+                const targetLbl = (ride.status === 'TRIP_STARTED') ? dest.name : 'pickup';
+                if (subMapEl) subMapEl.innerText = `● Live Captain GPS active (${carPos.lastUpdated})`;
+                if (distBadge) distBadge.innerText = `● LIVE • ${remKmTxt}`;
+                if (ovEta) ovEta.innerText = `${remKmTxt} to ${targetLbl}`;
+            } else {
+                const distKm = ride.distance_km || Math.round(haversineKm(orig.lat, orig.lng, dest.lat, dest.lng));
+                const durMins = ride.estimated_duration_mins || 0;
+                const durStr = durMins >= 60 ? `~${Math.floor(durMins / 60)}h ${durMins % 60}m` : (durMins > 0 ? `~${durMins}m` : ride.status);
+                if (subMapEl) subMapEl.innerText = 'Real-time highway route & live GPS tracking';
+                if (distBadge) distBadge.innerText = `${distKm} km`;
+                if (ovEta) ovEta.innerText = durStr;
+            }
+            if (ovRoute) ovRoute.innerText = `${orig.name} → ${dest.name}`;
+        }
+
+        function refreshActiveRouteMap(forceFit = true) {
+            renderLeafletRouteInto('activeRouteMap', lastTrackedRideObj, forceFit);
         }
 
         function openTrackMapModal() {
@@ -4640,9 +4992,11 @@
                 title.innerText = `Live Route Track • ${origName} → ${destName}`;
             }
             setTimeout(() => {
-                const res = renderLeafletRouteInto('activeRouteMapExpanded', activeExpandedMapInstance, activeExpandedLayerGroup, lastTrackedRideObj);
-                activeExpandedMapInstance = res.map;
-                activeExpandedLayerGroup = res.group;
+                renderLeafletRouteInto('activeRouteMapExpanded', lastTrackedRideObj, true);
+                setTimeout(() => {
+                    const st = mapLayerRegistry['activeRouteMapExpanded'];
+                    if (st && st.map) st.map.invalidateSize(true);
+                }, 220);
             }, 60);
         }
 
@@ -4655,6 +5009,22 @@
             showToast('SOS Alert sent to Ghar Chalain Safety Team! Call NHMP Helpline 130 in highway emergencies.', 'fa-shield-alt');
         }
 
+        function syncActivePanelHeight() {
+            const bookCard = document.querySelector('#tab-PASSENGER-BOOK > div:first-child');
+            if (bookCard && bookCard.offsetHeight > 300) {
+                lastBookPanelHeight = bookCard.offsetHeight;
+            }
+            const activeLeft = document.getElementById('activeRideLeftCard');
+            if (activeLeft) {
+                if (window.innerWidth >= 1024 && lastBookPanelHeight > 300) {
+                    activeLeft.style.minHeight = `${lastBookPanelHeight}px`;
+                } else {
+                    activeLeft.style.minHeight = '';
+                }
+            }
+        }
+        window.addEventListener('resize', syncActivePanelHeight);
+
         function renderActiveRideTab(ride) {
             const emptyEl = document.getElementById('activeRideEmptyState');
             const contentEl = document.getElementById('activeRideContent');
@@ -4664,19 +5034,22 @@
             const bNavDot = document.getElementById('bnav-badge-active');
             const overlayEl = document.getElementById('activeMapStatusOverlay');
             const distBadge = document.getElementById('activeRouteDistBadge');
+            const arrivalBanner = document.getElementById('activeArrivalAlertBanner');
 
-            const isLive = ride && ['ACCEPTED', 'EN_ROUTE', 'TRIP_STARTED', 'COMPLETED'].includes(ride.status);
+            const isLive = ride && ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED', 'COMPLETED'].includes(ride.status);
             if (!isLive) {
                 lastTrackedRideObj = null;
                 if (emptyEl) emptyEl.classList.remove('hidden');
                 if (contentEl) contentEl.classList.add('hidden');
                 if (actionsEl) actionsEl.classList.add('hidden');
+                if (arrivalBanner) arrivalBanner.classList.add('hidden');
                 if (pillEl) pillEl.innerText = 'NO ACTIVE RIDE';
                 if (navDot) navDot.classList.add('hidden');
                 if (bNavDot) bNavDot.classList.add('hidden');
                 if (overlayEl) overlayEl.classList.add('hidden');
                 if (distBadge) distBadge.innerText = '-- km';
-                if (activeTab === 'PASSENGER-ACTIVE') refreshActiveRouteMap();
+                if (activeTab === 'PASSENGER-ACTIVE') refreshActiveRouteMap(true);
+                syncActivePanelHeight();
                 return;
             }
 
@@ -4685,6 +5058,7 @@
             if (contentEl) contentEl.classList.remove('hidden');
             if (actionsEl) actionsEl.classList.remove('hidden');
             if (overlayEl) overlayEl.classList.remove('hidden');
+            if (arrivalBanner) arrivalBanner.classList.toggle('hidden', ride.status !== 'ARRIVED_PICKUP');
 
             const showPulse = ride.status !== 'COMPLETED';
             if (navDot) navDot.classList.toggle('hidden', !showPulse);
@@ -4692,14 +5066,16 @@
 
             const statusLabels = {
                 'ACCEPTED': 'ACCEPTED',
-                'EN_ROUTE': 'EN ROUTE',
+                'EN_ROUTE': 'ON THE WAY',
+                'ARRIVED_PICKUP': 'CAPTAIN ARRIVED',
                 'TRIP_STARTED': 'ON TRIP',
-                'COMPLETED': 'ARRIVED'
+                'COMPLETED': 'COMPLETED'
             };
             const subtitleMap = {
                 'ACCEPTED': 'Captain accepted your offer! Coordinate pickup details below',
-                'EN_ROUTE': 'Captain is on the way to your pickup location',
-                'TRIP_STARTED': 'Trip started — enjoying a safe intercity journey',
+                'EN_ROUTE': 'Captain is on the way — track live GPS location on the map',
+                'ARRIVED_PICKUP': 'Captain has arrived at pickup! Tap Start Ride once seated inside',
+                'TRIP_STARTED': 'Trip started — live highway tracking active',
                 'COMPLETED': 'You have arrived safely at your destination!'
             };
 
@@ -4726,10 +5102,10 @@
             if (idLbl) idLbl.innerText = `${ride.id} • Assigned Captain`;
             if (metaBadge) metaBadge.innerText = `${cat} • ${rType === 'PRIVATE' ? 'Full Car' : `${seatCount} Seat${seatCount > 1 ? 's' : ''}`}`;
 
-            // Connected 4-step progress tracker
-            const steps = ['ACCEPTED', 'EN_ROUTE', 'TRIP_STARTED', 'COMPLETED'];
+            // Connected 5-step progress tracker
+            const steps = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED', 'COMPLETED'];
             const currentIdx = Math.max(0, steps.indexOf(ride.status));
-            const fillPct = (currentIdx / (steps.length - 1)) * 82;
+            const fillPct = (currentIdx / (steps.length - 1)) * 88;
             const fillEl = document.getElementById('activeProgressFill');
             if (fillEl) fillEl.style.width = `${fillPct}%`;
 
@@ -4753,7 +5129,7 @@
                     }
                 }
                 if (lbl) {
-                    lbl.className = reached ? 'text-[10px] font-bold text-slate-900' : 'text-[10px] font-semibold text-slate-500';
+                    lbl.className = reached ? 'text-[9px] sm:text-[10px] font-bold text-slate-900' : 'text-[9px] sm:text-[10px] font-semibold text-slate-500';
                 }
             });
 
@@ -4794,23 +5170,18 @@
             // Hide cancel once trip has started or arrived
             const cancelBtn = document.getElementById('activeCancelRideBtn');
             const footerDiv = document.getElementById('activeFooterDivider');
-            const canCancel = ride.status === 'ACCEPTED' || ride.status === 'EN_ROUTE';
+            const canCancel = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'].includes(ride.status);
             if (cancelBtn) cancelBtn.classList.toggle('hidden', !canCancel);
             if (footerDiv) footerDiv.classList.toggle('hidden', !canCancel);
 
-            // Map badges & overlay
-            const distKm = ride.distance_km || '--';
-            if (distBadge) distBadge.innerText = `${distKm} km`;
-            const durMins = ride.estimated_duration_mins || 0;
-            const durStr = durMins >= 60 ? `~${Math.floor(durMins / 60)}h ${durMins % 60}m` : (durMins > 0 ? `~${durMins}m` : statusLabels[ride.status]);
-            const ovRoute = document.getElementById('activeMapOverlayRoute');
-            const ovEta = document.getElementById('activeMapOverlayEta');
-            if (ovRoute) ovRoute.innerText = `${origName} → ${destName}`;
-            if (ovEta) ovEta.innerText = durStr;
+            const orig = resolveRideCoords(ride.origin || ride.pickup, 'Lahore');
+            const dest = resolveRideCoords(ride.destination, 'Islamabad');
+            updateLiveMapTelemetryBadges(ride, orig, dest);
 
             if (activeTab === 'PASSENGER-ACTIVE') {
-                refreshActiveRouteMap();
+                refreshActiveRouteMap(false);
             }
+            syncActivePanelHeight();
         }
 
         function showTrackingModal(ride) {
@@ -6142,6 +6513,12 @@
         });
 
         function switchAppTab(tabId) {
+            // Measure Post Ride & Bids desktop height while visible so Active Ride matches pixel-for-pixel
+            const bookCard = document.querySelector('#tab-PASSENGER-BOOK > div:first-child');
+            if (bookCard && bookCard.offsetHeight > 300) {
+                lastBookPanelHeight = bookCard.offsetHeight;
+            }
+
             activeTab = tabId;
             document.querySelectorAll('.tab-page').forEach(page => page.classList.add('hidden'));
 
@@ -6162,8 +6539,9 @@
                 if (bDot) bDot.classList.add('hidden');
                 refreshLiveData();
             } else if (tabId === 'PASSENGER-ACTIVE') {
+                syncActivePanelHeight();
                 refreshLiveData();
-                setTimeout(() => refreshActiveRouteMap(), 80);
+                setTimeout(() => refreshActiveRouteMap(true), 80);
             } else if (tabId === 'CAPTAIN-POST') {
                 refreshLiveData();
             }
@@ -6322,6 +6700,7 @@
             connectWebSocket();
             initUserSession();
             initDepartureDate();
+            setTimeout(syncActivePanelHeight, 120);
 
             // Close calendar dropdown when clicking outside
             document.addEventListener('click', function(e) {

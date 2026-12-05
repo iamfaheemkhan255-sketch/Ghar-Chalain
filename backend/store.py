@@ -375,14 +375,19 @@ class MarketplaceStore:
         update_trip_booking_status(booking_id, "DECLINED")
         return {"booking": booking, "trip": trip}
 
-    def update_captain_location(self, captain_id: str, captain_name: str, lat: float, lng: float, vehicle: str):
-        self.captain_locations[captain_id] = {
+    def update_captain_location(self, captain_id: str, captain_name: str, lat: float, lng: float, vehicle: str, ride_id: Optional[str] = None):
+        loc = {
             "captain_id": captain_id,
             "captain_name": captain_name,
             "lat": lat,
             "lng": lng,
             "vehicle": vehicle,
+            "ride_id": ride_id,
+            "updated_at": time.time(),
             "last_updated": time.strftime("%H:%M:%S")
         }
+        self.captain_locations[captain_id] = loc
+        if ride_id:
+            self.captain_locations[f"ride:{ride_id}"] = loc
 
 store = MarketplaceStore()

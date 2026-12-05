@@ -19,8 +19,8 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.models import (
     CreateRideRequest, CreateCaptainTripRequest, SignupRequest, LoginRequest, LoginCheckRequest,
-    CreateBidRequest, AcceptBidRequest, SendOtpRequest, VerifyOtpRequest, AdminLoginRequest,
-    SwitchRoleRequest, CreateTripBookingRequest
+    CreateBidRequest, AcceptBidRequest, UpdateRideStatusRequest, SendOtpRequest, VerifyOtpRequest,
+    AdminLoginRequest, SwitchRoleRequest, CreateTripBookingRequest
 )
 from backend.database import (
     hash_password, verify_password, create_user_in_db, update_user_in_db,
@@ -540,6 +540,23 @@ async def accept_bid(ride_id: str, background_tasks: BackgroundTasks, req: Optio
         background_tasks.add_task(simulate_ride_progress, ride_id)
     return ride
 
+@app.post("/api/rides/{ride_id}/status")
+async def update_ride_status_http(ride_id: str, req: UpdateRideStatusRequest):
+    allowed = {"ACCEPTED", "EN_ROUTE", "ARRIVED_PICKUP", "TRIP_STARTED", "COMPLETED", "CANCELLED"}
+    if req.status not in allowed:
+        raise HTTPException(status_code=400, detail=f"Invalid ride status: {req.status}")
+    ride = store.update_status(ride_id, req.status)
+    if not ride:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    log_audit_event("RIDE_STATUS_UPDATED", None, ride_id, f"Status updated to {req.status}")
+    await manager.broadcast({
+        "type": "RIDE_STATUS_UPDATED",
+        "ride_id": ride_id,
+        "status": req.status,
+        "ride": ride
+    })
+    return ride
+
 @app.post("/api/simulator/toggle")
 async def toggle_simulator(active: bool):
     store.simulator_active = active
@@ -684,15 +701,18 @@ async def websocket_endpoint(websocket: WebSocket):
                 lat = float(data["lat"])
                 lng = float(data["lng"])
                 vehicle = data.get("vehicle", "Toyota Corolla")
+                r_id = data.get("ride_id")
                 
-                store.update_captain_location(c_id, c_name, lat, lng, vehicle)
+                store.update_captain_location(c_id, c_name, lat, lng, vehicle, r_id)
                 await manager.broadcast({
                     "type": "CAPTAIN_LOCATION_UPDATED",
                     "captain_id": c_id,
                     "captain_name": c_name,
+                    "ride_id": r_id,
                     "lat": lat,
                     "lng": lng,
-                    "vehicle": vehicle
+                    "vehicle": vehicle,
+                    "updated_at": time.time()
                 })
 
             # 7. TOGGLE SIMULATOR
