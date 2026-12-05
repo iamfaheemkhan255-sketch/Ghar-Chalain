@@ -82,6 +82,9 @@
 
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Leaflet Interactive Map (Live Route Track) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <style>
         /* ========================================================
@@ -1127,6 +1130,12 @@
                             <span>Captain Routes</span>
                             <span id="badge-unread-routes" class="hidden w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white animate-pulse"></span>
                         </button>
+                        <button id="nav-PASSENGER-ACTIVE" onclick="switchAppTab('PASSENGER-ACTIVE')"
+                            class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center space-x-1.5 hover:bg-slate-100 border border-transparent whitespace-nowrap relative">
+                            <i class="fas fa-route text-xs"></i>
+                            <span>Active Ride</span>
+                            <span id="badge-active-ride-dot" class="hidden w-2 h-2 rounded-full ring-2 ring-white animate-pulse" style="background:#0f766e;"></span>
+                        </button>
                     </div>
 
                     <!-- CAPTAIN SPECIFIC SUB-NAV -->
@@ -1451,6 +1460,231 @@
                             <!-- Populated dynamically -->
                         </div>
                     </div>
+                </div>
+
+                <!-- TAB 2B: PASSENGER ACTIVE RIDE & LIVE ROUTE TRACK (SAME 7+5 2-COLUMN LAYOUT) -->
+                <div id="tab-PASSENGER-ACTIVE"
+                    class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-4 hidden animate-slide-up items-stretch">
+
+                    <!-- LEFT COLUMN: TRIP DETAILS (7 COLS ON DESKTOP) -->
+                    <div class="lg:col-span-7 glass-card-glow p-4 sm:p-5 space-y-3 flex flex-col justify-between">
+                        <div class="space-y-3">
+                            <!-- Card Header -->
+                            <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5 gap-2">
+                                <div class="min-w-0">
+                                    <h2 class="font-display font-black text-base sm:text-lg text-slate-900 flex items-center gap-2">
+                                        <i class="fas fa-route"></i> Trip Details
+                                    </h2>
+                                    <p id="activeRideSubtitle" class="text-[11px] text-slate-400 truncate">Your confirmed intercity ride details & live trip progress</p>
+                                </div>
+                                <span id="activeRideStatusPill" class="text-[11px] px-3 py-1 rounded-full font-mono font-bold shrink-0"
+                                    style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;">NO ACTIVE RIDE</span>
+                            </div>
+
+                            <!-- Empty State (Shown when no ride is accepted yet) -->
+                            <div id="activeRideEmptyState" class="py-8 px-4 rounded-2xl text-center space-y-3"
+                                style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
+                                <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center text-lg"
+                                    style="background:#eef2f6;box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;color:#0f766e;">
+                                    <i class="fas fa-car-side"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-display font-bold text-sm text-slate-900">No Active Ride Yet</h3>
+                                    <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Broadcast a fare request or accept a captain's counter-bid to view your confirmed trip details and live route map here.</p>
+                                </div>
+                                <button type="button" onclick="switchAppTab('PASSENGER-BOOK')"
+                                    class="px-5 py-2.5 rounded-[16px] text-xs font-extrabold transition active:scale-95 inline-flex items-center gap-2 cursor-pointer"
+                                    style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;box-shadow:0 8px 18px -4px rgba(20,50,59,0.34);">
+                                    <i class="fas fa-paper-plane" style="color:#ffffff !important;"></i>
+                                    <span style="color:#ffffff !important;">Post Ride Request</span>
+                                </button>
+                            </div>
+
+                            <!-- Active Ride Content -->
+                            <div id="activeRideContent" class="hidden space-y-3">
+                                <!-- Row 1: Departure, Pickup & Destination (Same 3-column strip as Post Ride) -->
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                    <div>
+                                        <label class="text-xs text-slate-600 font-semibold block mb-1 truncate">
+                                            <i class="fas fa-calendar-alt text-amber-500 text-[10px] mr-1"></i> Departure
+                                        </label>
+                                        <div id="activeRideDepTime" class="w-full rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold truncate"
+                                            style="background:#e8edf4;box-shadow:inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;color:#0f172a;">Today @ 5:00 PM</div>
+                                    </div>
+                                    <div>
+                                        <label class="text-xs text-slate-600 font-semibold block mb-1 truncate">
+                                            <i class="fas fa-circle text-emerald-500 text-[10px] mr-1"></i> Pickup City
+                                        </label>
+                                        <div id="activeRideOrigin" class="w-full rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold truncate"
+                                            style="background:#e8edf4;box-shadow:inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;color:#0f172a;">Lahore</div>
+                                    </div>
+                                    <div>
+                                        <label class="text-xs text-slate-600 font-semibold block mb-1 truncate">
+                                            <i class="fas fa-location-dot text-rose-500 text-[10px] mr-1"></i> Destination City
+                                        </label>
+                                        <div id="activeRideDest" class="w-full rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold truncate"
+                                            style="background:#e8edf4;box-shadow:inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;color:#0f172a;">Islamabad</div>
+                                    </div>
+                                </div>
+
+                                <!-- Row 2: Connected 4-Step Trip Progress -->
+                                <div class="px-3 py-2.5 rounded-2xl"
+                                    style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;">
+                                    <div class="relative flex items-center justify-between">
+                                        <!-- Background track -->
+                                        <div class="absolute left-6 right-6 top-3.5 h-1 rounded-full bg-slate-300/80"></div>
+                                        <!-- Active track fill -->
+                                        <div id="activeProgressFill" class="absolute left-6 top-3.5 h-1 rounded-full transition-all duration-500"
+                                            style="width:0%;max-width:calc(100% - 3rem);background:linear-gradient(90deg,#044e42,#0f766e);"></div>
+
+                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/4">
+                                            <div id="activeStepDot-ACCEPTED" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition"
+                                                style="background:linear-gradient(135deg,#044e42 0%,#0f766e 100%);color:#ffffff !important;box-shadow:0 3px 8px rgba(4,78,66,0.3);">
+                                                <i class="fas fa-check" style="color:#ffffff !important;"></i>
+                                            </div>
+                                            <span id="activeStepLabel-ACCEPTED" class="text-[10px] font-bold text-slate-900">Accepted</span>
+                                        </div>
+
+                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/4">
+                                            <div id="activeStepDot-EN_ROUTE" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition"
+                                                style="background:#e8edf4;color:#64748b;box-shadow:inset 2px 2px 4px #cbd5e1,inset -2px -2px 4px #ffffff;">
+                                                <i class="fas fa-car"></i>
+                                            </div>
+                                            <span id="activeStepLabel-EN_ROUTE" class="text-[10px] font-semibold text-slate-500">En Route</span>
+                                        </div>
+
+                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/4">
+                                            <div id="activeStepDot-TRIP_STARTED" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition"
+                                                style="background:#e8edf4;color:#64748b;box-shadow:inset 2px 2px 4px #cbd5e1,inset -2px -2px 4px #ffffff;">
+                                                <i class="fas fa-road"></i>
+                                            </div>
+                                            <span id="activeStepLabel-TRIP_STARTED" class="text-[10px] font-semibold text-slate-500">On Trip</span>
+                                        </div>
+
+                                        <div class="relative z-10 flex flex-col items-center gap-1 w-1/4">
+                                            <div id="activeStepDot-COMPLETED" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition"
+                                                style="background:#e8edf4;color:#64748b;box-shadow:inset 2px 2px 4px #cbd5e1,inset -2px -2px 4px #ffffff;">
+                                                <i class="fas fa-flag-checkered"></i>
+                                            </div>
+                                            <span id="activeStepLabel-COMPLETED" class="text-[10px] font-semibold text-slate-500">Arrived</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Row 3: Captain & Agreed Fare Inset Box (Mirrors Proposed Fare Box) -->
+                                <div class="p-3.5 rounded-2xl space-y-2"
+                                    style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
+                                    <div class="flex justify-between items-center gap-2">
+                                        <span id="activeRideIdLabel" class="text-[11px] font-mono font-bold text-slate-700">RIDE-1001 • Assigned Captain</span>
+                                        <span id="activeRideMetaBadge" class="text-[11px] font-mono font-semibold text-slate-600 truncate">Comfort • Shared • 1 Seat</span>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3 pt-0.5">
+                                        <div class="flex items-center space-x-3 min-w-0">
+                                            <img id="activeCaptainAvatar"
+                                                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80"
+                                                class="w-12 h-12 rounded-2xl object-cover shrink-0 border-2 border-white shadow">
+                                            <div class="min-w-0">
+                                                <h4 id="activeCaptainName" class="font-display font-bold text-sm text-slate-900 truncate">Captain Name</h4>
+                                                <p id="activeCaptainMeta" class="text-[11px] text-slate-600 truncate">★ 5.0 • Verified Captain</p>
+                                                <p id="activeCaptainVehicle" class="text-[11px] font-semibold text-slate-700 truncate">Toyota Corolla • ETA 10 min</p>
+                                            </div>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <div id="activeAgreedFare" class="font-display text-lg sm:text-xl font-black text-slate-900">PKR 0</div>
+                                            <div class="text-[9px] font-mono font-bold uppercase tracking-wider text-slate-500">Agreed Fare</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Row 4: Action Buttons (Matches Broadcast Fare Request Bar) -->
+                        <div id="activeRideActions" class="hidden space-y-2 pt-1">
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <a id="activeCallBtn" href="tel:+923001234567"
+                                    class="py-3 rounded-[18px] text-center text-xs sm:text-sm font-black transition active:scale-95 flex items-center justify-center space-x-2 cursor-pointer"
+                                    style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;box-shadow:0 10px 24px -4px rgba(20,50,59,0.34),inset 0 1px 0 rgba(255,255,255,0.25);">
+                                    <i class="fas fa-phone-alt" style="color:#ffffff !important;"></i>
+                                    <span style="color:#ffffff !important;">Call Captain</span>
+                                </a>
+                                <a id="activeWhatsappBtn" href="#" target="_blank" rel="noopener"
+                                    class="py-3 rounded-[18px] text-center text-xs sm:text-sm font-bold transition active:scale-95 flex items-center justify-center space-x-2 cursor-pointer"
+                                    style="background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);color:#0f172a !important;border:1px solid rgba(255,255,255,0.95);box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;">
+                                    <i class="fab fa-whatsapp text-base" style="color:#16a34a !important;"></i>
+                                    <span>WhatsApp</span>
+                                </a>
+                            </div>
+                            <div class="flex items-center justify-center gap-4 pt-1 text-[11px] font-semibold">
+                                <button type="button" onclick="triggerActiveRideSOS()"
+                                    class="text-rose-600 hover:underline flex items-center gap-1 cursor-pointer">
+                                    <i class="fas fa-shield-alt"></i>
+                                    <span>SOS Emergency (130)</span>
+                                </button>
+                                <span id="activeFooterDivider" class="text-slate-300">•</span>
+                                <button id="activeCancelRideBtn" type="button" onclick="cancelActiveRideFromModal()"
+                                    class="text-rose-600 hover:underline flex items-center gap-1 cursor-pointer">
+                                    <i class="fas fa-ban"></i>
+                                    <span>Cancel Ride</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT COLUMN: LIVE ROUTE TRACK MAP (5 COLS ON DESKTOP) -->
+                    <div class="lg:col-span-5 lg:relative">
+                        <div class="lg:absolute lg:inset-0 glass-card-glow p-4 sm:p-5 flex flex-col space-y-3 overflow-hidden min-h-[340px] lg:min-h-0">
+                            <!-- Header (Matches Live Captain Counter-Bids) -->
+                            <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0 gap-2">
+                                <div class="min-w-0">
+                                    <h3 class="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+                                        <i class="fas fa-location-crosshairs text-emerald-600"></i> Live Route Track
+                                    </h3>
+                                    <p id="activeMapSubtitle" class="text-[11px] text-slate-400 truncate">Real-time intercity route & trip status</p>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span id="activeRouteDistBadge" class="text-xs px-3 py-1 rounded-full font-mono font-bold"
+                                        style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;">-- km</span>
+                                    <button type="button" onclick="openTrackMapModal()" title="Expand route map"
+                                        class="text-slate-400 hover:text-slate-900 transition text-sm px-2 py-1 rounded-lg hover:bg-slate-200/70 cursor-pointer">
+                                        <i class="fas fa-expand-alt"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Map Container -->
+                            <div class="relative flex-1 min-h-[240px] rounded-2xl overflow-hidden border border-slate-200"
+                                style="background:#e8edf4;box-shadow:inset 3px 3px 8px #cbd5e1, inset -3px -3px 8px #ffffff;">
+                                <div id="activeRouteMap" class="w-full h-full min-h-[240px]" style="z-index:1;"></div>
+                                <div id="activeMapStatusOverlay"
+                                    class="hidden absolute bottom-2.5 left-2.5 right-2.5 z-[400] px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center justify-between pointer-events-none"
+                                    style="background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);box-shadow:0 4px 12px rgba(15,23,42,0.12);color:#0f172a;">
+                                    <span id="activeMapOverlayRoute" class="truncate">Lahore → Islamabad</span>
+                                    <span id="activeMapOverlayEta" class="font-mono text-[10px] shrink-0 ml-2" style="color:#0f766e;">~3h 30m</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- FULLSCREEN ROUTE TRACK MAP MODAL -->
+                    <div id="trackMapModal"
+                        class="fixed inset-0 z-50 items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+                        style="display:none;" onclick="closeTrackMapModal()">
+                        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl flex flex-col mx-auto overflow-hidden shadow-2xl"
+                            style="height:82vh;" onclick="event.stopPropagation()">
+                            <div class="flex items-center justify-between p-4 border-b border-slate-200 shrink-0">
+                                <h3 class="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+                                    <i class="fas fa-route text-emerald-600"></i>
+                                    <span id="trackMapModalTitle">Live Route Track</span>
+                                </h3>
+                                <button type="button" onclick="closeTrackMapModal()"
+                                    class="text-slate-400 hover:text-slate-900 text-lg cursor-pointer px-2">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                            <div id="activeRouteMapExpanded" class="w-full flex-1" style="z-index:1;"></div>
+                        </div>
+                    </div>
+
                 </div>
 
                 <!-- TAB 3: CAPTAIN LIVE PASSENGER RADAR FEED -->
@@ -2136,6 +2370,12 @@
             <i class="fas fa-car-side text-base"></i>
             <span class="text-[9px] font-bold">Routes</span>
             <span id="bnav-badge-unread" class="hidden absolute top-0 right-3 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-slate-900 animate-pulse"></span>
+        </button>
+        <button onclick="switchAppTab('PASSENGER-ACTIVE')" id="bnav-tab-active"
+            class="relative flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95">
+            <i class="fas fa-route text-base"></i>
+            <span class="text-[9px] font-bold">Active</span>
+            <span id="bnav-badge-active" class="hidden absolute top-0 right-2 w-2 h-2 rounded-full ring-2 ring-white animate-pulse" style="background:#0f766e;"></span>
         </button>
         <button onclick="toggleMobileDrawer(true)"
             class="flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95">
@@ -3592,11 +3832,22 @@
 
         async function acceptBid(rideId, bidId) {
             try {
-                await fetch(`/api/rides/${rideId}/accept-bid`, {
+                const res = await fetch(`/api/rides/${rideId}/accept-bid`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ bid_id: bidId })
                 });
+                const data = await res.json().catch(() => null);
+                if (!res.ok) {
+                    showToast((data && data.detail) || "Failed to accept bid", "fa-exclamation-circle");
+                    return;
+                }
+                if (data && data.id) {
+                    ridesState[rideId] = data;
+                    activeRideId = data.id;
+                    renderAll();
+                    switchAppTab('PASSENGER-ACTIVE');
+                }
             } catch (e) {
                 showToast("Failed to accept bid: " + (e.message || e), "fa-exclamation-circle");
             }
@@ -3989,13 +4240,21 @@
             if (!activeRide) {
                 badge.innerText = '0 Bids';
                 container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">No active request broadcasted yet.</p>`;
+                renderActiveRideTab(null);
                 return;
+            }
+
+            const isConfirmedRide = ['ACCEPTED', 'EN_ROUTE', 'TRIP_STARTED', 'COMPLETED'].includes(activeRide.status);
+            if (isConfirmedRide) {
+                renderActiveRideTab(activeRide);
+            } else {
+                renderActiveRideTab(null);
             }
 
             const origName = activeRide.origin?.name || activeRide.pickup?.name || 'Origin';
             const destName = activeRide.destination?.name || 'Destination';
             const fare = activeRide.proposed_fare || activeRide.passenger_offer || 0;
-            const category = activeRide.vehicle_type || activeRide.category || 'Comfort';
+            const category = activeRide.vehicle_type || activeRide.category || activeRide.vehicle_category || 'Comfort';
 
             const now = Date.now();
             const activeBids = (activeRide.bids || []).filter(b => {
@@ -4066,7 +4325,22 @@
             }
 
             let idleHtml = '';
-            if (activeBids.length === 0) {
+            if (isConfirmedRide && activeRide.accepted_bid) {
+                const ab = activeRide.accepted_bid;
+                idleHtml = `
+                <div class="mt-2.5 pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-bold text-slate-900 truncate"><i class="fas fa-check-circle text-emerald-600 mr-1"></i> Confirmed with ${ab.captain_name}</p>
+                        <p class="text-[10px] text-slate-500 truncate">${ab.vehicle || 'Vehicle'} • Agreed PKR ${ab.amount}</p>
+                    </div>
+                    <button type="button" onclick="switchAppTab('PASSENGER-ACTIVE')"
+                        class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 transition active:scale-95 cursor-pointer"
+                        style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
+                        <span style="color:#ffffff !important;">Track Ride →</span>
+                    </button>
+                </div>
+                `;
+            } else if (activeBids.length === 0) {
                 idleHtml = `
                 <div class="mt-2.5 pt-2 border-t border-slate-800 text-center py-2">
                     <p class="text-[10px] text-slate-400"><i class="fas fa-satellite-dish text-amber-400 mr-1 animate-pulse"></i> Live Captain Bids Monitor</p>
@@ -4231,51 +4505,331 @@
             `; }).join('');
         }
 
-        function showTrackingModal(ride) {
-            activeRideId = ride.id;
-            document.getElementById('modalRideId').innerText = ride.id;
-            document.getElementById('trackingModal').classList.remove('hidden');
-            updateTrackingModalStatus(ride);
+        let activeRouteMapInstance = null;
+        let activeRouteLayerGroup = null;
+        let activeExpandedMapInstance = null;
+        let activeExpandedLayerGroup = null;
+        let lastTrackedRideObj = null;
+
+        function formatPhoneForDial(phone) {
+            const cleaned = String(phone || '+923001234567').replace(/[^\d+]/g, '');
+            return cleaned || '+923001234567';
         }
 
-        function updateTrackingModalStatus(ride) {
-            const steps = ['ACCEPTED', 'EN_ROUTE', 'TRIP_STARTED', 'COMPLETED'];
-            const titleMap = {
-                'ACCEPTED': 'Captain Accepted Your Offer!',
-                'EN_ROUTE': 'Captain En Route to Pickup Location',
-                'TRIP_STARTED': 'Trip Started - On the Highway',
-                'COMPLETED': 'Arrived at Destination safely!'
+        function formatPhoneForWhatsApp(phone) {
+            let digits = String(phone || '').replace(/\D/g, '');
+            if (!digits) return '';
+            if (digits.startsWith('03') && digits.length === 11) {
+                digits = '92' + digits.slice(1);
+            } else if (digits.startsWith('3') && digits.length === 10) {
+                digits = '92' + digits;
+            }
+            return digits;
+        }
+
+        function resolveRideCoords(locObj, fallbackName) {
+            const name = (locObj && locObj.name) || fallbackName || 'City';
+            if (locObj && typeof locObj.lat === 'number' && typeof locObj.lng === 'number') {
+                return { name, lat: locObj.lat, lng: locObj.lng };
+            }
+            if (citiesData && citiesData[name]) {
+                return { name, lat: citiesData[name].lat, lng: citiesData[name].lng };
+            }
+            return { name, lat: 31.5204, lng: 74.3587 };
+        }
+
+        function renderLeafletRouteInto(containerId, existingMap, existingGroup, ride) {
+            if (typeof L === 'undefined') return { map: existingMap, group: existingGroup };
+            const el = document.getElementById(containerId);
+            if (!el) return { map: existingMap, group: existingGroup };
+
+            let map = existingMap;
+            let group = existingGroup;
+            if (!map) {
+                map = L.map(containerId, { zoomControl: true, attributionControl: false });
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 18
+                }).addTo(map);
+                group = L.layerGroup().addTo(map);
+            }
+
+            group.clearLayers();
+
+            if (!ride) {
+                map.setView([31.5, 73.0], 6);
+                setTimeout(() => map.invalidateSize(true), 60);
+                return { map, group };
+            }
+
+            const orig = resolveRideCoords(ride.origin || ride.pickup, 'Lahore');
+            const dest = resolveRideCoords(ride.destination, 'Islamabad');
+            const pLatLng = [orig.lat, orig.lng];
+            const dLatLng = [dest.lat, dest.lng];
+
+            // Teal route polyline
+            L.polyline([pLatLng, dLatLng], {
+                color: '#0f766e',
+                weight: 4,
+                opacity: 0.9
+            }).addTo(group);
+
+            // Pickup marker
+            const pickupIcon = L.divIcon({
+                className: '',
+                html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-10px,-10px);">
+                    <div style="width:16px;height:16px;border-radius:999px;background:#0f766e;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>
+                    <span style="background:#ffffff;color:#0f172a;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;">${orig.name}</span>
+                </div>`,
+                iconSize: [20, 20]
+            });
+            L.marker(pLatLng, { icon: pickupIcon }).addTo(group);
+
+            // Destination marker
+            const destIcon = L.divIcon({
+                className: '',
+                html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-10px,-10px);">
+                    <div style="width:16px;height:16px;border-radius:999px;background:#e11d48;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>
+                    <span style="background:#ffffff;color:#0f172a;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;">${dest.name}</span>
+                </div>`,
+                iconSize: [20, 20]
+            });
+            L.marker(dLatLng, { icon: destIcon }).addTo(group);
+
+            // Captain car marker based on trip status
+            let t = 0.08;
+            if (ride.status === 'EN_ROUTE') t = 0.18;
+            else if (ride.status === 'TRIP_STARTED') t = 0.52;
+            else if (ride.status === 'COMPLETED') t = 0.96;
+
+            const carLat = orig.lat + (dest.lat - orig.lat) * t;
+            const carLng = orig.lng + (dest.lng - orig.lng) * t;
+            const carIcon = L.divIcon({
+                className: '',
+                html: `<div style="width:30px;height:30px;border-radius:999px;background:linear-gradient(135deg,#044e42,#0f766e);border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(4,78,66,0.45);display:flex;align-items:center;justify-content:center;color:#ffffff;font-size:12px;transform:translate(-5px,-5px);">
+                    <i class="fas fa-car-side" style="color:#ffffff !important;"></i>
+                </div>`,
+                iconSize: [30, 30]
+            });
+            const capName = (ride.accepted_bid && ride.accepted_bid.captain_name) || 'Captain';
+            L.marker([carLat, carLng], { icon: carIcon }).bindTooltip(capName, { direction: 'top' }).addTo(group);
+
+            const bounds = L.latLngBounds([pLatLng, dLatLng]);
+            map.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
+            setTimeout(() => {
+                map.invalidateSize(true);
+                map.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
+            }, 90);
+
+            return { map, group };
+        }
+
+        function refreshActiveRouteMap() {
+            const res = renderLeafletRouteInto('activeRouteMap', activeRouteMapInstance, activeRouteLayerGroup, lastTrackedRideObj);
+            activeRouteMapInstance = res.map;
+            activeRouteLayerGroup = res.group;
+        }
+
+        function openTrackMapModal() {
+            const modal = document.getElementById('trackMapModal');
+            if (!modal) return;
+            modal.style.display = 'flex';
+            const title = document.getElementById('trackMapModalTitle');
+            if (title && lastTrackedRideObj) {
+                const origName = lastTrackedRideObj.origin?.name || lastTrackedRideObj.pickup?.name || 'Origin';
+                const destName = lastTrackedRideObj.destination?.name || 'Destination';
+                title.innerText = `Live Route Track • ${origName} → ${destName}`;
+            }
+            setTimeout(() => {
+                const res = renderLeafletRouteInto('activeRouteMapExpanded', activeExpandedMapInstance, activeExpandedLayerGroup, lastTrackedRideObj);
+                activeExpandedMapInstance = res.map;
+                activeExpandedLayerGroup = res.group;
+            }, 60);
+        }
+
+        function closeTrackMapModal() {
+            const modal = document.getElementById('trackMapModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function triggerActiveRideSOS() {
+            showToast('SOS Alert sent to Ghar Chalain Safety Team! Call NHMP Helpline 130 in highway emergencies.', 'fa-shield-alt');
+        }
+
+        function renderActiveRideTab(ride) {
+            const emptyEl = document.getElementById('activeRideEmptyState');
+            const contentEl = document.getElementById('activeRideContent');
+            const actionsEl = document.getElementById('activeRideActions');
+            const pillEl = document.getElementById('activeRideStatusPill');
+            const navDot = document.getElementById('badge-active-ride-dot');
+            const bNavDot = document.getElementById('bnav-badge-active');
+            const overlayEl = document.getElementById('activeMapStatusOverlay');
+            const distBadge = document.getElementById('activeRouteDistBadge');
+
+            const isLive = ride && ['ACCEPTED', 'EN_ROUTE', 'TRIP_STARTED', 'COMPLETED'].includes(ride.status);
+            if (!isLive) {
+                lastTrackedRideObj = null;
+                if (emptyEl) emptyEl.classList.remove('hidden');
+                if (contentEl) contentEl.classList.add('hidden');
+                if (actionsEl) actionsEl.classList.add('hidden');
+                if (pillEl) pillEl.innerText = 'NO ACTIVE RIDE';
+                if (navDot) navDot.classList.add('hidden');
+                if (bNavDot) bNavDot.classList.add('hidden');
+                if (overlayEl) overlayEl.classList.add('hidden');
+                if (distBadge) distBadge.innerText = '-- km';
+                if (activeTab === 'PASSENGER-ACTIVE') refreshActiveRouteMap();
+                return;
+            }
+
+            lastTrackedRideObj = ride;
+            if (emptyEl) emptyEl.classList.add('hidden');
+            if (contentEl) contentEl.classList.remove('hidden');
+            if (actionsEl) actionsEl.classList.remove('hidden');
+            if (overlayEl) overlayEl.classList.remove('hidden');
+
+            const showPulse = ride.status !== 'COMPLETED';
+            if (navDot) navDot.classList.toggle('hidden', !showPulse);
+            if (bNavDot) bNavDot.classList.toggle('hidden', !showPulse);
+
+            const statusLabels = {
+                'ACCEPTED': 'ACCEPTED',
+                'EN_ROUTE': 'EN ROUTE',
+                'TRIP_STARTED': 'ON TRIP',
+                'COMPLETED': 'ARRIVED'
+            };
+            const subtitleMap = {
+                'ACCEPTED': 'Captain accepted your offer! Coordinate pickup details below',
+                'EN_ROUTE': 'Captain is on the way to your pickup location',
+                'TRIP_STARTED': 'Trip started — enjoying a safe intercity journey',
+                'COMPLETED': 'You have arrived safely at your destination!'
             };
 
-            document.getElementById('modalStatusTitle').innerText = titleMap[ride.status] || ride.status;
+            if (pillEl) pillEl.innerText = statusLabels[ride.status] || ride.status;
+            const subEl = document.getElementById('activeRideSubtitle');
+            if (subEl) subEl.innerText = subtitleMap[ride.status] || 'Live trip progress';
 
-            steps.forEach(st => {
-                const el = document.getElementById(`step-${st}`);
-                if (!el) return;
-                if (st === ride.status) {
-                    el.className = 'p-2 rounded-xl bg-emerald-500 text-black font-bold shadow-md';
-                } else {
-                    el.className = 'p-2 rounded-xl bg-slate-900 text-slate-400 border border-slate-800';
+            const origName = ride.origin?.name || ride.pickup?.name || 'Origin';
+            const destName = ride.destination?.name || 'Destination';
+            const depTime = ride.departure_time || (ride.notes && ride.notes.includes('•') ? ride.notes.split('•').pop().trim() : 'Today @ 5:00 PM');
+            const rType = ride.ride_type || (ride.notes && ride.notes.includes('PRIVATE') ? 'PRIVATE' : 'SHARED');
+            const seatCount = ride.passenger_seats || ride.seats || 1;
+            const cat = ride.vehicle_category || ride.vehicle_type || ride.category || 'Comfort';
+
+            const depEl = document.getElementById('activeRideDepTime');
+            const origEl = document.getElementById('activeRideOrigin');
+            const destEl = document.getElementById('activeRideDest');
+            if (depEl) depEl.innerText = depTime;
+            if (origEl) origEl.innerText = origName;
+            if (destEl) destEl.innerText = destName;
+
+            const idLbl = document.getElementById('activeRideIdLabel');
+            const metaBadge = document.getElementById('activeRideMetaBadge');
+            if (idLbl) idLbl.innerText = `${ride.id} • Assigned Captain`;
+            if (metaBadge) metaBadge.innerText = `${cat} • ${rType === 'PRIVATE' ? 'Full Car' : `${seatCount} Seat${seatCount > 1 ? 's' : ''}`}`;
+
+            // Connected 4-step progress tracker
+            const steps = ['ACCEPTED', 'EN_ROUTE', 'TRIP_STARTED', 'COMPLETED'];
+            const currentIdx = Math.max(0, steps.indexOf(ride.status));
+            const fillPct = (currentIdx / (steps.length - 1)) * 82;
+            const fillEl = document.getElementById('activeProgressFill');
+            if (fillEl) fillEl.style.width = `${fillPct}%`;
+
+            steps.forEach((st, idx) => {
+                const dot = document.getElementById(`activeStepDot-${st}`);
+                const lbl = document.getElementById(`activeStepLabel-${st}`);
+                const reached = idx <= currentIdx;
+                if (dot) {
+                    if (reached) {
+                        dot.style.background = 'linear-gradient(135deg,#044e42 0%,#0f766e 100%)';
+                        dot.style.color = '#ffffff';
+                        dot.style.boxShadow = '0 3px 8px rgba(4,78,66,0.3)';
+                        const ic = dot.querySelector('i');
+                        if (ic) ic.style.setProperty('color', '#ffffff', 'important');
+                    } else {
+                        dot.style.background = '#e8edf4';
+                        dot.style.color = '#64748b';
+                        dot.style.boxShadow = 'inset 2px 2px 4px #cbd5e1,inset -2px -2px 4px #ffffff';
+                        const ic = dot.querySelector('i');
+                        if (ic) ic.style.setProperty('color', '#64748b', 'important');
+                    }
+                }
+                if (lbl) {
+                    lbl.className = reached ? 'text-[10px] font-bold text-slate-900' : 'text-[10px] font-semibold text-slate-500';
                 }
             });
 
-            if (ride.accepted_bid) {
-                const b = ride.accepted_bid;
-                document.getElementById('modalCaptainInfo').innerHTML = `
-                    <div class="flex items-center space-x-3">
-                        <img src="${b.captain_avatar}" class="w-12 h-12 rounded-full border-2 border-emerald-400 object-cover shadow">
-                        <div>
-                            <h4 class="text-xs font-bold text-white">${b.captain_name}</h4>
-                            <p class="text-[10px] text-slate-400">${b.vehicle} • ★ ${b.rating}</p>
-                            <p class="text-xs text-emerald-400 font-mono font-bold mt-0.5">Agreed Fare: PKR ${b.amount}</p>
-                        </div>
-                    </div>
-                `;
+            // Captain & Fare Details
+            const b = ride.accepted_bid || {};
+            const capAvatar = document.getElementById('activeCaptainAvatar');
+            const capName = document.getElementById('activeCaptainName');
+            const capMeta = document.getElementById('activeCaptainMeta');
+            const capVeh = document.getElementById('activeCaptainVehicle');
+            const fareEl = document.getElementById('activeAgreedFare');
+
+            if (capAvatar && b.captain_avatar) capAvatar.src = b.captain_avatar;
+            if (capName) capName.innerText = b.captain_name || 'Assigned Captain';
+            if (capMeta) {
+                const tripsTxt = b.trips_count ? ` • ${b.trips_count} trips` : ' • Verified Captain';
+                capMeta.innerText = `★ ${b.rating || 5.0}${tripsTxt}`;
+            }
+            if (capVeh) {
+                const etaTxt = b.eta_mins ? ` • ETA ${b.eta_mins} min` : '';
+                capVeh.innerText = `${b.vehicle || 'Registered Vehicle'}${etaTxt}`;
+            }
+            if (fareEl) {
+                const amt = b.amount || ride.proposed_fare || ride.passenger_offer || 0;
+                fareEl.innerText = `PKR ${amt}`;
+            }
+
+            // Real Call & WhatsApp buttons
+            const callBtn = document.getElementById('activeCallBtn');
+            const waBtn = document.getElementById('activeWhatsappBtn');
+            const phone = formatPhoneForDial(b.phone);
+            if (callBtn) callBtn.href = `tel:${phone}`;
+            if (waBtn) {
+                const waDigits = formatPhoneForWhatsApp(b.phone || phone);
+                const msg = encodeURIComponent(`Salam ${b.captain_name || 'Captain'}, my Ghar Chalain ride (${ride.id}: ${origName} to ${destName}, ${depTime}) is confirmed!`);
+                waBtn.href = waDigits ? `https://wa.me/${waDigits}?text=${msg}` : '#';
+            }
+
+            // Hide cancel once trip has started or arrived
+            const cancelBtn = document.getElementById('activeCancelRideBtn');
+            const footerDiv = document.getElementById('activeFooterDivider');
+            const canCancel = ride.status === 'ACCEPTED' || ride.status === 'EN_ROUTE';
+            if (cancelBtn) cancelBtn.classList.toggle('hidden', !canCancel);
+            if (footerDiv) footerDiv.classList.toggle('hidden', !canCancel);
+
+            // Map badges & overlay
+            const distKm = ride.distance_km || '--';
+            if (distBadge) distBadge.innerText = `${distKm} km`;
+            const durMins = ride.estimated_duration_mins || 0;
+            const durStr = durMins >= 60 ? `~${Math.floor(durMins / 60)}h ${durMins % 60}m` : (durMins > 0 ? `~${durMins}m` : statusLabels[ride.status]);
+            const ovRoute = document.getElementById('activeMapOverlayRoute');
+            const ovEta = document.getElementById('activeMapOverlayEta');
+            if (ovRoute) ovRoute.innerText = `${origName} → ${destName}`;
+            if (ovEta) ovEta.innerText = durStr;
+
+            if (activeTab === 'PASSENGER-ACTIVE') {
+                refreshActiveRouteMap();
             }
         }
 
+        function showTrackingModal(ride) {
+            if (!ride) return;
+            activeRideId = ride.id;
+            renderActiveRideTab(ride);
+            switchAppTab('PASSENGER-ACTIVE');
+        }
+
+        function updateTrackingModalStatus(ride) {
+            if (!ride) return;
+            renderActiveRideTab(ride);
+        }
+
         function closeTrackingModal() {
-            document.getElementById('trackingModal').classList.add('hidden');
+            const modal = document.getElementById('trackingModal');
+            if (modal) modal.classList.add('hidden');
+            closeTrackMapModal();
+            renderActiveRideTab(null);
         }
 
         function closeLegalModal() {
@@ -4470,6 +5024,8 @@
                 }
                 if (subnavPass) subnavPass.classList.remove('hidden');
                 if (subnavCapt) subnavCapt.classList.add('hidden');
+                const bActive = document.getElementById('bnav-tab-active');
+                if (bActive) bActive.classList.remove('hidden');
                 switchAppTab('PASSENGER-BOOK');
             } else if (user.role === 'CAPTAIN') {
                 if (headerBadge) {
@@ -4478,6 +5034,8 @@
                 }
                 if (subnavCapt) subnavCapt.classList.remove('hidden');
                 if (subnavPass) subnavPass.classList.add('hidden');
+                const bActive = document.getElementById('bnav-tab-active');
+                if (bActive) bActive.classList.add('hidden');
                 switchAppTab('CAPTAIN-POST');
 
                 // Update Captain Route Posting Banner
@@ -5603,6 +6161,9 @@
                 const bDot = document.getElementById('bnav-badge-unread');
                 if (bDot) bDot.classList.add('hidden');
                 refreshLiveData();
+            } else if (tabId === 'PASSENGER-ACTIVE') {
+                refreshLiveData();
+                setTimeout(() => refreshActiveRouteMap(), 80);
             } else if (tabId === 'CAPTAIN-POST') {
                 refreshLiveData();
             }
@@ -5620,11 +6181,17 @@
             // Update Mobile Bottom App Bar Active State
             const b1 = document.getElementById('bnav-tab-1');
             const b2 = document.getElementById('bnav-tab-2');
+            const bActive = document.getElementById('bnav-tab-active');
             if (b1 && b2) {
                 const isTab1 = tabId.endsWith('BOOK') || tabId.endsWith('POST');
+                const isTabActive = tabId === 'PASSENGER-ACTIVE';
+                const isTab2 = !isTab1 && !isTabActive;
                 const activeColor = tabId.startsWith('CAPTAIN') ? 'text-amber-400' : 'text-emerald-400';
                 b1.className = isTab1 ? `flex flex-col items-center space-y-0.5 ${activeColor} transition active:scale-95` : 'flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95';
-                b2.className = !isTab1 ? `flex flex-col items-center space-y-0.5 ${activeColor} transition active:scale-95` : 'flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95';
+                b2.className = isTab2 ? `relative flex flex-col items-center space-y-0.5 ${activeColor} transition active:scale-95` : 'relative flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95';
+                if (bActive) {
+                    bActive.className = isTabActive ? `relative flex flex-col items-center space-y-0.5 ${activeColor} transition active:scale-95` : 'relative flex flex-col items-center space-y-0.5 text-slate-400 hover:text-white transition active:scale-95';
+                }
             }
         }
 
