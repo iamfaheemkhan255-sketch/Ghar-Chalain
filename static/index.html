@@ -2369,20 +2369,9 @@
 
             <!-- SERVICE MODULE 3: OFFICE & FIXED PICK & DROP - FUTURE EXTENSIBLE PREVIEW -->
             <div id="module-OFFICE" class="space-y-4 hidden animate-fade-in">
-                <div class="glass-card p-4 sm:p-6 space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-3 gap-2">
-                        <div>
-                            <h2 class="font-display font-black text-lg text-slate-900 flex items-center gap-2">
-                                <i class="fas fa-building-user" style="color:#0f766e !important;"></i> Office Routes
-                            </h2>
-                            <p id="officeSubtitle" class="text-xs text-slate-400">Monthly fixed daily commute — same stops, same time, every working day</p>
-                        </div>
-                        <span id="officeCountBadge" class="text-xs px-3 py-1 rounded-full font-mono font-bold self-start sm:self-auto"
-                            style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;">0 Routes</span>
-                    </div>
-                    <div id="officeContent">
-                        <p class="text-center text-sm text-slate-500 py-10"><i class="fas fa-spinner fa-spin mr-2"></i>Loading office routes…</p>
-                    </div>
+                <!-- Same layout system as Intercity: Captain = 7+5 form + list cards, Passenger = routes grid card -->
+                <div id="officeContent">
+                    <div class="glass-card p-6"><p class="text-center text-sm text-slate-500 py-10"><i class="fas fa-spinner fa-spin mr-2"></i>Loading office routes…</p></div>
                 </div>
             </div>
 
@@ -6093,61 +6082,93 @@
             const box = document.getElementById('officeContent');
             if (!box) return;
             const role = currentRole === 'CAPTAIN' ? 'CAPTAIN' : 'PASSENGER';
-            const badge = document.getElementById('officeCountBadge');
-            if (badge) badge.innerText = `${officeRoutes.length} Route${officeRoutes.length === 1 ? '' : 's'}`;
             if (officeRenderedRole !== role || !document.getElementById(role === 'CAPTAIN' ? 'officeMyRoutes' : 'officeRouteGrid')) {
                 officeRenderedRole = role;
                 box.innerHTML = role === 'CAPTAIN' ? officeCaptainShell() : officePassengerShell();
                 if (role === 'CAPTAIN') renderOfficeFormDynamic();
             }
+            // Badge lives inside each layout: Captain = my routes, Passenger = all routes
+            const badge = document.getElementById('officeCountBadge');
+            const n = role === 'CAPTAIN' ? officeRoutes.filter(r => currentUser && r.captain_id === currentUser.id).length : officeRoutes.length;
+            if (badge) badge.innerText = `${n} Route${n === 1 ? '' : 's'}`;
             if (role === 'CAPTAIN') renderOfficeMyRoutes(); else renderOfficePassengerLists();
         }
 
         // ---------- Captain ----------
         function officeCaptainShell() {
             const cities = Object.keys(citiesData || {}).sort();
-            const lbl = 'text-[11px] font-bold text-slate-600 block mb-1';
+            const lbl = 'text-xs text-slate-600 font-semibold block mb-1 truncate';
+            const pill = 'background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;';
+            // Same 7 + 5 layout as Intercity "Post Route" + "Live Passenger Counter-Bids"
             return `
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div class="lg:col-span-7 p-4 rounded-2xl space-y-3" style="background:#f8fafc;border:1px solid #e2e8f0;">
-                    <h3 class="font-display font-black text-sm text-slate-900"><i class="fas fa-circle-plus mr-1" style="color:#0f766e !important;"></i>Post an Office Route</h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div class="sm:col-span-2"><label class="${lbl}">Route title</label>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                <div class="lg:col-span-7 glass-card-glow panel-lock p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+                        <div>
+                            <h2 class="font-display font-black text-base sm:text-lg text-slate-900 flex items-center gap-2"><i class="fas fa-circle-plus"></i> Post an Office Route</h2>
+                            <p class="text-[11px] text-slate-400">Monthly fixed daily commute — same stops, same time, every working day</p>
+                        </div>
+                        <span class="text-[11px] px-3 py-1 rounded-full font-mono font-bold hidden sm:inline-block" style="${pill}">CAPTAIN</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="sm:col-span-2"><label class="${lbl}"><i class="fas fa-building text-amber-500 text-[10px] mr-1"></i> Route title</label>
                             <input id="offTitle" class="${officeInput()}" maxlength="80" placeholder="Johar Town → Gulberg Office Park"></div>
-                        <div><label class="${lbl}">City</label>
+                        <div><label class="${lbl}"><i class="fas fa-city text-emerald-500 text-[10px] mr-1"></i> City</label>
                             <select id="offCity" class="${officeInput()}">${(cities.length ? cities : ['Lahore']).map(c => `<option ${c === (currentUser && currentUser.city) ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}</select></div>
                     </div>
-                    <div><label class="${lbl}">Stops in order <span class="font-normal text-slate-400">(first = first pickup, last = office)</span></label>
+                    <div>
+                        <label class="${lbl}"><i class="fas fa-location-dot text-rose-500 text-[10px] mr-1"></i> Stops in order <span class="font-normal text-slate-400">(first pickup → office)</span></label>
                         <div class="flex gap-2">
                             <input id="offStopInput" class="${officeInput()}" maxlength="60" placeholder="e.g. Johar Town, Expo Centre gate"
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();addOfficeStop();}">
                             <button type="button" onclick="addOfficeStop()" class="px-4 rounded-xl text-xs font-black shrink-0 cursor-pointer" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;">Add</button>
                         </div>
-                        <div id="offStopsList" class="flex flex-wrap gap-1.5 mt-2"></div>
+                        <div id="offStopsList" class="flex flex-wrap gap-1.5 mt-1.5"></div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div><label class="${lbl}"><i class="fas fa-sun mr-1 text-amber-500"></i>Morning pickup</label><input id="offMorning" type="time" value="08:00" class="${officeInput()}"></div>
-                        <div><label class="${lbl}"><i class="fas fa-moon mr-1 text-slate-500"></i>Evening return</label><input id="offEvening" type="time" value="18:00" class="${officeInput()}"></div>
-                    </div>
-                    <div><label class="${lbl}">Days</label><div id="offDaysRow" class="flex flex-wrap gap-1.5"></div></div>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div><label class="${lbl}"><i class="fas fa-sun text-amber-500 text-[10px] mr-1"></i> Morning</label><input id="offMorning" type="time" value="08:00" class="${officeInput()}"></div>
+                        <div><label class="${lbl}"><i class="fas fa-moon text-slate-500 text-[10px] mr-1"></i> Evening</label><input id="offEvening" type="time" value="18:00" class="${officeInput()}"></div>
                         <div><label class="${lbl}">Vehicle</label>
                             <select id="offVehicle" class="${officeInput()}" onchange="document.getElementById('offSeats').value = ({CAR:4,VAN:7,HIACE:14})[this.value] || 4">
                                 ${Object.entries(OFFICE_VEHICLES).map(([k, [n, s]]) => `<option value="${k}">${n} (${s})</option>`).join('')}
                             </select></div>
-                        <div><label class="${lbl}">Seats</label><input id="offSeats" type="number" min="1" max="20" value="4" class="${officeInput()}"></div>
-                        <div><label class="${lbl}">Price / month</label><input id="offPrice" type="number" min="500" step="500" value="9000" class="${officeInput()}"></div>
                         <div><label class="${lbl}">Who can join</label>
                             <select id="offGender" class="${officeInput()}">${Object.entries(GENDER_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
                     </div>
-                    <div><label class="${lbl}">Notes <span class="font-normal text-slate-400">(optional)</span></label>
-                        <input id="offNotes" class="${officeInput()}" maxlength="200" placeholder="AC car • wait 3 min at each stop"></div>
-                    <button type="button" id="offPublishBtn" onclick="publishOfficeRoute()" class="w-full py-3 rounded-[18px] text-sm font-black cursor-pointer transition active:scale-95"
-                        style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;"><i class="fas fa-plus-circle mr-1" style="color:#fff !important;"></i>Publish Office Route</button>
+                    <div><label class="${lbl}">Days</label><div id="offDaysRow" class="flex flex-wrap gap-1.5"></div></div>
+                    <!-- Price box: same style as Intercity fare box -->
+                    <div class="bg-slate-950 border border-emerald-900/40 p-3 rounded-2xl space-y-1.5">
+                        <div class="flex justify-between items-center gap-2">
+                            <label class="text-xs text-slate-200 font-bold">Price per Seat / Month (PKR)</label>
+                            <input id="offNotes" class="w-1/2 rounded-lg py-1 px-2 text-[11px] focus:outline-none" maxlength="200" placeholder="Notes (optional)">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <div class="relative flex items-center flex-1 min-w-0">
+                                <span class="absolute left-4 text-emerald-400 font-extrabold text-sm">PKR</span>
+                                <input id="offPrice" type="number" min="500" step="500" value="9000" class="w-full rounded-xl py-2 pl-14 pr-3 text-lg font-black focus:outline-none transition font-mono">
+                            </div>
+                            <select id="offSeats" class="rounded-xl py-2 px-3 text-xs font-bold focus:outline-none cursor-pointer shrink-0">
+                                ${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}" ${i + 1 === 4 ? 'selected' : ''}>${i + 1} Seat${i ? 's' : ''}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                    <button type="button" id="offPublishBtn" onclick="publishOfficeRoute()"
+                        class="w-full font-black py-3 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-sm"
+                        style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;box-shadow:0 10px 24px -4px rgba(20,50,59,0.34),inset 0 1px 0 rgba(255,255,255,0.25);">
+                        <i class="fas fa-plus-circle" style="color:#ffffff !important;"></i><span style="color:#ffffff !important;">Publish Office Route</span>
+                    </button>
                 </div>
-                <div class="lg:col-span-5 p-4 rounded-2xl space-y-3" style="background:#f8fafc;border:1px solid #e2e8f0;">
-                    <h3 class="font-display font-black text-sm text-slate-900"><i class="fas fa-list-check mr-1" style="color:#0f766e !important;"></i>My Office Routes</h3>
-                    <div id="officeMyRoutes" class="space-y-3 max-h-[640px] overflow-y-auto pr-0.5"></div>
+                <div class="lg:col-span-5 lg:relative">
+                    <div class="lg:absolute lg:inset-0 glass-card-glow p-4 sm:p-5 flex flex-col space-y-3 overflow-hidden max-h-[480px] lg:max-h-none">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
+                            <div>
+                                <h3 class="font-display font-bold text-sm text-slate-900 flex items-center gap-2"><i class="fas fa-list-check text-amber-400"></i> My Office Routes</h3>
+                                <p class="text-[11px] text-slate-400">Join requests, riders & seats on your routes</p>
+                            </div>
+                            <span id="officeCountBadge" class="text-xs px-3 py-1 rounded-full font-mono font-bold" style="${pill}">0 Routes</span>
+                        </div>
+                        <div id="officeMyRoutes" class="space-y-3 overflow-y-auto flex-1 min-h-0 pr-1"></div>
+                    </div>
                 </div>
             </div>`;
         }
@@ -6287,8 +6308,17 @@
         // ---------- Passenger ----------
         function officePassengerShell() {
             const cities = Object.keys(citiesData || {}).sort();
+            const pill = 'background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;';
+            // Same card as Intercity "Captain Scheduled Intercity Routes"
             return `
-            <div class="space-y-4">
+            <div class="glass-card p-4 sm:p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-3 gap-2">
+                    <div>
+                        <h2 class="font-display font-black text-lg text-teal-400 flex items-center gap-2"><i class="fas fa-building-user"></i> Office Routes</h2>
+                        <p class="text-xs text-slate-400">Monthly fixed daily commute — book a seat on the same route every working day</p>
+                    </div>
+                    <span id="officeCountBadge" class="text-xs px-3 py-1 rounded-full font-mono font-bold self-start sm:self-auto" style="${pill}">0 Routes</span>
+                </div>
                 <div id="officeMySubs"></div>
                 <div class="flex flex-col sm:flex-row gap-2">
                     <select id="offFilterCity" onchange="renderOfficePassengerLists()" class="${officeInput()} sm:w-48">
@@ -6296,7 +6326,7 @@
                     </select>
                     <input id="offFilterText" oninput="renderOfficePassengerLists()" class="${officeInput()}" placeholder="Search area or office (e.g. Johar Town, Gulberg, Arfa Tower)">
                 </div>
-                <div id="officeRouteGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                <div id="officeRouteGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[200px]"></div>
             </div>`;
         }
 
