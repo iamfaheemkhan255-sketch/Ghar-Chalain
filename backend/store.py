@@ -225,6 +225,7 @@ class MarketplaceStore:
             "departure_time": req.departure_time,
             "available_seats": req.available_seats,
             "seat_price": req.seat_price,
+            "ride_type": "PRIVATE" if (req.ride_type or "").upper() == "PRIVATE" else "SHARED",
             "notes": req.notes or "",
             "created_at": time.strftime("%H:%M:%S"),
             "bookings": []

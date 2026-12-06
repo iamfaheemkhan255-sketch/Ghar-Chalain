@@ -1752,14 +1752,14 @@
                     class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-6 hidden animate-slide-up items-stretch">
 
                     <!-- LEFT COLUMN: CAPTAIN POST ROUTE FORM (7 COLS ON DESKTOP) -->
-                    <div class="lg:col-span-7 glass-card-amber p-5 sm:p-6 space-y-5">
-                        <div class="flex items-center justify-between border-b border-slate-800/80 pb-4">
+                    <div class="lg:col-span-7 glass-card-amber p-4 sm:p-5 space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
                             <div>
-                                <h2 class="font-display font-black text-lg text-amber-400 flex items-center gap-2">
+                                <h2 class="font-display font-black text-base sm:text-lg text-amber-400 flex items-center gap-2">
                                     <i class="fas fa-circle-plus"></i> Post Your Driving Route
                                 </h2>
-                                <p class="text-xs text-slate-400">Publish your intercity route and let passengers book
-                                    seats in your vehicle</p>
+                                <p class="text-[11px] text-slate-400">Publish your intercity route and let passengers book
+                                    seats or the full car</p>
                             </div>
                             <span
                                 class="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full font-mono font-bold hidden sm:inline-block">CAPTAIN</span>
@@ -1787,50 +1787,140 @@
                                 class="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full font-mono font-bold">ONLINE</span>
                         </div>
 
-                        <!-- ROUTE FORM -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="text-xs text-slate-300 font-semibold block mb-1.5">
-                                    <i class="fas fa-circle text-amber-400 text-[10px] mr-1.5"></i> Departure City
+                        <!-- DEPARTURE DATE, ORIGIN & DESTINATION (3 COLS IN 1 ROW — SAME AS PASSENGER) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div class="relative">
+                                <label class="text-xs text-slate-600 font-semibold block mb-1 truncate">
+                                    <i class="fas fa-calendar-alt text-amber-500 text-[10px] mr-1"></i> Departure Date & Time
                                 </label>
-                                <select id="tripOriginCity"
-                                    class="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl p-3 text-sm text-white focus:outline-none transition shadow-inner">
+                                <button type="button" id="captainDepDateBtn" onclick="toggleCaptainCalendarDropdown(event)"
+                                    class="w-full rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold flex items-center justify-between text-left transition cursor-pointer"
+                                    style="background:#e8edf4;box-shadow:inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;color:#0f172a;">
+                                    <span id="captainDepDateDisplay" class="truncate">Today @ 5:00 PM</span>
+                                    <i class="fas fa-calendar-alt text-slate-500 text-xs shrink-0 ml-1"></i>
+                                </button>
+                                <input type="hidden" id="tripDepTime" value="Today @ 5:00 PM">
+
+                                <!-- MOBILE BACKDROP -->
+                                <div id="capCalendarMobileBackdrop" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-[190] sm:hidden" onclick="closeCaptainCalendarModal()"></div>
+
+                                <!-- 4-COLUMN WHEEL PICKER (Captain) -->
+                                <div id="captainCalendarModal" class="hidden fixed sm:absolute inset-x-0 bottom-0 sm:inset-auto sm:top-full sm:left-0 sm:mt-2 z-[200] w-full sm:w-[325px] rounded-t-[28px] sm:rounded-[22px] p-4 pb-6 sm:pb-4 border border-white/95 shadow-2xl select-none animate-slide-up sm:animate-none"
+                                    style="background: linear-gradient(145deg, #ffffff 0%, #f4f7fb 100%); box-shadow: 0 -8px 25px rgba(0,0,0,0.15), 0 16px 36px -6px rgba(15, 23, 42, 0.18);"
+                                    onclick="event.stopPropagation()">
+                                    <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden"></div>
+                                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/80">
+                                        <span class="text-xs font-black text-slate-800 flex items-center gap-1.5 font-display tracking-wide">
+                                            <i class="fas fa-clock text-amber-500 text-xs"></i> Select Departure
+                                        </span>
+                                        <button type="button" onclick="closeCaptainCalendarModal()" class="text-slate-400 hover:text-slate-700 text-xs px-1 cursor-pointer">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                    <div class="grid grid-cols-12 gap-1.5 py-1 select-none items-center">
+                                        <div class="col-span-4 flex flex-col items-center bg-slate-100/70 rounded-xl p-1 border border-slate-200/80"
+                                            onwheel="event.preventDefault(); stepWheel('date', event.deltaY > 0 ? 1 : -1)">
+                                            <span class="text-[9px] font-display font-black text-slate-400 uppercase tracking-widest mb-0.5">Date</span>
+                                            <button type="button" onclick="stepWheel('date', -1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg"><i class="fas fa-chevron-up"></i></button>
+                                            <div class="w-full h-[46px] rounded-lg flex flex-col items-center justify-center transition shadow-sm px-1 cursor-pointer select-none active:scale-95"
+                                                style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);"
+                                                onclick="stepWheel('date', 1)">
+                                                <div id="cap_dispWheelDateLabel" class="text-[9px] font-display font-extrabold uppercase leading-tight tracking-widest" style="color: #ffffff !important;">Today</div>
+                                                <div id="cap_dispWheelDateSub" class="text-sm font-display font-black leading-tight tracking-tight mt-0.5" style="color: #ffffff !important;">Dec 1</div>
+                                            </div>
+                                            <button type="button" onclick="stepWheel('date', 1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg"><i class="fas fa-chevron-down"></i></button>
+                                        </div>
+                                        <div class="col-span-3 flex flex-col items-center bg-slate-100/70 rounded-xl p-1 border border-slate-200/80"
+                                            onwheel="event.preventDefault(); stepWheel('hour', event.deltaY > 0 ? 1 : -1)">
+                                            <span class="text-[9px] font-display font-black text-slate-400 uppercase tracking-widest mb-0.5">Hour</span>
+                                            <button type="button" onclick="stepWheel('hour', -1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg"><i class="fas fa-chevron-up"></i></button>
+                                            <div id="cap_dispWheelHour" class="w-full h-[46px] rounded-lg flex items-center justify-center transition shadow-sm px-1 cursor-pointer select-none active:scale-95 text-xl font-display font-black tracking-tight"
+                                                style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);"
+                                                onclick="stepWheel('hour', 1)">05</div>
+                                            <button type="button" onclick="stepWheel('hour', 1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg"><i class="fas fa-chevron-down"></i></button>
+                                        </div>
+                                        <div class="col-span-3 flex flex-col items-center bg-slate-100/70 rounded-xl p-1 border border-slate-200/80"
+                                            onwheel="event.preventDefault(); stepWheel('min', event.deltaY > 0 ? 1 : -1)">
+                                            <span class="text-[9px] font-display font-black text-slate-400 uppercase tracking-widest mb-0.5">Min</span>
+                                            <button type="button" onclick="stepWheel('min', -1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg"><i class="fas fa-chevron-up"></i></button>
+                                            <div id="cap_dispWheelMin" class="w-full h-[46px] rounded-lg flex items-center justify-center transition shadow-sm px-1 cursor-pointer select-none active:scale-95 text-xl font-display font-black tracking-tight"
+                                                style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);"
+                                                onclick="stepWheel('min', 1)">:00</div>
+                                            <button type="button" onclick="stepWheel('min', 1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg"><i class="fas fa-chevron-down"></i></button>
+                                        </div>
+                                        <div class="col-span-2 flex flex-col items-center bg-slate-100/70 rounded-xl p-1 border border-slate-200/80"
+                                            onwheel="event.preventDefault(); stepWheel('ampm', -1)">
+                                            <span class="text-[9px] font-display font-black text-slate-400 uppercase tracking-widest mb-0.5">AM/PM</span>
+                                            <button type="button" onclick="stepWheel('ampm', -1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg"><i class="fas fa-chevron-up"></i></button>
+                                            <div id="cap_dispWheelAmPm" class="w-full h-[46px] rounded-lg flex items-center justify-center transition shadow-sm px-1 cursor-pointer select-none active:scale-95 text-sm font-display font-black tracking-widest"
+                                                style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); color: #ffffff !important; border: 1px solid rgba(255,255,255,0.35);"
+                                                onclick="stepWheel('ampm', 1)">PM</div>
+                                            <button type="button" onclick="stepWheel('ampm', 1)" class="w-full py-1 text-center text-slate-500 hover:text-slate-900 text-xs cursor-pointer transition active:scale-90 hover:bg-slate-200/70 rounded-lg"><i class="fas fa-chevron-down"></i></button>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center justify-between pt-2.5 mt-2 border-t border-slate-200/80">
+                                        <div class="min-w-0 pr-2">
+                                            <div class="text-[9px] font-bold text-slate-400 uppercase">Selected:</div>
+                                            <div id="cap_wheelSelectionSummary" class="text-xs font-black text-[#044e42] truncate">Today @ 5:00 PM</div>
+                                        </div>
+                                        <button type="button" onclick="confirmCaptainCalendar()"
+                                            class="px-5 py-2 rounded-xl text-xs font-black text-white transition active:scale-95 cursor-pointer flex items-center gap-1.5 shadow-md shrink-0"
+                                            style="background: linear-gradient(135deg, #044e42 0%, #0f766e 100%); box-shadow: 0 4px 10px rgba(4, 78, 66, 0.35); color: #ffffff !important;">
+                                            <span style="color: #ffffff !important;">Done</span> <i class="fas fa-check text-[10px]" style="color: #ffffff !important;"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-xs text-slate-300 font-semibold block mb-1 truncate">
+                                    <i class="fas fa-circle text-emerald-400 text-[10px] mr-1"></i> Departure City
+                                </label>
+                                <select id="tripOriginCity" onchange="updateCaptainPriceHint()"
+                                    class="w-full rounded-xl py-2 px-3 text-sm focus:outline-none transition">
                                     <!-- Populated dynamically -->
                                 </select>
                             </div>
                             <div>
-                                <label class="text-xs text-slate-300 font-semibold block mb-1.5">
-                                    <i class="fas fa-location-dot text-rose-500 text-[10px] mr-1.5"></i> Destination
-                                    City
+                                <label class="text-xs text-slate-300 font-semibold block mb-1 truncate">
+                                    <i class="fas fa-location-dot text-rose-500 text-[10px] mr-1"></i> Destination City
                                 </label>
-                                <select id="tripDestCity"
-                                    class="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl p-3 text-sm text-white focus:outline-none transition shadow-inner">
+                                <select id="tripDestCity" onchange="updateCaptainPriceHint()"
+                                    class="w-full rounded-xl py-2 px-3 text-sm focus:outline-none transition">
                                     <!-- Populated dynamically -->
                                 </select>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="text-xs text-slate-300 font-semibold block mb-1.5">Price per Seat
-                                    (PKR)</label>
-                                <div class="relative flex items-center">
-                                    <span class="absolute left-4 text-amber-400 font-extrabold text-base">PKR</span>
-                                    <input id="tripSeatPrice" type="number" value="1100" step="50"
-                                        class="w-full bg-black border border-amber-500/40 focus:border-amber-400 rounded-xl py-3 pl-16 pr-4 text-xl font-black text-amber-400 focus:outline-none transition shadow-inner">
-                                </div>
+                        <!-- PRICE & RIDE TYPE / SEATS (SAME AS PASSENGER FARE BOX) -->
+                        <div class="bg-slate-950 border border-emerald-900/40 p-3 rounded-2xl space-y-1.5">
+                            <div class="flex justify-between items-center gap-2">
+                                <label id="tripPriceLabel" class="text-xs text-slate-200 font-bold">Price per Seat (PKR)</label>
+                                <span id="tripPriceHint" class="text-xs text-emerald-400 font-mono font-semibold truncate">4 seats • up to PKR 4400</span>
                             </div>
-                            <div>
-                                <label class="text-xs text-slate-300 font-semibold block mb-1.5">Departure
-                                    Schedule</label>
-                                <input id="tripDepTime" type="text" value="Today @ 5:00 PM"
-                                    class="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl p-3 text-sm text-white focus:outline-none transition shadow-inner">
+                            <div class="flex items-center space-x-2">
+                                <div class="relative flex items-center flex-1 min-w-0">
+                                    <span class="absolute left-4 text-emerald-400 font-extrabold text-sm">PKR</span>
+                                    <input id="tripSeatPrice" type="number" value="1100" step="50" oninput="updateCaptainPriceHint()"
+                                        class="w-full rounded-xl py-2 pl-14 pr-3 text-lg font-black focus:outline-none transition font-mono">
+                                </div>
+                                <select id="captainRideTypeSelect" onchange="onCaptainRideTypeChange(this.value)"
+                                    class="rounded-xl py-2 px-3 text-xs font-bold focus:outline-none cursor-pointer shrink-0">
+                                    <option value="SHARED">Shared</option>
+                                    <option value="PRIVATE">Private</option>
+                                </select>
+                                <select id="captainSeatsSelect" onchange="updateCaptainPriceHint()"
+                                    class="rounded-xl py-2 px-3 text-xs font-bold focus:outline-none cursor-pointer shrink-0">
+                                    <option value="1">1 Seat</option>
+                                    <option value="2">2 Seats</option>
+                                    <option value="3">3 Seats</option>
+                                    <option value="4" selected>4 Seats</option>
+                                </select>
                             </div>
                         </div>
 
                         <!-- PUBLISH ACTION BUTTON -->
                         <button onclick="postCaptainTrip()"
-                            class="w-full font-black py-3.5 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-base"
+                            class="w-full font-black py-3 rounded-[18px] text-center transition active:scale-95 flex items-center justify-center space-x-2 text-sm"
                             style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;box-shadow:0 10px 24px -4px rgba(20,50,59,0.34),inset 0 1px 0 rgba(255,255,255,0.25);">
                             <i class="fas fa-plus-circle" style="color:#ffffff !important;"></i>
                             <span style="color:#ffffff !important;">Publish Scheduled Route</span>
@@ -3716,6 +3806,20 @@
         let passengerRideType = 'SHARED';
         let passengerSeats = 1;
 
+        // Wheel picker is shared by the Passenger & Captain panels; each keeps its own selection
+        let activeWheel = 'PASSENGER';
+        const wheelStates = {};
+        function wid(id) { return activeWheel === 'CAPTAIN' ? 'cap_' + id : id; }
+        function saveWheelState() {
+            wheelStates[activeWheel] = { idx: wheelDateIdx, h: wheelHour, m: wheelMin, ap: wheelAmPm };
+        }
+        function useWheel(name) {
+            saveWheelState();
+            activeWheel = name;
+            const s = wheelStates[name];
+            if (s) { wheelDateIdx = s.idx; wheelHour = s.h; wheelMin = s.m; wheelAmPm = s.ap; }
+        }
+
         // ==========================================
         // 4-COLUMN WHEEL PICKER (Option A)
         // Date | Hour | Min | AM/PM
@@ -3774,6 +3878,16 @@
             const hiddenInp = document.getElementById('passengerDepDate');
             if (hiddenInp) hiddenInp.value = initStr;
 
+            // Captain picker starts with the same default departure
+            const capDisp = document.getElementById('captainDepDateDisplay');
+            if (capDisp) capDisp.innerText = initStr;
+            const capHidden = document.getElementById('tripDepTime');
+            if (capHidden) capHidden.value = initStr;
+            const initState = { idx: wheelDateIdx, h: wheelHour, m: wheelMin, ap: wheelAmPm };
+            wheelStates.PASSENGER = Object.assign({}, initState);
+            wheelStates.CAPTAIN = Object.assign({}, initState);
+            activeWheel = 'PASSENGER';
+
             renderAllWheelColumns();
         }
 
@@ -3793,33 +3907,34 @@
         }
 
         function updateWheelSelectionSummary() {
-            const summaryEl = document.getElementById('wheelSelectionSummary');
+            const summaryEl = document.getElementById(wid('wheelSelectionSummary'));
             if (summaryEl) {
                 summaryEl.innerText = getFormattedWheelString();
             }
+            saveWheelState();
         }
 
         function renderWheelDates() {
             if (!wheelDateList || wheelDateList.length === 0) buildWheelDateList();
             const item = wheelDateList[wheelDateIdx] || wheelDateList[0];
-            const labelEl = document.getElementById('dispWheelDateLabel');
-            const subEl = document.getElementById('dispWheelDateSub');
+            const labelEl = document.getElementById(wid('dispWheelDateLabel'));
+            const subEl = document.getElementById(wid('dispWheelDateSub'));
             if (labelEl) labelEl.innerText = item.label;
             if (subEl) subEl.innerText = item.sub;
         }
 
         function renderWheelHours() {
-            const el = document.getElementById('dispWheelHour');
+            const el = document.getElementById(wid('dispWheelHour'));
             if (el) el.innerText = String(wheelHour).padStart(2, '0');
         }
 
         function renderWheelMins() {
-            const el = document.getElementById('dispWheelMin');
+            const el = document.getElementById(wid('dispWheelMin'));
             if (el) el.innerText = ':' + wheelMin;
         }
 
         function renderWheelAmPm() {
-            const el = document.getElementById('dispWheelAmPm');
+            const el = document.getElementById(wid('dispWheelAmPm'));
             if (el) el.innerText = wheelAmPm;
         }
 
@@ -3893,6 +4008,8 @@
         function openCustomCalendarModal() {
             const modal = document.getElementById('customCalendarModal');
             if (!modal) return;
+            closeCaptainCalendarModal();
+            useWheel('PASSENGER');
             modal.classList.remove('hidden');
 
             const backdrop = document.getElementById('calendarMobileBackdrop');
@@ -3909,7 +4026,81 @@
             if (backdrop) backdrop.classList.add('hidden');
         }
 
+        // ---- Captain departure picker (same wheel, own state) ----
+        function toggleCaptainCalendarDropdown(e) {
+            if (e) e.stopPropagation();
+            const modal = document.getElementById('captainCalendarModal');
+            if (!modal) return;
+            if (!modal.classList.contains('hidden')) closeCaptainCalendarModal();
+            else openCaptainCalendarModal();
+        }
+
+        function openCaptainCalendarModal() {
+            const modal = document.getElementById('captainCalendarModal');
+            if (!modal) return;
+            closeCustomCalendarModal();
+            useWheel('CAPTAIN');
+            modal.classList.remove('hidden');
+            const backdrop = document.getElementById('capCalendarMobileBackdrop');
+            if (backdrop) backdrop.classList.remove('hidden');
+            renderAllWheelColumns();
+        }
+
+        function closeCaptainCalendarModal() {
+            const modal = document.getElementById('captainCalendarModal');
+            if (modal) modal.classList.add('hidden');
+            const backdrop = document.getElementById('capCalendarMobileBackdrop');
+            if (backdrop) backdrop.classList.add('hidden');
+        }
+
+        function confirmCaptainCalendar() {
+            useWheel('CAPTAIN');
+            const finalStr = getFormattedWheelString();
+            const dispEl = document.getElementById('captainDepDateDisplay');
+            if (dispEl) dispEl.innerText = finalStr;
+            const hiddenInp = document.getElementById('tripDepTime');
+            if (hiddenInp) hiddenInp.value = finalStr;
+            closeCaptainCalendarModal();
+        }
+
+        // ---- Captain Shared / Private route type ----
+        let captainRideType = 'SHARED';
+
+        function onCaptainRideTypeChange(val) {
+            const priceEl = document.getElementById('tripSeatPrice');
+            const seatsSel = document.getElementById('captainSeatsSelect');
+            const prev = captainRideType;
+            captainRideType = val === 'PRIVATE' ? 'PRIVATE' : 'SHARED';
+            if (seatsSel) seatsSel.classList.toggle('hidden', captainRideType === 'PRIVATE');
+            // Convert between per-seat and full-car price when switching
+            if (priceEl && prev !== captainRideType) {
+                const cur = parseFloat(priceEl.value) || 0;
+                if (captainRideType === 'PRIVATE') priceEl.value = Math.round(cur * 4 / 50) * 50;
+                else priceEl.value = Math.max(50, Math.round(cur / 4 / 50) * 50);
+            }
+            updateCaptainPriceHint();
+        }
+
+        function updateCaptainPriceHint() {
+            const labelEl = document.getElementById('tripPriceLabel');
+            const hintEl = document.getElementById('tripPriceHint');
+            const price = parseFloat((document.getElementById('tripSeatPrice') || {}).value) || 0;
+            const seats = parseInt((document.getElementById('captainSeatsSelect') || {}).value) || 4;
+            if (captainRideType === 'PRIVATE') {
+                if (labelEl) labelEl.innerText = 'Full Car Price (PKR)';
+                if (hintEl) hintEl.innerText = 'Private • 1 booking, whole car';
+            } else {
+                if (labelEl) labelEl.innerText = 'Price per Seat (PKR)';
+                if (hintEl) hintEl.innerText = `${seats} seat${seats > 1 ? 's' : ''} • up to PKR ${price * seats}`;
+            }
+        }
+
+        function isPrivateTrip(t) {
+            return !!t && (t.ride_type === 'PRIVATE' || String(t.notes || '').toUpperCase().includes('PRIVATE'));
+        }
+
         function confirmCustomCalendar() {
+            useWheel('PASSENGER');
             const finalStr = getFormattedWheelString();
             const dispEl = document.getElementById('passengerDepDateDisplay');
             if (dispEl) dispEl.innerText = finalStr;
@@ -4190,7 +4381,13 @@
             const d = document.getElementById('tripDestCity').value;
             const p = parseFloat(document.getElementById('tripSeatPrice').value);
             const t = document.getElementById('tripDepTime').value;
+            const offeredSeats = captainRideType === 'PRIVATE'
+                ? 4
+                : Math.min(4, Math.max(1, parseInt(document.getElementById('captainSeatsSelect').value) || 4));
 
+            if (!p || p <= 0) {
+                showToast("Please enter a valid price!", "fa-exclamation-triangle"); return;
+            }
             if (o === d) {
                 showToast("Departure and Destination cities must be different!", "fa-exclamation-triangle"); return;
             }
@@ -4219,7 +4416,9 @@
                         departure_time: t,
                         vehicle: (currentUser && currentUser.vehicle) ? currentUser.vehicle : "Car",
                         rating: (currentUser && currentUser.rating) ? currentUser.rating : 5.0,
-                        available_seats: 4,
+                        ride_type: captainRideType,
+                        available_seats: offeredSeats,
+                        notes: `${captainRideType} • ${captainRideType === 'PRIVATE' ? 'Full Car' : offeredSeats + ' seat(s)'} • ${t}`,
                         phone: currentUser.phone || "+92 300 1234567"
                     })
                 });
@@ -4406,7 +4605,7 @@
                                 <input id="passengerBidInput-${t.id}" type="number" value="${Math.max(100, t.seat_price - 100)}" step="50"
                                     class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1 text-xs text-amber-400 font-bold focus:outline-none font-mono">
                                 <select id="seatCountInput-${t.id}" class="bg-slate-900 text-white rounded-xl px-1.5 py-1 text-[10px] border border-slate-700 focus:outline-none cursor-pointer shrink-0 font-mono">
-                                    ${Array.from({ length: Math.min(t.available_seats || 1, 4) }, (_, i) => `<option value="${i + 1}">${i + 1} Seat${i > 0 ? 's' : ''}</option>`).join('')}
+                                    ${isPrivateTrip(t) ? `<option value="4">Full Car</option>` : Array.from({ length: Math.min(t.available_seats || 1, 4) }, (_, i) => `<option value="${i + 1}">${i + 1} Seat${i > 0 ? "s" : ""}</option>`).join("")}
                                 </select>
                                 <button onclick="submitPassengerTripBid('${t.id}')"
                                     class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
@@ -4428,7 +4627,7 @@
                         <div class="mt-2 space-y-0.5">
                             <h4 class="text-sm font-bold text-white">${t.origin.name} ➔ ${t.destination.name}</h4>
                             <p class="text-xs text-slate-300">Captain: <span class="font-bold text-white">${t.captain_name}</span> <span class="text-teal-400 text-[10px]">★ ${(t.rating || 5.0).toFixed(1)}</span> • <span class="text-slate-400 font-mono text-[11px]">${t.departure_time}</span></p>
-                            <div class="text-xs font-mono font-extrabold text-emerald-400">Asking Price: PKR ${t.seat_price} <span class="text-slate-400 font-normal font-sans text-[11px]">/ seat (${t.available_seats} seats left)</span></div>
+                            <div class="text-xs font-mono font-extrabold text-emerald-400">${isPrivateTrip(t) ? `Private • Full Car: PKR ${t.seat_price}` : `Asking Price: PKR ${t.seat_price} <span class="text-slate-400 font-normal font-sans text-[11px]">/ seat (${t.available_seats} seats left)</span>`}</div>
                         </div>
                     </div>
                     ${actionHtml}
@@ -4915,12 +5114,12 @@
                 destination: trip.destination,
                 departure_time: trip.departure_time,
                 status: b.status,
-                ride_type: 'SHARED',
+                ride_type: isPrivateTrip(trip) ? 'PRIVATE' : 'SHARED',
                 passenger_seats: b.seats || 1,
                 passenger_name: b.passenger_name,
                 passenger_phone: b.passenger_phone,
                 passenger_avatar: b.passenger_avatar,
-                vehicle_category: 'Shared Seat',
+                vehicle_category: isPrivateTrip(trip) ? 'Private Car' : 'Shared Seat',
                 proposed_fare: b.amount,
                 accepted_bid: {
                     captain_name: trip.captain_name,
@@ -5103,7 +5302,7 @@
             // Passenger detail card
             const seats = sel.passenger_seats || sel.seats || 1;
             setTxt('capActiveItemId', `${sel.id} • ${sel._isBooking ? 'Route Seat' : 'Ride Request'}`);
-            setTxt('capActiveSeatBadge', `${seats} Seat${seats > 1 ? 's' : ''} • Shared`);
+            setTxt('capActiveSeatBadge', sel.ride_type === 'PRIVATE' ? 'Full Car • Private' : `${seats} Seat${seats > 1 ? 's' : ''} • Shared`);
             const av = document.getElementById('capActivePassAvatar');
             if (av && sel.passenger_avatar) av.src = sel.passenger_avatar;
             setTxt('capActivePassName', sel.passenger_name || 'Passenger');
@@ -6960,8 +7159,9 @@
                 return;
             }
             const countEl = document.getElementById(`seatCountInput-${tripId}`);
-            const seats = countEl ? (parseInt(countEl.value) || 1) : 1;
-            const totalAmount = price * seats;
+            const privateTrip = isPrivateTrip(captainTripsState[tripId]);
+            const seats = privateTrip ? 4 : (countEl ? (parseInt(countEl.value) || 1) : 1);
+            const totalAmount = privateTrip ? price : price * seats;
 
             try {
                 const resp = await fetch(`/api/captain-trips/${tripId}/book`, {
@@ -6993,7 +7193,7 @@
             const countEl = document.getElementById(`seatCountInput-${tripId}`);
             if (!input) return;
             const amount = parseFloat(input.value);
-            const seats = countEl ? (parseInt(countEl.value) || 1) : 1;
+            const seats = isPrivateTrip(captainTripsState[tripId]) ? 4 : (countEl ? (parseInt(countEl.value) || 1) : 1);
             if (!amount || amount <= 0) return;
 
             // Check if passenger already has active counter-bid on this route
@@ -7041,12 +7241,14 @@
             document.getElementById('seatBidModalSubtitle').innerText = `${trip.origin.name} ➔ ${trip.destination.name}`;
             document.getElementById('seatBidCaptainName').innerText = trip.captain_name;
             document.getElementById('seatBidVehicle').innerText = `${trip.vehicle} (${trip.departure_time})`;
-            document.getElementById('seatBidAskingPrice').innerText = `PKR ${trip.seat_price} / seat`;
-            document.getElementById('seatBidAvailableSeats').innerText = `${trip.available_seats} seat(s) left`;
+            const privateTrip = isPrivateTrip(trip);
+            document.getElementById("seatBidAskingPrice").innerText = privateTrip ? `PKR ${trip.seat_price} / full car` : `PKR ${trip.seat_price} / seat`;
+            document.getElementById("seatBidAvailableSeats").innerText = privateTrip ? "Private • Full Car" : `${trip.available_seats} seat(s) left`;
 
-            const seatCountEl = document.getElementById('seatBidCount');
-            seatCountEl.max = trip.available_seats || 1;
-            seatCountEl.value = 1;
+            const seatCountEl = document.getElementById("seatBidCount");
+            seatCountEl.max = privateTrip ? 4 : (trip.available_seats || 1);
+            seatCountEl.value = privateTrip ? 4 : 1;
+            seatCountEl.readOnly = privateTrip;
 
             const amountEl = document.getElementById('seatBidAmount');
             amountEl.value = trip.seat_price || 1000;
@@ -7067,7 +7269,7 @@
             const trip = captainTripsState[tripId];
             if (!trip) return;
             const seats = parseInt(document.getElementById('seatBidCount').value) || 1;
-            document.getElementById('seatBidAmount').value = (trip.seat_price || 1000) * seats;
+            document.getElementById('seatBidAmount').value = isPrivateTrip(trip) ? (trip.seat_price || 1000) : (trip.seat_price || 1000) * seats;
         }
 
         async function handleSeatBidSubmit(e) {
@@ -7373,6 +7575,12 @@
                 if (modal && !modal.classList.contains('hidden') &&
                     !modal.contains(e.target) && btn && !btn.contains(e.target)) {
                     closeCustomCalendarModal();
+                }
+                const capModal = document.getElementById('captainCalendarModal');
+                const capBtn = document.getElementById('captainDepDateBtn');
+                if (capModal && !capModal.classList.contains('hidden') &&
+                    !capModal.contains(e.target) && capBtn && !capBtn.contains(e.target)) {
+                    closeCaptainCalendarModal();
                 }
             });
         });

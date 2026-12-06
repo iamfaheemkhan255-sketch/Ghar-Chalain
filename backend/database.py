@@ -438,6 +438,7 @@ def load_all_captain_trips() -> List[dict]:
             "departure_time": t["departure_time"],
             "available_seats": t["available_seats"],
             "seat_price": t["seat_price"],
+            "ride_type": "PRIVATE" if "PRIVATE" in (t.get("notes") or "").upper() else "SHARED",
             "notes": t.get("notes") or "",
             "created_at": t["created_at"],
             "bookings": bookings
