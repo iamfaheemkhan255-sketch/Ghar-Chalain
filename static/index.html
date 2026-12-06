@@ -1,5 +1,4 @@
-
-            officeBillingReminders();<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" class="light">
 
 <head>
@@ -6117,6 +6116,7 @@
                 officeRequests = ((await r2.json()).requests) || [];
             } catch (e) {}
             renderOfficeModule();
+            officeBillingReminders();
         }
 
         function switchOfficeTab(tab) {
