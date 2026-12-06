@@ -1490,8 +1490,16 @@
                                     </h2>
                                     <p id="activeRideSubtitle" class="text-[11px] text-slate-400 truncate">Your confirmed intercity ride details & live trip progress</p>
                                 </div>
-                                <span id="activeRideStatusPill" class="text-[11px] px-3 py-1 rounded-full font-mono font-bold shrink-0"
-                                    style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;">NO ACTIVE RIDE</span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button id="activeCancelRideBtn" type="button" onclick="cancelActiveRideFromModal()"
+                                        class="hidden text-[11px] px-2.5 py-1 rounded-full font-bold flex items-center gap-1 transition active:scale-95 cursor-pointer hover:bg-rose-50"
+                                        style="background:#ffffff;border:1px solid #fecdd3;color:#e11d48 !important;" title="Cancel">
+                                        <i class="fas fa-times" style="color:#e11d48 !important;"></i>
+                                        <span style="color:#e11d48 !important;">Cancel</span>
+                                    </button>
+                                    <span id="activeRideStatusPill" class="text-[11px] px-3 py-1 rounded-full font-mono font-bold shrink-0"
+                                        style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;">NO ACTIVE RIDE</span>
+                                </div>
                             </div>
 
                             <!-- Empty State (Shown when no ride is accepted yet) -->
@@ -1664,12 +1672,6 @@
                                     class="text-rose-600 hover:underline flex items-center gap-1 cursor-pointer">
                                     <i class="fas fa-shield-alt"></i>
                                     <span>SOS Emergency (130)</span>
-                                </button>
-                                <span id="activeFooterDivider" class="text-slate-300">•</span>
-                                <button id="activeCancelRideBtn" type="button" onclick="cancelActiveRideFromModal()"
-                                    class="text-rose-600 hover:underline flex items-center gap-1 cursor-pointer">
-                                    <i class="fas fa-ban"></i>
-                                    <span>Cancel Ride</span>
                                 </button>
                             </div>
                         </div>
@@ -6393,6 +6395,9 @@
             if (!isLive) {
                 lastTrackedRideObj = null;
                 renderMyBookingsBar(null);
+                const cBtn = document.getElementById('activeCancelRideBtn');
+                if (cBtn) cBtn.classList.add('hidden');
+                closeSeatCancelPanel();
                 if (emptyEl) emptyEl.classList.remove('hidden');
                 if (contentEl) contentEl.classList.add('hidden');
                 if (actionsEl) actionsEl.classList.add('hidden');
@@ -6529,17 +6534,11 @@
             const canCancel = seatCancel ? seatCancel.allowed : ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'].includes(ride.status);
             if (cancelBtn) {
                 cancelBtn.classList.toggle('hidden', !canCancel);
-                const lbl = cancelBtn.querySelector('span');
-                if (lbl) {
-                    if (seatCancel) {
-                        // Policy lives inside the link text — no extra line, panel size never changes
-                        const base = (ride.passenger_seats || 1) > 1 ? 'Cancel Seats' : 'Cancel Seat';
-                        const when = seatCancel.late ? 'late' : (seatCancel.cutoff ? `free till ${formatClock(seatCancel.cutoff)}` : 'free');
-                        lbl.innerText = `${base} • ${when}`;
-                    } else {
-                        lbl.innerText = 'Cancel Ride';
-                    }
-                }
+                // Compact "✕ Cancel" chip next to the status pill; policy shown in tooltip + popup
+                cancelBtn.title = seatCancel
+                    ? (seatCancel.late ? 'Late cancellation — Captain will be notified'
+                        : (seatCancel.cutoff ? `Free cancellation until ${formatClock(seatCancel.cutoff)}` : 'Free cancellation before departure'))
+                    : 'Cancel this ride';
             }
             if (footerDiv) footerDiv.classList.toggle('hidden', !canCancel);
             if (!canCancel) closeSeatCancelPanel();
