@@ -71,6 +71,7 @@ class CreateTripBookingRequest(BaseModel):
     passenger_avatar: Optional[str] = None
     seats: int = 1
     amount: int
+    instant: bool = False   # True = passenger accepted the Captain's asking price → auto-confirm
 
 
 

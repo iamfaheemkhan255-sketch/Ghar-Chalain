@@ -3750,7 +3750,7 @@
                     (currentUser.id && data.booking.passenger_id === currentUser.id) ||
                     (currentUser.phone && data.booking.passenger_phone && String(data.booking.passenger_phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, ''))
                 );
-                if (isMyBooking) {
+                if (isMyBooking && !data.instant) { // instant bookings already toasted by the booking call
                     playChimeAccepted();
                     showToast(`Seat Confirmed! Moved to Active Ride (${data.trip?.origin?.name || 'Origin'} ➔ ${data.trip?.destination?.name || 'Destination'})`, 'fa-check-circle');
                     if (currentRole === 'PASSENGER') {
@@ -7750,12 +7750,18 @@
                         passenger_phone: currentUser.phone,
                         passenger_avatar: currentUser.avatar,
                         seats: seats,
-                        amount: totalAmount
+                        amount: totalAmount,
+                        instant: true   // Captain's own price → confirmed immediately, no approval step
                     })
                 });
                 const data = await resp.json();
                 if (!resp.ok) throw new Error(data.detail || 'Failed to reserve seat');
-                showToast(`Asking Price Accepted: PKR ${totalAmount} (${seats} seat) sent to Captain!`, 'fa-check-circle');
+                if (data.trip) captainTripsState[tripId] = data.trip;
+                delete bookSeatChoice[tripId];
+                playChimeAccepted();
+                showToast(`Booked! ${privateTrip ? 'Full car' : seats + ' seat' + (seats > 1 ? 's' : '')} confirmed • PKR ${totalAmount}`, 'fa-check-circle');
+                renderAll();
+                if (currentRole === 'PASSENGER') switchAppTab('PASSENGER-ACTIVE');
             } catch (err) {
                 showToast("Error: " + (err.message || err), "fa-exclamation-circle");
             }

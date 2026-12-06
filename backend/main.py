@@ -404,6 +404,39 @@ async def book_captain_trip_seat(trip_id: str, req: CreateTripBookingRequest):
             if same_id or same_phone:
                 raise HTTPException(status_code=400, detail="You already have a confirmed booking on this route. Use 'Request +1 seat' to add seats.")
 
+    # Instant booking: passenger accepted the Captain's own asking price → confirm without Captain approval
+    if req.instant:
+        is_private = str(trip.get("ride_type", "")).upper() == "PRIVATE"
+        seats = 4 if is_private else max(1, int(req.seats or 1))
+        expected = int(trip.get("seat_price", 0)) if is_private else int(trip.get("seat_price", 0)) * seats
+        if seats > int(trip.get("available_seats", 0)):
+            raise HTTPException(status_code=400, detail=f"Only {trip.get('available_seats', 0)} seat(s) left on this route")
+        if int(req.amount or 0) < expected:
+            raise HTTPException(status_code=400, detail=f"The Captain's price is PKR {expected} for {seats} seat(s)")
+        booking = store.add_trip_booking(
+            trip_id=trip_id,
+            passenger_id=req.passenger_id,
+            passenger_name=req.passenger_name,
+            passenger_phone=req.passenger_phone,
+            passenger_avatar=req.passenger_avatar,
+            seats=seats,
+            amount=expected
+        )
+        if not booking:
+            raise HTTPException(status_code=400, detail="Failed to create seat booking")
+        res = store.accept_trip_booking(trip_id, booking["id"])
+        if not res or res.get("error"):
+            raise HTTPException(status_code=400, detail=(res or {}).get("error", "Could not confirm booking"))
+        log_audit_event("TRIP_BOOKING_INSTANT", req.passenger_id, trip_id, f"{req.passenger_name} booked {seats} seat(s) @ PKR {expected} (asking price)")
+        await manager.broadcast({
+            "type": "TRIP_BOOKING_ACCEPTED",
+            "trip_id": trip_id,
+            "trip": res["trip"],
+            "booking": res["booking"],
+            "instant": True
+        })
+        return {"status": "success", "booking": res["booking"], "trip": res["trip"], "instant": True}
+
     booking = store.add_trip_booking(
         trip_id=trip_id,
         passenger_id=req.passenger_id,
