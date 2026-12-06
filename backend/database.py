@@ -245,6 +245,22 @@ def init_db():
     );
     """)
 
+    # Table: reviews (rating + comment after a trip; Captain ⇄ Passenger)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS reviews (
+        id TEXT PRIMARY KEY,
+        reviewer_id TEXT,
+        reviewer_name TEXT,
+        reviewer_avatar TEXT,
+        reviewer_role TEXT,
+        target_id TEXT NOT NULL,
+        rating INTEGER NOT NULL,
+        text TEXT,
+        trip_ref TEXT,
+        created_at REAL
+    );
+    """)
+
     # Table: chat_messages (in-app Captain ↔ Passenger chat, one thread per ride / passenger-on-route)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS chat_messages (
@@ -269,6 +285,7 @@ def init_db():
             'ALTER TABLE bids ADD COLUMN IF NOT EXISTS created_at REAL',
             'ALTER TABLE trip_bookings ADD COLUMN IF NOT EXISTS created_at REAL',
             'ALTER TABLE captain_trips ADD COLUMN IF NOT EXISTS car_image TEXT',
+            'ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_json TEXT',
         ]:
             try:
                 cursor.execute(stmt)
@@ -285,6 +302,8 @@ def init_db():
             cursor.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
         if "phone_verified" not in user_cols:
             cursor.execute("ALTER TABLE users ADD COLUMN phone_verified INTEGER DEFAULT 0")
+        if "profile_json" not in user_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN profile_json TEXT")
 
         cursor.execute("PRAGMA table_info(bids)")
         bid_cols = [c[1] for c in cursor.fetchall()]
@@ -525,7 +544,7 @@ def get_user_by_id(user_id: str) -> Optional[dict]:
     return db_fetch_one("SELECT * FROM users WHERE id = ?", (user_id,))
 
 def update_user_in_db(user_id: str, updates: dict) -> Optional[dict]:
-    allowed = ["role", "name", "email", "city", "vehicle", "plate_number", "cnic", "avatar", "car_image", "cnic_image"]
+    allowed = ["role", "name", "email", "city", "vehicle", "plate_number", "cnic", "avatar", "car_image", "cnic_image", "profile_json"]
     fields = []
     values = []
     for k, v in updates.items():
@@ -553,3 +572,32 @@ def load_chat_messages(thread_id: str, limit: int = 200) -> List[dict]:
         "SELECT * FROM chat_messages WHERE thread_id = ? ORDER BY created_at ASC", (thread_id,)
     )
     return rows[-limit:]
+
+
+# ---------------- REVIEWS ----------------
+def save_review(review: dict):
+    db_execute("""
+    INSERT INTO reviews (id, reviewer_id, reviewer_name, reviewer_avatar, reviewer_role, target_id, rating, text, trip_ref, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (review["id"], review.get("reviewer_id"), review.get("reviewer_name"), review.get("reviewer_avatar"),
+          review.get("reviewer_role"), review["target_id"], int(review["rating"]), review.get("text") or "",
+          review.get("trip_ref") or "", review.get("created_at") or time.time()))
+
+
+def review_exists(reviewer_id: str, target_id: str, trip_ref: str) -> bool:
+    row = db_fetch_one("SELECT id FROM reviews WHERE reviewer_id = ? AND target_id = ? AND trip_ref = ?",
+                       (reviewer_id, target_id, trip_ref))
+    return bool(row)
+
+
+def get_reviews_for(target_id: str, limit: int = 30) -> List[dict]:
+    rows = db_fetch_all("SELECT * FROM reviews WHERE target_id = ? ORDER BY created_at DESC", (target_id,))
+    return rows[:limit]
+
+
+def get_review_summary(target_id: str) -> dict:
+    rows = db_fetch_all("SELECT rating FROM reviews WHERE target_id = ?", (target_id,))
+    if not rows:
+        return {"avg": None, "count": 0}
+    vals = [int(r["rating"]) for r in rows]
+    return {"avg": round(sum(vals) / len(vals), 1), "count": len(vals)}

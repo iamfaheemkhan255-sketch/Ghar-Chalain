@@ -220,3 +220,20 @@ class ExtraSeatsRequest(BaseModel):
 class CancelSeatsRequest(BaseModel):
     seats: Optional[int] = None   # None / 0 = cancel the whole booking
     late: bool = False
+
+class ProfileUpdateRequest(BaseModel):
+    user_id: str
+    name: Optional[str] = None
+    city: Optional[str] = None
+    avatar: Optional[str] = None
+    vehicle: Optional[str] = None
+    plate_number: Optional[str] = None
+    profile: Optional[dict] = None   # cover, bio, languages, vehicle_photos, prefs, routes
+
+class CreateReviewRequest(BaseModel):
+    reviewer_id: str
+    target_id: Optional[str] = None
+    target_phone: Optional[str] = None
+    rating: int
+    text: Optional[str] = ""
+    trip_ref: Optional[str] = ""

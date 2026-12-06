@@ -1081,6 +1081,16 @@
                                 </div>
                             </div>
 
+                            <!-- My Profile -->
+                            <div class="pt-1">
+                                <button onclick="openMyProfile()"
+                                    class="w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition active:scale-95 cursor-pointer"
+                                    style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
+                                    <i class="fas fa-id-card" style="color:#ffffff !important;"></i>
+                                    <span style="color:#ffffff !important;">My Profile</span>
+                                </button>
+                            </div>
+
                             <!-- Role Switching Control -->
                             <div class="pt-1">
                                 <button id="switchRoleBtn" onclick="openRoleSwitchModal()"
@@ -1641,11 +1651,11 @@
                                     </div>
                                     <div class="flex items-center justify-between gap-3">
                                         <div class="flex items-center space-x-2.5 min-w-0">
-                                            <img id="activeCaptainAvatar"
+                                            <img id="activeCaptainAvatar" onclick="openActiveCaptainProfile()" title="View Captain profile" style="cursor:pointer;"
                                                 src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80"
                                                 class="w-10 h-10 rounded-xl object-cover shrink-0 border-2 border-white shadow">
                                             <div class="min-w-0">
-                                                <h4 id="activeCaptainName" class="font-display font-bold text-xs sm:text-sm text-slate-900 truncate">Captain Name</h4>
+                                                <h4 id="activeCaptainName" onclick="openActiveCaptainProfile()" title="View Captain profile" class="cursor-pointer hover:underline font-display font-bold text-xs sm:text-sm text-slate-900 truncate">Captain Name</h4>
                                                 <p id="activeCaptainMeta" class="text-[10px] text-slate-600 truncate">★ 5.0 • Verified Captain</p>
                                                 <p id="activeCaptainVehicle" class="text-[10px] font-semibold text-slate-700 truncate">Toyota Corolla • ETA 10 min</p>
                                             </div>
@@ -2191,11 +2201,11 @@
                                     </div>
                                     <div class="flex items-center justify-between gap-3">
                                         <div class="flex items-center space-x-2.5 min-w-0">
-                                            <img id="capActivePassAvatar"
+                                            <img id="capActivePassAvatar" onclick="openSelectedPassengerProfile()" title="View passenger profile" style="cursor:pointer;"
                                                 src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80"
                                                 class="w-10 h-10 rounded-xl object-cover shrink-0 border-2 border-white shadow">
                                             <div class="min-w-0">
-                                                <h4 id="capActivePassName" class="font-display font-bold text-xs sm:text-sm text-slate-900 truncate">Passenger Name</h4>
+                                                <h4 id="capActivePassName" onclick="openSelectedPassengerProfile()" title="View passenger profile" class="cursor-pointer hover:underline font-display font-bold text-xs sm:text-sm text-slate-900 truncate">Passenger Name</h4>
                                                 <p id="capActivePassPhone" class="text-[10px] text-slate-600 font-mono truncate">+92 300 0000000</p>
                                             </div>
                                         </div>
@@ -3736,6 +3746,7 @@
                         } else if (data.status === 'COMPLETED') {
                             showToast('Arrived safely at destination!', 'fa-flag-checkered');
                             pushActivity('PASSENGER', 'completed', 'Trip completed • arrived at destination');
+                            if (data.ride && data.ride.accepted_bid) promptReview({ id: data.ride.accepted_bid.captain_id, phone: data.ride.accepted_bid.phone, name: data.ride.accepted_bid.captain_name, avatar: data.ride.accepted_bid.captain_avatar, role: 'Captain', trip_ref: data.ride_id });
                         }
                     }
                 }
@@ -3853,6 +3864,7 @@
                     } else if (data.status === 'COMPLETED') {
                         showToast('Arrived safely at destination!', 'fa-flag-checkered');
                         pushActivity('PASSENGER', 'completed', 'Trip completed • arrived at destination');
+                        if (data.trip) promptReview({ phone: data.trip.phone, name: data.trip.captain_name, avatar: data.trip.captain_avatar, role: 'Captain', trip_ref: data.trip_id });
                     }
                 }
                 if (currentRole === 'CAPTAIN' && (data.status === 'COMPLETED' || data.status === 'CANCELLED')
@@ -4906,6 +4918,8 @@
                         if (nextStatus === 'EN_ROUTE' || nextStatus === 'TRIP_STARTED') {
                             startCaptainGPSWatch(rideId);
                         } else if (nextStatus === 'COMPLETED' || nextStatus === 'CANCELLED') {
+                            const doneRide = ridesState[rideId];
+                            if (nextStatus === 'COMPLETED' && doneRide) promptReview({ id: doneRide.passenger_id, phone: doneRide.passenger_phone, name: doneRide.passenger_name, avatar: doneRide.passenger_avatar, role: 'Passenger', trip_ref: rideId });
                             stopCaptainGPSWatch();
                         }
                     }
@@ -5502,6 +5516,395 @@
             }
         }
 
+        // ================= USER PROFILES (Passenger & Captain) + REVIEWS =================
+        const PROFILE_PREFS = [
+            ['no_smoking', 'fa-ban-smoking', 'No smoking'],
+            ['ac', 'fa-snowflake', 'AC'],
+            ['music', 'fa-music', 'Music OK'],
+            ['luggage', 'fa-suitcase-rolling', 'Luggage space'],
+            ['ladies_only', 'fa-person-dress', 'Ladies only'],
+            ['pets', 'fa-paw', 'Pets OK']
+        ];
+        const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80';
+        let profileViewing = null;   // profile object currently shown
+        let profileDraft = null;     // edit-mode working copy
+
+        function ensureProfileModal() {
+            let m = document.getElementById('profileModal');
+            if (m) return m;
+            m = document.createElement('div');
+            m.id = 'profileModal';
+            m.className = 'fixed inset-0 z-[320] items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4';
+            m.style.display = 'none';
+            m.onclick = closeProfile;
+            m.innerHTML = `<div id="profileSheet" class="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[24px] shadow-2xl"
+                style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);border:1px solid rgba(255,255,255,0.95);" onclick="event.stopPropagation()"></div>`;
+            document.body.appendChild(m);
+            return m;
+        }
+
+        function closeProfile() {
+            const m = document.getElementById('profileModal');
+            if (m) m.style.display = 'none';
+            profileViewing = null;
+            profileDraft = null;
+        }
+
+        // Open someone's profile by user id or phone (Captain on a route card, passenger in Active Routes, me)
+        async function openProfile(ref) {
+            ref = ref || {};
+            const m = ensureProfileModal();
+            const sheet = document.getElementById('profileSheet');
+            sheet.innerHTML = `<div class="p-10 text-center text-slate-500 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Loading profile…</div>`;
+            m.style.display = 'flex';
+            try {
+                const url = ref.id ? `/api/profile/${encodeURIComponent(ref.id)}` : `/api/profile/by-phone/${encodeURIComponent(ref.phone || '')}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Profile not found');
+                profileViewing = data.profile;
+                renderProfileView();
+            } catch (e) {
+                sheet.innerHTML = `<div class="p-10 text-center space-y-3">
+                    <p class="text-sm font-bold text-slate-700">${escHtml(e.message || 'Profile not available')}</p>
+                    <button onclick="closeProfile()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 text-slate-700 cursor-pointer">Close</button></div>`;
+            }
+        }
+
+        function openMyProfile() {
+            if (!currentUser || !currentUser.id) { openAuthModal('LOGIN'); return; }
+            openProfile({ id: currentUser.id });
+        }
+
+        function isMyProfile(p) { return !!(p && currentUser && currentUser.id && p.id === currentUser.id); }
+
+        function profileStars(r) {
+            const v = Math.round((r || 0) * 2) / 2;
+            return Array.from({ length: 5 }, (_, i) => {
+                const cls = v >= i + 1 ? 'fas fa-star' : (v >= i + 0.5 ? 'fas fa-star-half-stroke' : 'far fa-star');
+                return `<i class="${cls}" style="color:#f59e0b !important;"></i>`;
+            }).join('');
+        }
+
+        function memberSinceLabel(s) {
+            const d = s ? new Date(s) : null;
+            if (!d || isNaN(d.getTime())) return '—';
+            return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${d.getFullYear()}`;
+        }
+
+        function renderProfileView() {
+            const p = profileViewing;
+            const sheet = document.getElementById('profileSheet');
+            if (!p || !sheet) return;
+            const mine = isMyProfile(p);
+            const isCaptain = p.role === 'CAPTAIN' || !!p.vehicle;
+            const s = p.stats || {};
+            const trips = (s.trips_as_passenger || 0) + (s.trips_as_captain || 0);
+            const cover = p.cover ? `background-image:url('${escHtml(p.cover)}');background-size:cover;background-position:center;` : 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);';
+            const badges = [
+                p.phone_verified ? ['fa-phone', 'Phone verified'] : null,
+                p.email_verified ? ['fa-envelope', 'Email verified'] : null
+            ].filter(Boolean);
+            const prefs = PROFILE_PREFS.filter(([k]) => p.prefs && p.prefs[k]);
+            const photos = (p.vehicle_photos || []).length ? p.vehicle_photos : (p.car_image ? [p.car_image] : []);
+
+            sheet.innerHTML = `
+                <div class="relative h-28 sm:h-32 rounded-t-[28px] sm:rounded-t-[24px]" style="${cover}">
+                    <button onclick="closeProfile()" class="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer" style="background:rgba(255,255,255,0.9);"><i class="fas fa-times text-slate-700"></i></button>
+                    ${mine ? `<button onclick="startProfileEdit()" class="absolute top-3 left-3 px-3 py-1.5 rounded-full text-[11px] font-bold cursor-pointer" style="background:rgba(255,255,255,0.92);color:#0f172a !important;"><i class="fas fa-pen mr-1"></i>Edit profile</button>` : ''}
+                </div>
+                <div class="px-5 pb-5 -mt-10 space-y-4">
+                    <div class="flex items-end justify-between gap-3">
+                        <img src="${escHtml(p.avatar || DEFAULT_AVATAR)}" class="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-lg">
+                        <span class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full mb-1" style="background:#eef2f6;color:#0f172a !important;">${escHtml(p.role || 'PASSENGER')}</span>
+                    </div>
+                    <div>
+                        <h2 class="font-display font-black text-xl text-slate-900">${escHtml(p.name || 'User')}</h2>
+                        <div class="flex items-center gap-1.5 text-xs mt-0.5">
+                            <span class="flex gap-0.5">${profileStars(p.rating)}</span>
+                            <span class="font-bold text-slate-900">${p.rating ? Number(p.rating).toFixed(1) : '—'}</span>
+                            <span class="text-slate-500">(${p.reviews_count || 0} review${p.reviews_count === 1 ? '' : 's'})</span>
+                            ${p.city ? `<span class="text-slate-400">• ${escHtml(p.city)}</span>` : ''}
+                        </div>
+                        ${badges.length ? `<div class="flex flex-wrap gap-1.5 mt-2">${badges.map(([ic, t]) => `<span class="text-[10px] font-bold px-2 py-1 rounded-full" style="background:#d1fae5;color:#047857 !important;"><i class="fas ${ic} mr-1"></i>${t}</span>`).join('')}</div>` : ''}
+                        ${p.bio ? `<p class="text-[13px] text-slate-700 mt-2 leading-snug">${escHtml(p.bio)}</p>` : (mine ? `<p class="text-[12px] text-slate-400 mt-2">Add a short bio so people know you better.</p>` : '')}
+                        ${(p.languages || []).length ? `<p class="text-[11px] text-slate-500 mt-1"><i class="fas fa-language mr-1"></i>${p.languages.map(escHtml).join(', ')}</p>` : ''}
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        ${[[trips, 'Trips'], [memberSinceLabel(p.member_since), 'Member since'], [`${s.cancellation_rate || 0}%`, 'Cancellations']].map(([v, l]) => `
+                        <div class="py-2.5 rounded-2xl" style="background:#e8edf4;box-shadow:inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;">
+                            <div class="font-display font-black text-sm text-slate-900">${escHtml(String(v))}</div>
+                            <div class="text-[9px] font-mono font-bold uppercase text-slate-500">${l}</div>
+                        </div>`).join('')}
+                    </div>
+
+                    ${isCaptain ? `
+                    <div class="space-y-2">
+                        <h3 class="text-xs font-black text-slate-900 uppercase tracking-wide"><i class="fas fa-car-side mr-1 text-teal-700"></i>Vehicle</h3>
+                        <p class="text-sm font-bold text-slate-900">${escHtml(p.vehicle || 'Vehicle')}${p.plate_number ? ` <span class="font-mono text-xs text-slate-500">• ${escHtml(p.plate_number)}</span>` : ''}</p>
+                        ${photos.length ? `<div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">${photos.map(u => `<img src="${escHtml(u)}" onclick="window.open('${escHtml(u)}','_blank')" class="w-28 h-20 rounded-xl object-cover shrink-0 cursor-pointer border border-white shadow">`).join('')}</div>` : (mine ? `<p class="text-[11px] text-slate-400">Add photos of your car (outside & inside).</p>` : '')}
+                        ${prefs.length ? `<div class="flex flex-wrap gap-1.5">${prefs.map(([, ic, t]) => `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full" style="background:#eef2f6;color:#0f172a !important;"><i class="fas ${ic} mr-1 text-teal-700"></i>${t}</span>`).join('')}</div>` : ''}
+                        ${(p.routes || []).length ? `<div class="space-y-1">${p.routes.map(r => `<p class="text-[12px] text-slate-700"><i class="fas fa-route mr-1 text-amber-500"></i>${escHtml(r)}</p>`).join('')}</div>` : ''}
+                    </div>` : ''}
+
+                    <div class="space-y-2">
+                        <h3 class="text-xs font-black text-slate-900 uppercase tracking-wide"><i class="fas fa-star mr-1 text-amber-500"></i>Reviews</h3>
+                        ${(p.reviews || []).length ? p.reviews.map(r => `
+                            <div class="p-3 rounded-2xl space-y-1" style="background:#eef2f6;">
+                                <div class="flex items-center gap-2">
+                                    <img src="${escHtml(r.reviewer_avatar || DEFAULT_AVATAR)}" class="w-7 h-7 rounded-full object-cover">
+                                    <span class="text-xs font-bold text-slate-900">${escHtml(r.reviewer_name || 'User')}</span>
+                                    <span class="flex gap-0.5 text-[10px] ml-auto">${profileStars(r.rating)}</span>
+                                </div>
+                                ${r.text ? `<p class="text-[12px] text-slate-700">${escHtml(r.text)}</p>` : ''}
+                            </div>`).join('') : `<p class="text-[12px] text-slate-400">No reviews yet.</p>`}
+                    </div>
+                </div>`;
+        }
+
+        // ---------- Edit mode ----------
+        function startProfileEdit() {
+            const p = profileViewing;
+            if (!isMyProfile(p)) return;
+            profileDraft = {
+                name: p.name || '', city: p.city || '', avatar: p.avatar || '', cover: p.cover || '',
+                bio: p.bio || '', languages: (p.languages || []).join(', '),
+                vehicle: p.vehicle || '', plate_number: p.plate_number || '',
+                vehicle_photos: (p.vehicle_photos || []).slice(), prefs: Object.assign({}, p.prefs || {}),
+                routes: (p.routes || []).join('\n')
+            };
+            renderProfileEdit();
+        }
+
+        function renderProfileEdit() {
+            const d = profileDraft;
+            const sheet = document.getElementById('profileSheet');
+            if (!d || !sheet) return;
+            const isCaptain = (currentUser && currentUser.role === 'CAPTAIN') || !!d.vehicle;
+            const inp = 'w-full rounded-xl py-2 px-3 text-sm focus:outline-none';
+            const lbl = 'text-[11px] font-bold text-slate-600 block mb-1';
+            sheet.innerHTML = `
+                <div class="relative h-28 sm:h-32 rounded-t-[28px] sm:rounded-t-[24px]" style="${d.cover ? `background-image:url('${escHtml(d.cover)}');background-size:cover;background-position:center;` : 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);'}">
+                    <label class="absolute bottom-2 right-3 px-3 py-1.5 rounded-full text-[11px] font-bold cursor-pointer" style="background:rgba(255,255,255,0.92);color:#0f172a !important;">
+                        <i class="fas fa-camera mr-1"></i>Cover photo<input type="file" accept="image/*" class="hidden" onchange="onProfileUpload(this, 'cover')">
+                    </label>
+                </div>
+                <div class="px-5 pb-5 -mt-10 space-y-3">
+                    <div class="flex items-end gap-3">
+                        <label class="relative cursor-pointer">
+                            <img src="${escHtml(d.avatar || DEFAULT_AVATAR)}" class="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-lg">
+                            <span class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center" style="background:#0f766e;"><i class="fas fa-camera text-[11px]" style="color:#fff !important;"></i></span>
+                            <input type="file" accept="image/*" class="hidden" onchange="onProfileUpload(this, 'avatar')">
+                        </label>
+                        <p class="text-[11px] text-slate-500 pb-1">Tap the photo to change it</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="${lbl}">Name</label><input class="${inp}" value="${escHtml(d.name)}" oninput="profileDraft.name=this.value"></div>
+                        <div><label class="${lbl}">City</label><input class="${inp}" value="${escHtml(d.city)}" oninput="profileDraft.city=this.value"></div>
+                    </div>
+                    <div><label class="${lbl}">Bio <span class="font-normal text-slate-400">(max 300)</span></label>
+                        <textarea class="${inp}" rows="2" maxlength="300" oninput="profileDraft.bio=this.value">${escHtml(d.bio)}</textarea></div>
+                    <div><label class="${lbl}">Languages <span class="font-normal text-slate-400">(comma separated)</span></label>
+                        <input class="${inp}" value="${escHtml(d.languages)}" placeholder="Urdu, English, Punjabi" oninput="profileDraft.languages=this.value"></div>
+                    ${isCaptain ? `
+                    <div class="pt-2 border-t border-slate-200 space-y-2">
+                        <h3 class="text-xs font-black text-slate-900 uppercase tracking-wide"><i class="fas fa-car-side mr-1 text-teal-700"></i>Vehicle</h3>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label class="${lbl}">Car model</label><input class="${inp}" value="${escHtml(d.vehicle)}" oninput="profileDraft.vehicle=this.value"></div>
+                            <div><label class="${lbl}">Plate number</label><input class="${inp}" value="${escHtml(d.plate_number)}" oninput="profileDraft.plate_number=this.value"></div>
+                        </div>
+                        <label class="${lbl}">Car photos <span class="font-normal text-slate-400">(up to 5)</span></label>
+                        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                            ${d.vehicle_photos.map((u, i) => `<div class="relative shrink-0"><img src="${escHtml(u)}" class="w-24 h-16 rounded-xl object-cover border border-white shadow">
+                                <button type="button" onclick="removeVehiclePhoto(${i})" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full text-[10px] cursor-pointer" style="background:#e11d48;color:#fff !important;">✕</button></div>`).join('')}
+                            ${d.vehicle_photos.length < 5 ? `<label class="w-24 h-16 rounded-xl shrink-0 flex flex-col items-center justify-center cursor-pointer text-[10px] font-bold text-slate-500" style="background:#e8edf4;box-shadow:inset 2px 2px 5px #cbd5e1, inset -2px -2px 5px #ffffff;">
+                                <i class="fas fa-plus mb-0.5"></i>Add photo<input type="file" accept="image/*" class="hidden" onchange="onProfileUpload(this, 'vehicle')"></label>` : ''}
+                        </div>
+                        <label class="${lbl}">Ride preferences</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${PROFILE_PREFS.map(([k, ic, t]) => {
+                                const on = !!d.prefs[k];
+                                return `<button type="button" onclick="toggleProfilePref('${k}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer transition active:scale-95"
+                                    style="${on ? 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;' : 'background:#eef2f6;color:#0f172a !important;'}"><i class="fas ${ic} mr-1"></i>${t}</button>`;
+                            }).join('')}
+                        </div>
+                        <div><label class="${lbl}">Regular routes <span class="font-normal text-slate-400">(one per line)</span></label>
+                            <textarea class="${inp}" rows="2" placeholder="Lahore ⇄ Islamabad every Friday" oninput="profileDraft.routes=this.value">${escHtml(d.routes)}</textarea></div>
+                    </div>` : ''}
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button type="button" onclick="renderProfileView()" class="py-2.5 rounded-[16px] text-xs font-bold cursor-pointer" style="background:#eef2f6;color:#0f172a !important;">Cancel</button>
+                        <button id="profileSaveBtn" type="button" onclick="saveProfile()" class="py-2.5 rounded-[16px] text-xs font-black cursor-pointer" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;">Save profile</button>
+                    </div>
+                </div>`;
+        }
+
+        async function uploadProfileImage(file) {
+            const fd = new FormData();
+            fd.append('file', file);
+            const res = await fetch('/api/upload/profile-image', { method: 'POST', body: fd });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || 'Upload failed');
+            return data.url;
+        }
+
+        async function onProfileUpload(input, kind) {
+            const file = input.files && input.files[0];
+            if (!file || !profileDraft) return;
+            if (file.size > 10 * 1024 * 1024) { showToast('Image too large (max 10MB)', 'fa-exclamation-circle'); return; }
+            showToast('Uploading photo…', 'fa-cloud-upload-alt');
+            try {
+                const url = await uploadProfileImage(file);
+                if (kind === 'avatar') profileDraft.avatar = url;
+                else if (kind === 'cover') profileDraft.cover = url;
+                else if (kind === 'vehicle' && profileDraft.vehicle_photos.length < 5) profileDraft.vehicle_photos.push(url);
+                renderProfileEdit();
+            } catch (e) {
+                showToast(e.message || 'Upload failed', 'fa-exclamation-circle');
+            }
+        }
+
+        function removeVehiclePhoto(i) {
+            if (!profileDraft) return;
+            profileDraft.vehicle_photos.splice(i, 1);
+            renderProfileEdit();
+        }
+
+        function toggleProfilePref(k) {
+            if (!profileDraft) return;
+            profileDraft.prefs[k] = !profileDraft.prefs[k];
+            renderProfileEdit();
+        }
+
+        async function saveProfile() {
+            const d = profileDraft;
+            if (!d || !currentUser) return;
+            const btn = document.getElementById('profileSaveBtn');
+            if (btn) { btn.disabled = true; btn.innerText = 'Saving…'; }
+            try {
+                const res = await fetch('/api/profile/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: currentUser.id,
+                        name: d.name, city: d.city, avatar: d.avatar,
+                        vehicle: d.vehicle || null, plate_number: d.plate_number || null,
+                        profile: {
+                            cover: d.cover, bio: d.bio,
+                            languages: d.languages.split(',').map(x => x.trim()).filter(Boolean),
+                            vehicle_photos: d.vehicle_photos,
+                            prefs: d.prefs,
+                            routes: d.routes.split('\n').map(x => x.trim()).filter(Boolean)
+                        }
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not save profile');
+                // Keep header / session in sync without reloading
+                Object.assign(currentUser, { name: data.user.name, city: data.user.city, avatar: data.user.avatar, vehicle: data.user.vehicle, plate_number: data.user.plate_number, car_image: data.user.car_image });
+                try { localStorage.setItem('safar_user_session', JSON.stringify(currentUser)); } catch (e) {}
+                const hn = document.getElementById('headerUserName'); if (hn) hn.innerText = currentUser.name;
+                const ha = document.getElementById('headerUserAvatar'); if (ha && currentUser.avatar) ha.src = currentUser.avatar;
+                profileViewing = data.profile;
+                profileDraft = null;
+                renderProfileView();
+                showToast('Profile saved!', 'fa-check-circle');
+            } catch (e) {
+                showToast(e.message || 'Could not save profile', 'fa-exclamation-circle');
+                if (btn) { btn.disabled = false; btn.innerText = 'Save profile'; }
+            }
+        }
+
+        // ---------- Rate after trip ----------
+        const reviewPrompted = new Set();
+        let reviewTarget = null;
+        let reviewStars = 5;
+
+        function promptReview(target) {
+            // target: { id?, phone?, name, avatar, role: 'Captain'|'Passenger', trip_ref }
+            if (!target || !currentUser || !currentUser.id) return;
+            const myPhone = String(currentUser.phone || '').replace(/\D/g, '');
+            if ((target.id && target.id === currentUser.id) || (target.phone && String(target.phone).replace(/\D/g, '') === myPhone)) return;   // no self-reviews
+            const key = `${target.trip_ref}|${target.id || target.phone}`;
+            if (reviewPrompted.has(key)) return;
+            reviewPrompted.add(key);
+            reviewTarget = target;
+            reviewStars = 5;
+            let m = document.getElementById('reviewModal');
+            if (!m) {
+                m = document.createElement('div');
+                m.id = 'reviewModal';
+                m.className = 'fixed inset-0 z-[330] items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4';
+                m.onclick = closeReview;
+                document.body.appendChild(m);
+            }
+            m.innerHTML = `<div class="w-full sm:max-w-sm rounded-t-[28px] sm:rounded-[24px] p-5 space-y-4 shadow-2xl text-center"
+                style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);" onclick="event.stopPropagation()">
+                <img src="${escHtml(target.avatar || DEFAULT_AVATAR)}" class="w-16 h-16 rounded-2xl object-cover mx-auto border-4 border-white shadow">
+                <div>
+                    <h3 class="font-display font-black text-base text-slate-900">Rate your ${escHtml(target.role)}</h3>
+                    <p class="text-xs text-slate-500">${escHtml(target.name || '')}</p>
+                </div>
+                <div id="reviewStarsRow" class="flex justify-center gap-2 text-2xl"></div>
+                <textarea id="reviewText" rows="2" maxlength="300" placeholder="Say something (optional)" class="w-full rounded-xl py-2 px-3 text-sm focus:outline-none"></textarea>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="closeReview()" class="py-2.5 rounded-[16px] text-xs font-bold cursor-pointer" style="background:#eef2f6;color:#0f172a !important;">Later</button>
+                    <button type="button" onclick="submitReview()" class="py-2.5 rounded-[16px] text-xs font-black cursor-pointer" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;">Submit</button>
+                </div>
+            </div>`;
+            m.style.display = 'flex';
+            renderReviewStars();
+        }
+
+        function renderReviewStars() {
+            const row = document.getElementById('reviewStarsRow');
+            if (!row) return;
+            row.innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" onclick="reviewStars=${n};renderReviewStars()" class="cursor-pointer transition active:scale-90">
+                <i class="${n <= reviewStars ? 'fas' : 'far'} fa-star" style="color:#f59e0b !important;"></i></button>`).join('');
+        }
+
+        function closeReview() {
+            const m = document.getElementById('reviewModal');
+            if (m) m.style.display = 'none';
+            reviewTarget = null;
+        }
+
+        async function submitReview() {
+            const t = reviewTarget;
+            if (!t || !currentUser) return;
+            try {
+                const res = await fetch('/api/reviews', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        reviewer_id: currentUser.id, target_id: t.id || null, target_phone: t.phone || null,
+                        rating: reviewStars, text: (document.getElementById('reviewText') || {}).value || '', trip_ref: t.trip_ref || ''
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not submit review');
+                showToast('Thanks for your review!', 'fa-star');
+                closeReview();
+            } catch (e) {
+                showToast(e.message || 'Could not submit review', 'fa-exclamation-circle');
+                closeReview();
+            }
+        }
+
+        // Profile shortcuts from the Active screens
+        function openActiveCaptainProfile() {
+            const r = lastTrackedRideObj;
+            const b = r && r.accepted_bid;
+            if (!b) return;
+            openProfile(b.captain_id ? { id: b.captain_id } : { phone: b.phone });
+        }
+
+        function openSelectedPassengerProfile() {
+            const sel = getSelectedCaptainItem();
+            if (!sel) return;
+            openProfile(sel.passenger_id ? { id: sel.passenger_id } : { phone: sel.passenger_phone });
+        }
+
         // Passenger route card UI state (kept across live re-renders)
         const bookSeatChoice = {};   // tripId -> seats chosen for Accept / Counter-Bid
         const counterDraft = {};     // tripId -> counter-bid amount being typed
@@ -5649,7 +6052,7 @@
                         <!-- Captain profile card (same style as Active Ride) with price on the right -->
                         <div class="p-2.5 rounded-2xl flex ${acceptHtml ? "flex-col sm:flex-row sm:items-center" : "items-center"} justify-between gap-2 sm:gap-3"
                             style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
-                            <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="openProfile({ phone: '${escHtml(t.phone || '')}' })" title="View Captain profile">
                                 <img src="${escHtml(t.captain_avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80')}"
                                     class="w-10 h-10 rounded-xl object-cover shrink-0 border-2 border-white shadow">
                                 <div class="min-w-0">
@@ -6691,6 +7094,10 @@
                     } else if (nextStatus === 'COMPLETED' && !captainHasOtherActivePassengers(bookingId)) {
                         stopCaptainGPSWatch();
                     }
+                    if (nextStatus === 'COMPLETED') {
+                        const db = (captainTripsState[tripId] && (captainTripsState[tripId].bookings || []).find(x => x.id === bookingId)) || null;
+                        if (db) promptReview({ id: db.passenger_id, phone: db.passenger_phone, name: db.passenger_name, avatar: db.passenger_avatar, role: 'Passenger', trip_ref: tripId });
+                    }
                     // Last passenger dropped off → route finished, leaves Active Routes
                     const doneTrip = captainTripsState[tripId];
                     if (nextStatus === 'COMPLETED' && isTripFinished(doneTrip) && !doneTrip._doneToastShown) {
@@ -6781,7 +7188,7 @@
                     </div>`;
                 const profileLeft = `
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <img src="${escHtml(pAvatar)}" class="w-10 h-10 rounded-xl object-cover shrink-0 border-2 border-white shadow">
+                                <img src="${escHtml(pAvatar)}" onclick="openProfile({ id: '${escHtml(r.passenger_id || '')}', phone: '${escHtml(r.passenger_phone || '')}' })" title="View passenger profile" class="w-10 h-10 rounded-xl object-cover shrink-0 border-2 border-white shadow cursor-pointer">
                                 <div class="min-w-0">
                                     <h5 class="font-display font-bold text-xs sm:text-sm truncate" style="color:#0f172a !important;">${escHtml(r.passenger_name || 'Passenger')}</h5>
                                     <p class="text-[10px] truncate" style="color:#475569 !important;">Passenger • ${seatShort}</p>

@@ -20,12 +20,14 @@ from fastapi.staticfiles import StaticFiles
 from backend.models import (
     CreateRideRequest, CreateCaptainTripRequest, SignupRequest, LoginRequest, LoginCheckRequest,
     CreateBidRequest, AcceptBidRequest, UpdateRideStatusRequest, SendOtpRequest, VerifyOtpRequest,
-    AdminLoginRequest, SwitchRoleRequest, CreateTripBookingRequest, ExtraSeatsRequest, CancelSeatsRequest
+    AdminLoginRequest, SwitchRoleRequest, CreateTripBookingRequest, ExtraSeatsRequest, CancelSeatsRequest,
+    ProfileUpdateRequest, CreateReviewRequest
 )
 from backend.database import (
     hash_password, verify_password, create_user_in_db, update_user_in_db,
     get_user_by_identifier, get_user_by_id, get_user_by_phone, log_audit_event,
-    db_fetch_all, db_execute, save_chat_message, load_chat_messages
+    db_fetch_all, db_execute, save_chat_message, load_chat_messages,
+    save_review, review_exists, get_reviews_for, get_review_summary
 )
 from backend.store import store, safe_created_at, PAKISTAN_CITIES
 from backend.manager import manager
@@ -109,6 +111,180 @@ async def upload_document(file: UploadFile = File(...)):
 
     url, filename = upload_file_to_storage(file_bytes, file.filename or "doc.jpg", folder="documents")
     return {"status": "success", "url": url, "filename": filename}
+
+# --- USER PROFILES & REVIEWS ---
+
+def _digits(s) -> str:
+    return "".join(ch for ch in str(s or "") if ch.isdigit())
+
+def _profile_extra(user: dict) -> dict:
+    try:
+        return json.loads(user.get("profile_json") or "{}") or {}
+    except Exception:
+        return {}
+
+def _user_trip_stats(user: dict) -> dict:
+    """Completed trips as passenger and as Captain, plus passenger cancellation rate (from live store)."""
+    uid = str(user.get("id") or "")
+    phone = _digits(user.get("phone"))
+    name = (user.get("name") or "").strip().lower()
+    as_passenger = as_captain = booked = cancelled = 0
+    for t in store.captain_trips.values():
+        is_my_route = (phone and _digits(t.get("phone")) == phone) or (name and (t.get("captain_name") or "").strip().lower() == name)
+        for b in t.get("bookings", []):
+            mine = (uid and str(b.get("passenger_id") or "") == uid) or (phone and _digits(b.get("passenger_phone")) == phone)
+            if mine:
+                if b.get("status") in ("ACCEPTED", "EN_ROUTE", "ARRIVED_PICKUP", "TRIP_STARTED", "COMPLETED", "CANCELLED"):
+                    booked += 1
+                if b.get("status") == "CANCELLED":
+                    cancelled += 1
+                if b.get("status") == "COMPLETED":
+                    as_passenger += 1
+            if is_my_route and b.get("status") == "COMPLETED":
+                as_captain += 1
+    for r in store.rides.values():
+        if r.get("status") != "COMPLETED":
+            continue
+        if (uid and str(r.get("passenger_id") or "") == uid) or (phone and _digits(r.get("passenger_phone")) == phone):
+            as_passenger += 1
+        ab = r.get("accepted_bid") or {}
+        if (phone and _digits(ab.get("phone")) == phone) or (name and (ab.get("captain_name") or "").strip().lower() == name):
+            as_captain += 1
+    rate = round(100 * cancelled / booked) if booked else 0
+    return {"trips_as_passenger": as_passenger, "trips_as_captain": as_captain, "cancellation_rate": rate}
+
+def _public_profile(user: dict) -> dict:
+    """Safe public view: no password, email, CNIC or documents. Phone shown masked."""
+    extra = _profile_extra(user)
+    summary = get_review_summary(user["id"])
+    phone = str(user.get("phone") or "")
+    masked = (phone[:4] + "•••••" + phone[-3:]) if len(phone) > 7 else ""
+    return {
+        "id": user["id"],
+        "name": user.get("name"),
+        "role": user.get("role"),
+        "city": user.get("city"),
+        "avatar": user.get("avatar"),
+        "phone_masked": masked,
+        "phone_verified": bool(user.get("phone_verified")),
+        "email_verified": bool(user.get("email_verified")),
+        "member_since": user.get("created_at"),
+        "vehicle": user.get("vehicle"),
+        "plate_number": user.get("plate_number"),
+        "car_image": user.get("car_image"),
+        "rating": summary["avg"] if summary["avg"] is not None else user.get("rating", 5.0),
+        "reviews_count": summary["count"],
+        "stats": _user_trip_stats(user),
+        "cover": extra.get("cover"),
+        "bio": extra.get("bio", ""),
+        "languages": extra.get("languages", []),
+        "vehicle_photos": extra.get("vehicle_photos", []),
+        "prefs": extra.get("prefs", {}),
+        "routes": extra.get("routes", []),
+        "reviews": get_reviews_for(user["id"])
+    }
+
+@app.post("/api/upload/profile-image")
+async def upload_profile_image(file: UploadFile = File(...)):
+    """Upload a profile photo, cover photo or vehicle gallery photo."""
+    ext = Path(file.filename or "photo.jpg").suffix.lower()
+    if ext not in ALLOWED_IMAGE_EXTS:
+        raise HTTPException(status_code=400, detail="Invalid image format. Allowed: JPG, PNG, WEBP")
+    file_bytes = await file.read()
+    if len(file_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large (Max 10MB)")
+    url, filename = upload_file_to_storage(file_bytes, file.filename or "photo.jpg", folder="profiles")
+    return {"status": "success", "url": url, "filename": filename}
+
+@app.get("/api/profile/by-phone/{phone}")
+def get_profile_by_phone(phone: str):
+    user = get_user_by_phone(phone)
+    if not user:
+        # Try matching on digits only (phones stored with different formatting)
+        d = _digits(phone)
+        rows = db_fetch_all("SELECT * FROM users")
+        user = next((u for u in rows if d and _digits(u.get("phone")) == d), None)
+    if not user:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return {"status": "success", "profile": _public_profile(user)}
+
+@app.get("/api/profile/{user_id}")
+def get_profile(user_id: str):
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return {"status": "success", "profile": _public_profile(user)}
+
+@app.post("/api/profile/update")
+def update_profile(req: ProfileUpdateRequest):
+    user = get_user_by_id(req.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    updates = {}
+    if req.name and req.name.strip():
+        updates["name"] = req.name.strip()[:60]
+    if req.city and req.city.strip():
+        updates["city"] = req.city.strip()[:40]
+    if req.avatar is not None:
+        updates["avatar"] = req.avatar.strip()[:500]
+    if req.vehicle and req.vehicle.strip():
+        updates["vehicle"] = req.vehicle.strip()[:80]
+    if req.plate_number and req.plate_number.strip():
+        updates["plate_number"] = req.plate_number.strip()[:20]
+    if req.profile is not None:
+        p = req.profile or {}
+        extra = _profile_extra(user)
+        if "cover" in p:
+            extra["cover"] = str(p.get("cover") or "")[:500]
+        if "bio" in p:
+            extra["bio"] = str(p.get("bio") or "")[:300]
+        if "languages" in p:
+            extra["languages"] = [str(x)[:20] for x in (p.get("languages") or [])][:6]
+        if "vehicle_photos" in p:
+            extra["vehicle_photos"] = [str(x)[:500] for x in (p.get("vehicle_photos") or [])][:5]
+        if "prefs" in p:
+            allowed = ("no_smoking", "ac", "music", "luggage", "ladies_only", "pets")
+            extra["prefs"] = {k: bool(v) for k, v in (p.get("prefs") or {}).items() if k in allowed}
+        if "routes" in p:
+            extra["routes"] = [str(x)[:60] for x in (p.get("routes") or [])][:5]
+        updates["profile_json"] = json.dumps(extra)
+    updated = update_user_in_db(req.user_id, updates)
+    safe = {k: v for k, v in (updated or {}).items() if k != "password_hash"}
+    return {"status": "success", "user": safe, "profile": _public_profile(updated)}
+
+@app.post("/api/reviews")
+def create_review(req: CreateReviewRequest):
+    reviewer = get_user_by_id(req.reviewer_id)
+    if not reviewer:
+        raise HTTPException(status_code=404, detail="Reviewer not found")
+    target = get_user_by_id(req.target_id) if req.target_id else None
+    if not target and req.target_phone:
+        target = get_user_by_phone(req.target_phone)
+        if not target:
+            d = _digits(req.target_phone)
+            target = next((u for u in db_fetch_all("SELECT * FROM users") if d and _digits(u.get("phone")) == d), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="User to review not found")
+    if target["id"] == reviewer["id"]:
+        raise HTTPException(status_code=400, detail="You can't review yourself")
+    rating = max(1, min(5, int(req.rating or 0)))
+    trip_ref = (req.trip_ref or "")[:80]
+    if trip_ref and review_exists(reviewer["id"], target["id"], trip_ref):
+        raise HTTPException(status_code=400, detail="You already reviewed this trip")
+    review = {
+        "id": f"REV-{uuid.uuid4().hex[:12]}",
+        "reviewer_id": reviewer["id"],
+        "reviewer_name": reviewer.get("name"),
+        "reviewer_avatar": reviewer.get("avatar"),
+        "reviewer_role": reviewer.get("role"),
+        "target_id": target["id"],
+        "rating": rating,
+        "text": (req.text or "").strip()[:300],
+        "trip_ref": trip_ref,
+        "created_at": time.time()
+    }
+    save_review(review)
+    return {"status": "success", "review": review, "summary": get_review_summary(target["id"])}
 
 # --- OTP VERIFICATION API ENDPOINTS ---
 
