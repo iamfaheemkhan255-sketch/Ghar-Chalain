@@ -6192,11 +6192,11 @@
         function officeShell(role, tab) {
             if (role === 'CAPTAIN') {
                 if (tab === 'POST') return officeCaptainPostShell();
-                if (tab === 'REQUESTS') return officeListCard('Commute Requests', 'fa-users-viewfinder', 'Passengers looking for a monthly office ride — accept their offer or counter-bid', 'officeReqGrid', 'officeReqCount');
+                if (tab === 'REQUESTS') return officeListCard('Commute Requests', 'fa-users-viewfinder', 'Passengers looking for a monthly office ride — accept their offer or counter-bid', 'officeReqGrid', 'officeReqCount', 'REQUESTS');
                 return '<div id="officeLineBox"></div>';   // Route Line view
             }
             if (tab === 'POST') return officePassengerPostShell();
-            if (tab === 'ROUTES') return officeListCard('Captain Office Routes', 'fa-car-side', 'Scheduled monthly office routes — accept the price or counter-bid', 'officeRouteGrid', 'officeRouteCount', true);
+            if (tab === 'ROUTES') return officeListCard('Captain Office Routes', 'fa-car-side', 'Scheduled monthly office routes — accept the price or counter-bid', 'officeRouteGrid', 'officeRouteCount', 'ROUTES');
             return '<div id="officePassBox"></div>';   // Boarding Pass view
         }
 
@@ -6208,10 +6208,7 @@
                         <p class="text-xs text-slate-400">${sub}</p></div>
                     <span id="${countId}" class="text-xs px-3 py-1 rounded-full font-mono font-bold self-start sm:self-auto" style="${OFFICE_PILL}">0</span>
                 </div>
-                ${withFilter ? `<div class="flex flex-col sm:flex-row gap-2">
-                    ${officeCityOptions('offFilterCity', 'onchange="officeRenderLists()"').replace('<select', '<select style="max-width:12rem;"')}
-                    <input id="offFilterText" oninput="officeRenderLists()" class="${officeInput()}" placeholder="Search area or office (e.g. Johar Town, Gulberg, Arfa Tower)">
-                </div>` : ''}
+                ${withFilter ? officeSearchBarHtml(withFilter) : ''}
                 <div id="${gridId}" class="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[200px]"></div>
             </div>`;
         }
@@ -6480,9 +6477,22 @@
             if (role === 'CAPTAIN' && tab === 'REQUESTS') {
                 const grid = document.getElementById('officeReqGrid');
                 if (!grid) return;
-                const list = officeRequests.slice();   // same as Intercity: an account in Captain mode can bid on any request
+                // From / To / time search over passenger requests (an account in Captain mode can bid on any request)
+                const f = officeSearchValues('REQUESTS');
+                const bestFit = q => myRoutes.map(r => scoreOfficeRoute(r, { city: q.city, home: q.home, office: q.office, morning: q.morning_time, evening: q.evening_time, days: q.days }).score).sort((a, b) => b - a)[0] || 0;
+                const minPrice = myRoutes.length ? Math.min(...myRoutes.map(r => r.monthly_price)) : 0;
+                let list = officeRequests.filter(q => (!f.city || q.city === f.city)
+                    && (!f.from || officeAreaMatch(q.home, f.from, q.city))
+                    && (!f.to || officeAreaMatch(q.office, f.to, q.city))
+                    && officeTimeOk(q.morning_time, f.time)
+                    && (!f.chips.has('FITS') || bestFit(q) >= 40)
+                    && (!f.chips.has('ONE') || (q.seats || 1) === 1)
+                    && (!f.chips.has('BUDGET') || !minPrice || (q.offer || 0) >= minPrice * (q.seats || 1)));
+                if (f.sort === 'OFFER') list.sort((a, b) => (b.offer || 0) - (a.offer || 0));
+                else if (f.sort === 'EARLY') list.sort((a, b) => (officeMinutes(a.morning_time) || 0) - (officeMinutes(b.morning_time) || 0));
+                else list.sort((a, b) => bestFit(b) - bestFit(a));
                 setCount('officeReqCount', list.length, 'Request');
-                if (!list.length) { grid.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 col-span-full">No passenger commute requests right now.</p>`; return; }
+                if (!list.length) { grid.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 col-span-full">${officeRequests.length ? 'No requests match your search — try another area or clear filters.' : 'No passenger commute requests right now.'}</p>`; return; }
                 grid.innerHTML = list.map(q => {
                     const myBid = (q.bids || []).find(b => b.captain_id === uid);
                     const best = myRoutes.map(r => Object.assign({ r }, scoreOfficeRoute(r, { city: q.city, home: q.home, office: q.office, morning: q.morning_time, evening: q.evening_time, days: q.days }))).sort((a, b) => b.score - a.score)[0];
@@ -6547,17 +6557,31 @@
             if (role === 'PASSENGER' && tab === 'ROUTES') {
                 const grid = document.getElementById('officeRouteGrid');
                 if (!grid) return;
-                const city = (document.getElementById('offFilterCity') || {}).value || '';
-                const q = ((document.getElementById('offFilterText') || {}).value || '').trim().toLowerCase();
+                // From / To / time search (falls back to my commute request when the search is empty)
+                const f = officeSearchValues('ROUTES');
                 const myReq = officeRequests.find(x => x.passenger_id === uid);
-                const need = myReq ? { city: myReq.city, home: myReq.home, office: myReq.office, morning: myReq.morning_time, evening: myReq.evening_time, days: myReq.days }
-                    : { home: q, office: '', days: [] };
-                let list = officeRoutes.filter(r => (!city || r.city === city) && (!q || [r.title, ...r.stops].join(' ').toLowerCase().includes(q)));
-                let scored = list.map(r => Object.assign({ r }, scoreOfficeRoute(r, need)));
-                if (myReq || q) scored.sort((a, b) => b.score - a.score);
+                const useReq = !f.from && !f.to && myReq;
+                const q = f.from || f.to || (useReq ? 'x' : '');   // truthy when results are ranked
+                const need = useReq ? { city: myReq.city, home: myReq.home, office: myReq.office, morning: myReq.morning_time, evening: myReq.evening_time, days: myReq.days }
+                    : { city: f.city, home: f.from, office: f.to, morning: f.time, days: [] };
+                let list = officeRoutes.filter(r => (!f.city || r.city === f.city)
+                    && (!f.chips.has('LADIES') || r.gender === 'LADIES')
+                    && (!f.chips.has('SEATS') || r.seats_left > 0)
+                    && (!f.chips.has('SAT') || r.days.includes('Sat'))
+                    && officeTimeOk(r.morning_time, f.time));
+                let scored = list.map(r => {
+                    const sc = scoreOfficeRoute(r, need);
+                    const drop = officeDropStop(r, Object.assign({}, need, { pickupIdx: sc.pickup ? r.stops.indexOf(sc.pickup) : -1 }));
+                    return Object.assign({ r, drop }, sc);
+                });
+                if (f.from) scored = scored.filter(x => x.pickup);                       // must pass near "From"
+                if (f.to) scored = scored.filter(x => x.drop || officeTextMatch(x.r.title, f.to));   // and reach "To"
+                if (f.sort === 'CHEAP') scored.sort((a, b) => a.r.monthly_price - b.r.monthly_price);
+                else if (f.sort === 'EARLY') scored.sort((a, b) => (officeMinutes(a.r.morning_time) || 0) - (officeMinutes(b.r.morning_time) || 0));
+                else if (q) scored.sort((a, b) => b.score - a.score);
                 setCount('officeRouteCount', scored.length, 'Route');
-                if (!scored.length) { grid.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 col-span-full">No office routes match yet. Post a commute request in "Post Commute & Bids" and Captains will bid.</p>`; return; }
-                grid.innerHTML = scored.map(({ r, score, pickup }) => {
+                if (!scored.length) { grid.innerHTML = officeNoRoutesHtml(f); return; }
+                grid.innerHTML = scored.map(({ r, score, pickup, drop }) => {
                     const mySub = uid && r.subscriptions.find(s => s.passenger_id === uid);
                     const own = false;   // Passenger mode can book any route, incl. your own (same as Intercity)
                     const maxSeats = Math.max(1, Math.min(r.seats_left, 4));
@@ -6581,7 +6605,7 @@
                                 ${officeSeatBar(r)}
                             </div>
                             ${officeMiniLine(r, pickup)}
-                            ${pickup ? `<p class="text-[10px] font-bold" style="color:#047857 !important;"><i class="fas fa-check mr-1"></i>Picks you up at ${escHtml(pickup)}</p>` : ''}
+                            ${pickup || drop ? `<p class="text-[10px] font-bold" style="color:#047857 !important;"><i class="fas fa-check mr-1"></i>${pickup ? `Picks you up at ${escHtml(pickup)}` : ''}${pickup && drop ? ' • ' : ''}${drop ? `drops at ${escHtml(drop)}` : ''}</p>` : ''}
                             ${officeTimeChips(r)}
                             ${officeProfileBox(r.captain_name || 'Captain', r.captain_avatar, `★ Verified Captain • ${escHtml(r.city || '')}`,
                                 `${escHtml(r.vehicle || 'Vehicle')}${accept ? ` • <span class="font-black" style="color:#0f766e !important;">${pkr(r.monthly_price)}</span><span class="font-mono" style="color:#64748b !important;"> / seat / month</span>` : ''}`,
@@ -7772,6 +7796,101 @@
             const a = officeGeoCache[`${nameA}|${cityA}`.toLowerCase()];
             const b = officeGeoCache[`${nameB}|${cityB}`.toLowerCase()];
             return !!(a && b && haversineKm(a.lat, a.lng, b.lat, b.lng) <= (km || 2));
+        }
+
+        // ================= OFFICE SEARCH: From / To / time + sort + filters (Passenger routes & Captain requests) =================
+        const officeSearchSort = { ROUTES: 'BEST', REQUESTS: 'BEST' };
+        const officeSearchChips = { ROUTES: new Set(), REQUESTS: new Set() };
+        let officeSearchTimer = null;
+        const OFFICE_TIME_WINDOWS = [['', 'Any time'], ['06:00', '~6 AM'], ['07:00', '~7 AM'], ['08:00', '~8 AM'], ['09:00', '~9 AM'], ['10:00', '~10 AM'], ['11:00', '~11 AM']];
+
+        function officeSearchBarHtml(kind) {
+            const fromPh = kind === 'ROUTES' ? 'From — your area (e.g. Johar Town)' : 'From — passenger area';
+            const toPh = kind === 'ROUTES' ? 'To — your office (e.g. Gulberg)' : 'To — passenger office';
+            const ac = 'data-place-ac autocomplete="off" data-city-from="offFilterCity" data-place-after="officeSearchChanged" oninput="placeAcInput(this); officeSearchChanged()" onkeydown="placeAcKey(event)"';
+            return `<div class="space-y-2">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <div class="sm:col-span-2">${officeCityOptions('offFilterCity', 'onchange="officeRenderLists()"')}</div>
+                    <div class="sm:col-span-4 relative"><i class="fas fa-location-dot absolute left-3 top-1/2 -translate-y-1/2 text-[11px]" style="color:#10b981 !important;"></i>
+                        <input id="offSearchFrom" ${ac} class="${officeInput()} pl-8" maxlength="80" placeholder="${fromPh}"></div>
+                    <div class="sm:col-span-1 flex justify-center"><button type="button" onclick="officeSwapFromTo()" title="Swap From and To" class="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer" style="${OFFICE_PILL}"><i class="fas fa-right-left sm:rotate-0 rotate-90" style="color:#0f766e !important;"></i></button></div>
+                    <div class="sm:col-span-3 relative"><i class="fas fa-building absolute left-3 top-1/2 -translate-y-1/2 text-[11px]" style="color:#e11d48 !important;"></i>
+                        <input id="offSearchTo" ${ac} class="${officeInput()} pl-8" maxlength="80" placeholder="${toPh}"></div>
+                    <div class="sm:col-span-2"><select id="offSearchTime" onchange="officeRenderLists()" class="${officeInput()}">${OFFICE_TIME_WINDOWS.map(([v, l]) => `<option value="${v}">${v ? '☀ ' : ''}${l}</option>`).join('')}</select></div>
+                </div>
+                <div id="officeSearchPills-${kind}" class="flex flex-wrap items-center gap-1.5">${officeSearchPillsHtml(kind)}</div>
+            </div>`;
+        }
+
+        function officeSearchPillsHtml(kind) {
+            const sorts = kind === 'ROUTES' ? [['BEST', 'Best match'], ['CHEAP', 'Cheapest'], ['EARLY', 'Earliest']]
+                : [['BEST', 'Best match'], ['OFFER', 'Highest offer'], ['EARLY', 'Earliest']];
+            const chips = kind === 'ROUTES' ? [['LADIES', 'fa-person-dress', 'Ladies only'], ['SEATS', 'fa-chair', 'Has seats'], ['SAT', 'fa-calendar-plus', 'Includes Saturday']]
+                : [['FITS', 'fa-route', 'Fits my routes'], ['ONE', 'fa-user', '1 seat'], ['BUDGET', 'fa-sack-dollar', 'Offer ≥ my price']];
+            const s = officeSearchSort[kind], set = officeSearchChips[kind];
+            return `<span class="text-[10px] font-bold text-slate-500 mr-0.5">Sort:</span>
+                ${sorts.map(([k, l]) => `<button type="button" onclick="officeSetSort('${kind}','${k}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer" style="${s === k ? OFFICE_BTN : OFFICE_PILL}">${l}</button>`).join('')}
+                <span class="w-px h-4 mx-1" style="background:#cbd5e1;"></span>
+                ${chips.map(([k, ic, l]) => `<button type="button" onclick="officeToggleChip('${kind}','${k}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer" style="${set.has(k) ? 'background:#fef3c7;color:#92400e !important;border:1px solid #fde68a;' : OFFICE_PILL}"><i class="fas ${ic} mr-1"></i>${l}</button>`).join('')}
+                ${(document.getElementById('offSearchFrom') || {}).value || (document.getElementById('offSearchTo') || {}).value || set.size ? `<button type="button" onclick="officeClearSearch('${kind}')" class="text-[11px] font-bold ml-1 cursor-pointer" style="color:#be123c !important;">Clear</button>` : ''}`;
+        }
+
+        function officeSearchChanged() {
+            clearTimeout(officeSearchTimer);
+            officeSearchTimer = setTimeout(() => officeRenderLists(), 250);
+        }
+        function officeSetSort(kind, s) { officeSearchSort[kind] = s; officeRenderLists(); }
+        function officeToggleChip(kind, c) { const set = officeSearchChips[kind]; set.has(c) ? set.delete(c) : set.add(c); officeRenderLists(); }
+        function officeSwapFromTo() {
+            const a = document.getElementById('offSearchFrom'), b = document.getElementById('offSearchTo');
+            if (!a || !b) return;
+            [a.value, b.value] = [b.value, a.value];
+            officeRenderLists();
+        }
+        function officeClearSearch(kind) {
+            ['offSearchFrom', 'offSearchTo'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            const t = document.getElementById('offSearchTime'); if (t) t.value = '';
+            officeSearchChips[kind].clear(); officeSearchSort[kind] = 'BEST';
+            officeRenderLists();
+        }
+        function officeSearchValues(kind) {
+            const v = id => ((document.getElementById(id) || {}).value || '').trim();
+            const pills = document.getElementById(`officeSearchPills-${kind}`);
+            if (pills) pills.innerHTML = officeSearchPillsHtml(kind);
+            return { city: v('offFilterCity'), from: v('offSearchFrom'), to: v('offSearchTo'), time: v('offSearchTime'),
+                sort: officeSearchSort[kind], chips: officeSearchChips[kind] };
+        }
+        function officeTimeOk(t, want, mins) {
+            if (!want) return true;
+            const a = officeMinutes(t), b = officeMinutes(want);
+            return a == null || b == null || Math.abs(a - b) <= (mins || 75);
+        }
+        // Stop where this route drops you (office side), after your pickup
+        function officeDropStop(r, need) {
+            if (!need.office) return null;
+            const startIdx = need.pickupIdx != null ? need.pickupIdx : -1;
+            return r.stops.slice(startIdx + 1).find(s => officeTextMatch(s, need.office) || officePlaceNear(s, r.city, need.office, need.city || r.city, 2)) || null;
+        }
+        function officeAreaMatch(a, b, city) { return !!(a && b) && (officeTextMatch(a, b) || officePlaceNear(a, city, b, city, 2)); }
+
+        function officeNoRoutesHtml(f) {
+            return `<div class="col-span-full p-6 rounded-2xl text-center space-y-2" style="background:#eef2f6;">
+                <i class="fas fa-route text-2xl" style="color:#0f766e !important;"></i>
+                <p class="text-sm font-bold text-slate-700">No office routes match${f.from || f.to ? ` ${f.from ? 'from ' + escHtml(f.from) : ''}${f.to ? ' to ' + escHtml(f.to) : ''}` : ''} yet</p>
+                <p class="text-xs text-slate-500">Post it as a commute request — Captains driving your way will send you offers.</p>
+                <button onclick="officePrefillRequest()" class="px-4 py-2 rounded-xl text-xs font-black cursor-pointer" style="${OFFICE_BTN}"><i class="fas fa-paper-plane mr-1" style="color:#fff !important;"></i>Post this as a commute request</button>
+            </div>`;
+        }
+        function officePrefillRequest() {
+            const f = officeSearchValues('ROUTES');
+            switchOfficeTab('POST');
+            setTimeout(() => {
+                const set = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
+                set('offFindCity', f.city); set('offFindHome', f.from); set('offFindOffice', f.to); set('offFindMorning', f.time);
+                const first = document.getElementById(f.from ? 'offFindOffer' : 'offFindHome');
+                if (first) first.focus();
+                showToast('Filled in from your search — set your monthly offer and tap Broadcast', 'fa-paper-plane');
+            }, 60);
         }
 
         // Profile shortcuts from the Active screens
