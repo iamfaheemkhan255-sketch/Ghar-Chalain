@@ -6224,7 +6224,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <div><label class="${lbl}"><i class="fas fa-city text-amber-500 text-[10px] mr-1"></i> City</label>${officeCityOptions('offCity')}</div>
                         <div class="sm:col-span-2"><label class="${lbl}"><i class="fas fa-location-dot text-rose-500 text-[10px] mr-1"></i> Stops in order <span class="font-normal text-slate-400">(first pickup → office)</span></label>
-                            <div class="flex gap-2"><input id="offStopInput" class="${officeInput()}" maxlength="60" placeholder="e.g. Thokar, Johar Town…" onkeydown="if(event.key==='Enter'){event.preventDefault();addOfficeStop();}">
+                            <div class="flex gap-2"><input id="offStopInput" data-place-ac autocomplete="off" oninput="placeAcInput(this)" data-city-from="offCity" data-place-after="addOfficeStop" class="${officeInput()}" maxlength="80" placeholder="Type a stop, e.g. Thokar Niaz Baig…" onkeydown="placeAcKey(event); if(!event.defaultPrevented && event.key==='Enter'){event.preventDefault();addOfficeStop();}">
                                 <button type="button" onclick="addOfficeStop()" class="px-4 rounded-xl text-xs font-black shrink-0 cursor-pointer" style="${OFFICE_BTN}">Add</button></div></div>
                     </div>
                     <div id="offStopsList" class="flex flex-wrap gap-1.5 min-h-[22px] -mt-1"></div>
@@ -6318,8 +6318,8 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <div><label class="${lbl}"><i class="fas fa-city text-amber-500 text-[10px] mr-1"></i> City</label>${officeCityOptions('offFindCity')}</div>
-                        <div><label class="${lbl}"><i class="fas fa-house text-emerald-500 text-[10px] mr-1"></i> Home area</label><input id="offFindHome" class="${officeInput()}" maxlength="60" placeholder="e.g. Johar Town"></div>
-                        <div><label class="${lbl}"><i class="fas fa-building text-rose-500 text-[10px] mr-1"></i> Office area</label><input id="offFindOffice" class="${officeInput()}" maxlength="60" placeholder="e.g. Gulberg"></div>
+                        <div><label class="${lbl}"><i class="fas fa-house text-emerald-500 text-[10px] mr-1"></i> Home area</label><input id="offFindHome" data-place-ac autocomplete="off" oninput="placeAcInput(this)" onkeydown="placeAcKey(event)" data-city-from="offFindCity" class="${officeInput()}" maxlength="80" placeholder="Type your area, e.g. Johar Town"></div>
+                        <div><label class="${lbl}"><i class="fas fa-building text-rose-500 text-[10px] mr-1"></i> Office area</label><input id="offFindOffice" data-place-ac autocomplete="off" oninput="placeAcInput(this)" onkeydown="placeAcKey(event)" data-city-from="offFindCity" class="${officeInput()}" maxlength="80" placeholder="Type office area, e.g. Gulberg"></div>
                     </div>
                     <div class="grid grid-cols-3 gap-2.5">
                         <div><label class="${lbl}"><i class="fas fa-sun text-amber-500 text-[10px] mr-1"></i> Morning</label><input id="offFindMorning" type="time" value="08:00" class="${officeInput()}"></div>
@@ -6383,10 +6383,12 @@
         function scoreOfficeRoute(r, need) {
             const pickups = r.stops.slice(0, -1);
             let score = 0, pickup = null;
-            if (need.home) { pickup = pickups.find(s => officeTextMatch(s, need.home)) || null; if (pickup) score += 40; }
+            const nc = need.city || r.city;
+            // Name match OR real distance (picked suggestions carry coordinates): home within 2 km of a pickup stop
+            if (need.home) { pickup = pickups.find(s => officeTextMatch(s, need.home) || officePlaceNear(s, r.city, need.home, nc, 2)) || null; if (pickup) score += 40; }
             if (need.office) {
                 const idx = pickup ? r.stops.indexOf(pickup) : -1;
-                if (r.stops.slice(idx + 1).some(s => officeTextMatch(s, need.office)) || officeTextMatch(r.title, need.office)) score += 30;
+                if (r.stops.slice(idx + 1).some(s => officeTextMatch(s, need.office) || officePlaceNear(s, r.city, need.office, nc, 2)) || officeTextMatch(r.title, need.office)) score += 30;
             }
             const nm = officeMinutes(need.morning), rm = officeMinutes(r.morning_time);
             if (nm != null && rm != null) { const d = Math.abs(nm - rm); score += d <= 30 ? 15 : d <= 60 ? 8 : 0; }
@@ -6477,7 +6479,7 @@
                 if (!list.length) { grid.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 col-span-full">No passenger commute requests right now.</p>`; return; }
                 grid.innerHTML = list.map(q => {
                     const myBid = (q.bids || []).find(b => b.captain_id === uid);
-                    const best = myRoutes.map(r => Object.assign({ r }, scoreOfficeRoute(r, { home: q.home, office: q.office, morning: q.morning_time, evening: q.evening_time, days: q.days }))).sort((a, b) => b.score - a.score)[0];
+                    const best = myRoutes.map(r => Object.assign({ r }, scoreOfficeRoute(r, { city: q.city, home: q.home, office: q.office, morning: q.morning_time, evening: q.evening_time, days: q.days }))).sort((a, b) => b.score - a.score)[0];
                     const offer = q.offer || 0;
                     const right = myBid ? '' : (myRoutes.length
                         ? `<button onclick="openOfficeBid('${q.id}', ${offer})" class="w-full sm:w-auto py-2.5 px-4 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer whitespace-nowrap shadow-md shrink-0" style="${OFFICE_BTN}"><i class="fas fa-check mr-1" style="color:#fff !important;"></i>Accept • ${pkr(offer)}</button>`
@@ -6542,7 +6544,7 @@
                 const city = (document.getElementById('offFilterCity') || {}).value || '';
                 const q = ((document.getElementById('offFilterText') || {}).value || '').trim().toLowerCase();
                 const myReq = officeRequests.find(x => x.passenger_id === uid);
-                const need = myReq ? { home: myReq.home, office: myReq.office, morning: myReq.morning_time, evening: myReq.evening_time, days: myReq.days }
+                const need = myReq ? { city: myReq.city, home: myReq.home, office: myReq.office, morning: myReq.morning_time, evening: myReq.evening_time, days: myReq.days }
                     : { home: q, office: '', days: [] };
                 let list = officeRoutes.filter(r => (!city || r.city === city) && (!q || [r.title, ...r.stops].join(' ').toLowerCase().includes(q)));
                 let scored = list.map(r => Object.assign({ r }, scoreOfficeRoute(r, need)));
@@ -6602,7 +6604,7 @@
             if (!r) return;
             const seats = Math.min(officeSeatChoice[routeId] || 1, Math.max(1, r.seats_left));
             const myReq = officeRequests.find(x => x.passenger_id === currentUser.id);
-            const pickup = (myReq && scoreOfficeRoute(r, { home: myReq.home }).pickup) || r.stops[0];
+            const pickup = (myReq && scoreOfficeRoute(r, { city: myReq.city, home: myReq.home }).pickup) || r.stops[0];
             const amount = instant ? r.monthly_price * seats : parseInt((document.getElementById(`offCounter-${routeId}`) || {}).value) || 0;
             if (!instant && amount <= 0) { showToast('Enter your monthly counter-bid', 'fa-info-circle'); return; }
             try {
@@ -6627,7 +6629,7 @@
             if (!q || !myRoutes.length) { showToast('No route with enough free seats to bid with.', 'fa-info-circle'); return; }
             const amount = presetAmount != null ? presetAmount : parseInt((document.getElementById(`offCounter-${requestId}`) || {}).value) || 0;
             if (amount <= 0) { showToast('Enter your monthly counter-bid', 'fa-info-circle'); return; }
-            const ranked = myRoutes.map(r => Object.assign({ r }, scoreOfficeRoute(r, { home: q.home, office: q.office, morning: q.morning_time, evening: q.evening_time, days: q.days }))).sort((a, b) => b.score - a.score);
+            const ranked = myRoutes.map(r => Object.assign({ r }, scoreOfficeRoute(r, { city: q.city, home: q.home, office: q.office, morning: q.morning_time, evening: q.evening_time, days: q.days }))).sort((a, b) => b.score - a.score);
             if (ranked.length === 1 && ranked[0].pickup) { sendOfficeBid(requestId, ranked[0].r.id, ranked[0].pickup, amount); return; }
             let m = document.getElementById('officeBidModal');
             if (!m) {
@@ -7608,6 +7610,149 @@
                     ${active ? `<button onclick="officeSubAction('${s.id}','cancel')" class="w-full text-[10px] font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Leave this route</button>` : ''}
                 </div>
             </div>`;
+        }
+
+        // ================= PLACE AUTOCOMPLETE (real locations + coordinates) =================
+        // Type-ahead via Photon (OpenStreetMap data, built for autocomplete). Limited to Pakistan and biased to the
+        // selected city. Picking a suggestion stores exact coordinates in the stop/area cache used by maps & matching.
+        const PK_BBOX = '60.8,23.6,77.9,37.1';
+        let placeAcTimer = null, placeAcSeq = 0, placeAcItems = [], placeAcIndex = -1, placeAcInputEl = null;
+
+        function placeAcCity(input) {
+            const id = input.getAttribute('data-city-from');
+            return (id && (document.getElementById(id) || {}).value) || (currentUser && currentUser.city) || 'Lahore';
+        }
+
+        function ensurePlaceAcBox() {
+            let box = document.getElementById('placeAcBox');
+            if (box) return box;
+            box = document.createElement('div');
+            box.id = 'placeAcBox';
+            box.className = 'hidden fixed z-[400] rounded-2xl overflow-hidden shadow-2xl';
+            box.style.cssText = 'background:#ffffff;border:1px solid #e2e8f0;box-shadow:0 16px 36px -6px rgba(15,23,42,0.25);';
+            box.addEventListener('mousedown', e => e.preventDefault());   // keep focus in the input while clicking
+            document.body.appendChild(box);
+            return box;
+        }
+
+        function placeAcHide() {
+            const box = document.getElementById('placeAcBox');
+            if (box) box.classList.add('hidden');
+            placeAcItems = []; placeAcIndex = -1;
+        }
+
+        function placeAcPosition(input) {
+            const box = ensurePlaceAcBox();
+            const r = input.getBoundingClientRect();
+            box.style.left = `${Math.round(r.left)}px`;
+            box.style.top = `${Math.round(r.bottom + 6)}px`;
+            box.style.width = `${Math.round(Math.max(r.width, 260))}px`;
+        }
+
+        // oninput on any field with data-place-ac
+        function placeAcInput(input) {
+            placeAcInputEl = input;
+            delete input.dataset.lat; delete input.dataset.lng;
+            const q = input.value.trim();
+            clearTimeout(placeAcTimer);
+            if (q.length < 2) { placeAcHide(); return; }
+            placeAcTimer = setTimeout(() => placeAcSearch(input, q), 300);
+        }
+
+        async function placeAcSearch(input, q) {
+            const seq = ++placeAcSeq;
+            const city = placeAcCity(input);
+            const c = (citiesData && citiesData[city]) || null;
+            const bias = c ? `&lat=${c.lat}&lon=${c.lng}&location_bias_scale=0.6` : '';
+            const box = ensurePlaceAcBox();
+            placeAcPosition(input);
+            box.innerHTML = `<div class="px-3 py-2.5 text-[12px] text-slate-500"><i class="fas fa-spinner fa-spin mr-1.5"></i>Searching "${escHtml(q)}"…</div>`;
+            box.classList.remove('hidden');
+            try {
+                const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q + ' ' + city)}&limit=8&lang=en&bbox=${PK_BBOX}${bias}`);
+                const data = await res.json();
+                if (seq !== placeAcSeq || document.activeElement !== input) return;
+                const seen = new Set();
+                placeAcItems = (data.features || []).map(f => {
+                    const p = f.properties || {};
+                    const [lng, lat] = (f.geometry && f.geometry.coordinates) || [];
+                    const name = p.name || p.street || p.district || '';
+                    const area = [p.district && p.district !== name ? p.district : '', p.city || p.county || '', p.state || ''].filter(Boolean);
+                    const label = name;
+                    const sub = Array.from(new Set(area)).slice(0, 2).join(', ');
+                    return { label, sub, lat, lng, type: p.osm_value || p.type || '' };
+                }).filter(x => {
+                    if (!x.label || typeof x.lat !== 'number') return false;
+                    const k = (x.label + '|' + x.sub).toLowerCase();
+                    if (seen.has(k)) return false;
+                    seen.add(k); return true;
+                });
+                placeAcIndex = -1;
+                placeAcRender();
+            } catch (e) {
+                if (seq === placeAcSeq) box.innerHTML = `<div class="px-3 py-2.5 text-[12px] text-slate-500">Couldn't load suggestions — you can keep typing the area name.</div>`;
+            }
+        }
+
+        function placeAcIcon(type) {
+            if (/neighbourhood|suburb|quarter|residential|district/.test(type)) return 'fa-house';
+            if (/office|commercial|company|building/.test(type)) return 'fa-building';
+            if (/road|street|primary|secondary|trunk|motorway|junction/.test(type)) return 'fa-road';
+            if (/mall|shop|market|marketplace|supermarket/.test(type)) return 'fa-bag-shopping';
+            if (/university|school|college/.test(type)) return 'fa-graduation-cap';
+            if (/hospital|clinic/.test(type)) return 'fa-hospital';
+            return 'fa-location-dot';
+        }
+
+        function placeAcRender() {
+            const box = ensurePlaceAcBox();
+            if (!placeAcItems.length) {
+                box.innerHTML = `<div class="px-3 py-2.5 text-[12px] text-slate-500">No places found. Try a nearby landmark or road.</div>`;
+                return;
+            }
+            box.innerHTML = placeAcItems.map((x, i) => `<button type="button" onclick="placeAcPick(${i})"
+                class="w-full flex items-start gap-2.5 px-3 py-2 text-left cursor-pointer" style="${i === placeAcIndex ? 'background:#f0fdfa;' : ''}"
+                onmouseenter="placeAcIndex=${i}; placeAcRender();">
+                <i class="fas ${placeAcIcon(x.type)} text-[12px] mt-0.5 shrink-0" style="color:#0f766e !important;"></i>
+                <span class="min-w-0"><span class="block text-[13px] font-bold truncate" style="color:#0f172a !important;">${escHtml(x.label)}</span>
+                    <span class="block text-[10px] truncate" style="color:#64748b !important;">${escHtml(x.sub)}</span></span>
+            </button>`).join('') + `<div class="px-3 py-1 text-[9px] text-right" style="color:#94a3b8 !important;background:#f8fafc;">© OpenStreetMap</div>`;
+        }
+
+        function placeAcKey(e) {
+            const box = document.getElementById('placeAcBox');
+            const open = box && !box.classList.contains('hidden') && placeAcItems.length;
+            if (!open) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); placeAcIndex = (placeAcIndex + 1) % placeAcItems.length; placeAcRender(); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); placeAcIndex = (placeAcIndex - 1 + placeAcItems.length) % placeAcItems.length; placeAcRender(); }
+            else if (e.key === 'Enter' && placeAcIndex >= 0) { e.preventDefault(); e.stopImmediatePropagation(); placeAcPick(placeAcIndex); }
+            else if (e.key === 'Escape') placeAcHide();
+        }
+
+        function placeAcPick(i) {
+            const x = placeAcItems[i];
+            const input = placeAcInputEl;
+            if (!x || !input) return;
+            const city = placeAcCity(input);
+            input.value = x.label;
+            input.dataset.lat = x.lat; input.dataset.lng = x.lng;
+            // Save exact coordinates so maps, ETAs and distance matching use the real point
+            officeGeoCache[`${x.label}|${city}`.toLowerCase()] = { lat: x.lat, lng: x.lng };
+            try { localStorage.setItem('officeGeo', JSON.stringify(officeGeoCache)); } catch (e) {}
+            placeAcHide();
+            const after = input.getAttribute('data-place-after');
+            if (after && typeof window[after] === 'function') window[after]();
+        }
+
+        document.addEventListener('focusout', e => { if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-place-ac')) setTimeout(placeAcHide, 150); });
+        window.addEventListener('resize', placeAcHide);
+        window.addEventListener('scroll', () => { if (placeAcInputEl && document.activeElement === placeAcInputEl) placeAcPosition(placeAcInputEl); }, true);
+
+        // Distance-aware match: true if names match OR both points are known and within `km`
+        function officePlaceNear(nameA, cityA, nameB, cityB, km) {
+            const a = officeGeoCache[`${nameA}|${cityA}`.toLowerCase()];
+            const b = officeGeoCache[`${nameB}|${cityB}`.toLowerCase()];
+            return !!(a && b && haversineKm(a.lat, a.lng, b.lat, b.lng) <= (km || 2));
         }
 
         // Profile shortcuts from the Active screens
