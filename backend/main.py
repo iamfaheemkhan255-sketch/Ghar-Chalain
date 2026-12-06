@@ -82,6 +82,10 @@ def get_firebase_config():
 
 # --- FILE UPLOAD ENDPOINTS ---
 
+# Office Routes (monthly fixed commute) API
+from backend.office import router as office_router
+app.include_router(office_router)
+
 ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 @app.post("/api/upload/car-image")

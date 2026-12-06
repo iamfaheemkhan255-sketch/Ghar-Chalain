@@ -2368,46 +2368,24 @@
             </div>
 
             <!-- SERVICE MODULE 3: OFFICE & FIXED PICK & DROP - FUTURE EXTENSIBLE PREVIEW -->
-            <div id="module-OFFICE" class="space-y-6 hidden animate-fade-in">
-                <div class="glass-card p-8 text-center space-y-4 max-w-3xl mx-auto">
-                    <div
-                        class="w-16 h-16 rounded-3xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center text-3xl mx-auto shadow-xl">
-                        <i class="fas fa-building-user"></i>
-                    </div>
-                    <div class="space-y-2">
-                        <h2 class="font-display font-black text-2xl text-white">Office & Corporate Fixed Pick & Drop
-                        </h2>
-                        <p class="text-sm text-slate-400 max-w-md mx-auto">Subscribe to monthly fixed daily office
-                            commute routes with guaranteed seats, fixed timings, and dedicated executive captains.</p>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left pt-4">
-                        <div class="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-1">
-                            <i class="fas fa-clock text-amber-400 text-lg"></i>
-                            <h4 class="text-xs font-bold text-white">Fixed Departure Timings</h4>
-                            <p class="text-[11px] text-slate-400">Daily morning pickup from home & evening drop from
-                                office.</p>
+            <div id="module-OFFICE" class="space-y-4 hidden animate-fade-in">
+                <div class="glass-card p-4 sm:p-6 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-3 gap-2">
+                        <div>
+                            <h2 class="font-display font-black text-lg text-slate-900 flex items-center gap-2">
+                                <i class="fas fa-building-user" style="color:#0f766e !important;"></i> Office Routes
+                            </h2>
+                            <p id="officeSubtitle" class="text-xs text-slate-400">Monthly fixed daily commute — same stops, same time, every working day</p>
                         </div>
-                        <div class="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-1">
-                            <i class="fas fa-wallet text-emerald-400 text-lg"></i>
-                            <h4 class="text-xs font-bold text-white">Monthly Subscription</h4>
-                            <p class="text-[11px] text-slate-400">Save up to 40% compared to daily individual ride
-                                bookings.</p>
-                        </div>
-                        <div class="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-1">
-                            <i class="fas fa-shield-check text-cyan-400 text-lg"></i>
-                            <h4 class="text-xs font-bold text-white">Reserved Van / Coaster</h4>
-                            <p class="text-[11px] text-slate-400">Clean, AC-equipped shared executive rides with
-                                verified peers.</p>
-                        </div>
+                        <span id="officeCountBadge" class="text-xs px-3 py-1 rounded-full font-mono font-bold self-start sm:self-auto"
+                            style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;">0 Routes</span>
                     </div>
-                    <div class="pt-4">
-                        <span
-                            class="text-xs bg-amber-950 text-amber-300 border border-amber-800 px-4 py-2 rounded-full font-mono font-semibold">
-                            💼 Fixed Commute Service Engine
-                        </span>
+                    <div id="officeContent">
+                        <p class="text-center text-sm text-slate-500 py-10"><i class="fas fa-spinner fa-spin mr-2"></i>Loading office routes…</p>
                     </div>
                 </div>
             </div>
+
 
             <!-- SERVICE MODULE 4: COMMUNITY CHAT & FORUM - FUTURE EXTENSIBLE PREVIEW -->
             <div id="module-COMMUNITY" class="space-y-6 hidden animate-fade-in">
@@ -3649,6 +3627,9 @@
                     renderCaptainActiveTab();
                     refreshCaptainActiveMap(false);
                 }
+            }
+            else if (data.type === 'OFFICE_UPDATED') {
+                onOfficeUpdated(data);
             }
             else if (data.type === 'CHAT_MESSAGE') {
                 onChatMessage(data);
@@ -4955,6 +4936,7 @@
             syncPassengerLocationSharing();
             updateChatBadges();
             loadMyFavorites();
+            if (activeModule === 'OFFICE') renderOfficeModule();
         }
 
         // ================= PASSENGER LIVE LOCATION SHARING (confirmed seat/ride → until pickup) =================
@@ -6078,6 +6060,377 @@
             const pr = document.getElementById('tripSeatPrice'); if (pr && h.seat_price) pr.value = h.seat_price;
             updateCaptainPriceHint();
             showToast(`${h.origin} ➔ ${h.destination} filled in — pick a time and publish`, 'fa-rotate-right');
+        }
+
+        // ================= OFFICE ROUTES (monthly fixed commute) — Phase 1 =================
+        let officeRoutes = [];
+        let officeRenderedRole = null;
+        const officeDraft = { stops: [], days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] };
+        const OFFICE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        const OFFICE_VEHICLES = { CAR: ['Car', 4], VAN: ['Van', 7], HIACE: ['Hiace / Coaster', 14] };
+        const GENDER_LABEL = { MIXED: 'Mixed', LADIES: 'Ladies only', MEN: 'Men only' };
+
+        async function loadOfficeRoutes() {
+            try {
+                const res = await fetch('/api/office/routes');
+                const data = await res.json();
+                officeRoutes = data.routes || [];
+            } catch (e) { officeRoutes = []; }
+            renderOfficeModule();
+        }
+
+        function fmt12(t) {
+            if (!t) return '—';
+            const [h, m] = String(t).split(':').map(Number);
+            if (isNaN(h)) return t;
+            return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+        }
+
+        function officeInput() { return 'w-full rounded-xl py-2 px-3 text-sm focus:outline-none'; }
+
+        // Build the page once per role; live updates only refresh the lists (typed form values survive)
+        function renderOfficeModule() {
+            const box = document.getElementById('officeContent');
+            if (!box) return;
+            const role = currentRole === 'CAPTAIN' ? 'CAPTAIN' : 'PASSENGER';
+            const badge = document.getElementById('officeCountBadge');
+            if (badge) badge.innerText = `${officeRoutes.length} Route${officeRoutes.length === 1 ? '' : 's'}`;
+            if (officeRenderedRole !== role || !document.getElementById(role === 'CAPTAIN' ? 'officeMyRoutes' : 'officeRouteGrid')) {
+                officeRenderedRole = role;
+                box.innerHTML = role === 'CAPTAIN' ? officeCaptainShell() : officePassengerShell();
+                if (role === 'CAPTAIN') renderOfficeFormDynamic();
+            }
+            if (role === 'CAPTAIN') renderOfficeMyRoutes(); else renderOfficePassengerLists();
+        }
+
+        // ---------- Captain ----------
+        function officeCaptainShell() {
+            const cities = Object.keys(citiesData || {}).sort();
+            const lbl = 'text-[11px] font-bold text-slate-600 block mb-1';
+            return `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-7 p-4 rounded-2xl space-y-3" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                    <h3 class="font-display font-black text-sm text-slate-900"><i class="fas fa-circle-plus mr-1" style="color:#0f766e !important;"></i>Post an Office Route</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div class="sm:col-span-2"><label class="${lbl}">Route title</label>
+                            <input id="offTitle" class="${officeInput()}" maxlength="80" placeholder="Johar Town → Gulberg Office Park"></div>
+                        <div><label class="${lbl}">City</label>
+                            <select id="offCity" class="${officeInput()}">${(cities.length ? cities : ['Lahore']).map(c => `<option ${c === (currentUser && currentUser.city) ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}</select></div>
+                    </div>
+                    <div><label class="${lbl}">Stops in order <span class="font-normal text-slate-400">(first = first pickup, last = office)</span></label>
+                        <div class="flex gap-2">
+                            <input id="offStopInput" class="${officeInput()}" maxlength="60" placeholder="e.g. Johar Town, Expo Centre gate"
+                                onkeydown="if(event.key==='Enter'){event.preventDefault();addOfficeStop();}">
+                            <button type="button" onclick="addOfficeStop()" class="px-4 rounded-xl text-xs font-black shrink-0 cursor-pointer" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;">Add</button>
+                        </div>
+                        <div id="offStopsList" class="flex flex-wrap gap-1.5 mt-2"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="${lbl}"><i class="fas fa-sun mr-1 text-amber-500"></i>Morning pickup</label><input id="offMorning" type="time" value="08:00" class="${officeInput()}"></div>
+                        <div><label class="${lbl}"><i class="fas fa-moon mr-1 text-slate-500"></i>Evening return</label><input id="offEvening" type="time" value="18:00" class="${officeInput()}"></div>
+                    </div>
+                    <div><label class="${lbl}">Days</label><div id="offDaysRow" class="flex flex-wrap gap-1.5"></div></div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div><label class="${lbl}">Vehicle</label>
+                            <select id="offVehicle" class="${officeInput()}" onchange="document.getElementById('offSeats').value = ({CAR:4,VAN:7,HIACE:14})[this.value] || 4">
+                                ${Object.entries(OFFICE_VEHICLES).map(([k, [n, s]]) => `<option value="${k}">${n} (${s})</option>`).join('')}
+                            </select></div>
+                        <div><label class="${lbl}">Seats</label><input id="offSeats" type="number" min="1" max="20" value="4" class="${officeInput()}"></div>
+                        <div><label class="${lbl}">Price / month</label><input id="offPrice" type="number" min="500" step="500" value="9000" class="${officeInput()}"></div>
+                        <div><label class="${lbl}">Who can join</label>
+                            <select id="offGender" class="${officeInput()}">${Object.entries(GENDER_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+                    </div>
+                    <div><label class="${lbl}">Notes <span class="font-normal text-slate-400">(optional)</span></label>
+                        <input id="offNotes" class="${officeInput()}" maxlength="200" placeholder="AC car • wait 3 min at each stop"></div>
+                    <button type="button" id="offPublishBtn" onclick="publishOfficeRoute()" class="w-full py-3 rounded-[18px] text-sm font-black cursor-pointer transition active:scale-95"
+                        style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;"><i class="fas fa-plus-circle mr-1" style="color:#fff !important;"></i>Publish Office Route</button>
+                </div>
+                <div class="lg:col-span-5 p-4 rounded-2xl space-y-3" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                    <h3 class="font-display font-black text-sm text-slate-900"><i class="fas fa-list-check mr-1" style="color:#0f766e !important;"></i>My Office Routes</h3>
+                    <div id="officeMyRoutes" class="space-y-3 max-h-[640px] overflow-y-auto pr-0.5"></div>
+                </div>
+            </div>`;
+        }
+
+        function renderOfficeFormDynamic() {
+            const sl = document.getElementById('offStopsList');
+            if (sl) sl.innerHTML = officeDraft.stops.length
+                ? officeDraft.stops.map((s, i) => `<span class="text-[11px] font-bold pl-2.5 pr-1 py-1 rounded-full flex items-center gap-1" style="background:#eef2f6;color:#0f172a !important;">
+                    <span class="w-4 h-4 rounded-full text-[9px] flex items-center justify-center" style="background:${i === officeDraft.stops.length - 1 ? '#0f766e' : '#f59e0b'};color:#fff !important;">${i + 1}</span>${escHtml(s)}
+                    <button type="button" onclick="removeOfficeStop(${i})" class="w-4 h-4 rounded-full text-[9px] cursor-pointer" style="background:#cbd5e1;color:#0f172a !important;">✕</button></span>`).join('<i class="fas fa-arrow-right text-[9px] text-slate-400 self-center"></i>')
+                : `<span class="text-[11px] text-slate-400">No stops yet — add your pickup areas, then the office.</span>`;
+            const dr = document.getElementById('offDaysRow');
+            if (dr) dr.innerHTML = OFFICE_DAYS.map(d => {
+                const on = officeDraft.days.includes(d);
+                return `<button type="button" onclick="toggleOfficeDay('${d}')" class="text-[11px] font-bold px-3 py-1.5 rounded-full cursor-pointer transition active:scale-95"
+                    style="${on ? 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;' : 'background:#eef2f6;color:#0f172a !important;'}">${d}</button>`;
+            }).join('');
+        }
+
+        function addOfficeStop() {
+            const inp = document.getElementById('offStopInput');
+            const v = inp ? inp.value.trim() : '';
+            if (!v) return;
+            if (officeDraft.stops.length >= 10) { showToast('Maximum 10 stops', 'fa-info-circle'); return; }
+            officeDraft.stops.push(v);
+            inp.value = '';
+            renderOfficeFormDynamic();
+            inp.focus();
+        }
+
+        function removeOfficeStop(i) { officeDraft.stops.splice(i, 1); renderOfficeFormDynamic(); }
+
+        function toggleOfficeDay(d) {
+            const i = officeDraft.days.indexOf(d);
+            if (i >= 0) officeDraft.days.splice(i, 1); else officeDraft.days.push(d);
+            officeDraft.days.sort((a, b) => OFFICE_DAYS.indexOf(a) - OFFICE_DAYS.indexOf(b));
+            renderOfficeFormDynamic();
+        }
+
+        async function publishOfficeRoute() {
+            if (!currentUser || !currentUser.id) { openAuthModal('LOGIN'); return; }
+            const val = id => (document.getElementById(id) || {}).value;
+            const btn = document.getElementById('offPublishBtn');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/office/routes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        captain_id: currentUser.id, title: val('offTitle'), city: val('offCity'), stops: officeDraft.stops,
+                        morning_time: val('offMorning'), evening_time: val('offEvening'), days: officeDraft.days,
+                        vehicle_type: val('offVehicle'), seats: parseInt(val('offSeats')) || 4,
+                        monthly_price: parseInt(val('offPrice')) || 0, gender: val('offGender'), notes: val('offNotes')
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not publish route');
+                showToast('Office route published! Passengers can now request a seat.', 'fa-check-circle');
+                officeDraft.stops = [];
+                ['offTitle', 'offNotes'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+                renderOfficeFormDynamic();
+                await loadOfficeRoutes();
+            } catch (e) {
+                showToast(e.message || 'Could not publish route', 'fa-exclamation-circle');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        function officeStopsChain(stops) {
+            return (stops || []).map((s, i) => `<span class="${i === stops.length - 1 ? 'font-black' : ''}">${escHtml(s)}</span>`).join(' <i class="fas fa-arrow-right text-[8px] text-slate-400"></i> ');
+        }
+
+        function officeSeatBar(r) {
+            const dots = Array.from({ length: Math.min(r.seats, 14) }, (_, i) => `<span class="inline-block w-2 h-2 rounded-full" style="background:${i < r.seats_taken ? '#0f766e' : '#cbd5e1'};"></span>`).join('');
+            return `<span class="inline-flex items-center gap-1.5"><span class="inline-flex flex-wrap gap-0.5">${dots}</span><span class="text-[10px] font-mono font-bold" style="color:${r.seats_left ? '#0f766e' : '#e11d48'} !important;">${r.seats_left ? `${r.seats_taken} joined • ${r.seats_left} left` : 'Full'}</span></span>`;
+        }
+
+        function renderOfficeMyRoutes() {
+            const box = document.getElementById('officeMyRoutes');
+            if (!box) return;
+            const mine = officeRoutes.filter(r => currentUser && r.captain_id === currentUser.id);
+            if (!mine.length) { box.innerHTML = `<p class="text-[12px] text-slate-500 text-center py-6">No office routes yet. Post your first one on the left.</p>`; return; }
+            const shiftLbl = { BOTH: 'Morning + Evening', MORNING: 'Morning only', EVENING: 'Evening only' };
+            box.innerHTML = mine.map(r => {
+                const pending = r.subscriptions.filter(s => s.status === 'PENDING');
+                const active = r.subscriptions.filter(s => s.status === 'ACTIVE');
+                return `<div class="p-3 rounded-2xl space-y-2 bg-white border border-slate-200">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0"><p class="text-sm font-bold text-slate-900 truncate">${escHtml(r.title)}</p>
+                            <p class="text-[10px] font-mono text-slate-500">${r.id} • ${fmt12(r.morning_time)} / ${fmt12(r.evening_time)} • ${r.days.join(', ')}</p></div>
+                        <button onclick="closeOfficeRoute('${r.id}')" class="px-2 py-0.5 text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-md cursor-pointer shrink-0"><i class="fas fa-trash-alt"></i> Close</button>
+                    </div>
+                    <p class="text-[11px] text-slate-700 leading-snug">${officeStopsChain(r.stops)}</p>
+                    <div class="flex items-center justify-between gap-2"><span class="text-sm font-black text-emerald-600">PKR ${r.monthly_price.toLocaleString()} <span class="text-[10px] font-normal text-slate-400">/ seat / month</span></span>${officeSeatBar(r)}</div>
+                    ${pending.length ? `<div class="pt-2 border-t border-slate-100 space-y-1.5">${pending.map(s => `
+                        <div class="p-2 rounded-xl flex items-center justify-between gap-2" style="background:#fffbeb;border:1px solid #fde68a;">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <img src="${escHtml(s.passenger_avatar || DEFAULT_AVATAR)}" onclick="openProfile({ id: '${s.passenger_id}' })" class="w-8 h-8 rounded-lg object-cover cursor-pointer">
+                                <div class="min-w-0"><p class="text-[11px] font-bold text-slate-900 truncate">${escHtml(s.passenger_name || 'Passenger')}</p>
+                                    <p class="text-[10px] text-slate-500 truncate">${escHtml(s.stop)} • ${shiftLbl[s.shift] || s.shift}</p></div>
+                            </div>
+                            <span class="flex gap-1 shrink-0">
+                                <button onclick="officeSubAction('${s.id}','accept')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-2.5 py-1 rounded-lg text-[10px] cursor-pointer">Accept</button>
+                                <button onclick="officeSubAction('${s.id}','decline')" class="bg-slate-200 text-slate-700 font-bold px-2.5 py-1 rounded-lg text-[10px] cursor-pointer">Decline</button>
+                            </span>
+                        </div>`).join('')}</div>` : ''}
+                    ${active.length ? `<div class="pt-2 border-t border-slate-100 space-y-1">
+                        <p class="text-[10px] font-bold text-emerald-700"><i class="fas fa-users mr-1"></i>Riders (${active.length})</p>
+                        ${active.map(s => `<p class="text-[11px] text-slate-700 cursor-pointer hover:underline" onclick="openProfile({ id: '${s.passenger_id}' })">• ${escHtml(s.passenger_name || 'Passenger')} <span class="text-slate-400">— ${escHtml(s.stop)} • ${shiftLbl[s.shift] || s.shift}</span></p>`).join('')}
+                    </div>` : ''}
+                </div>`;
+            }).join('');
+        }
+
+        async function closeOfficeRoute(id) {
+            try {
+                const res = await fetch(`/api/office/routes/${id}/close`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id }) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not close route');
+                showToast('Office route closed.', 'fa-check-circle');
+                await loadOfficeRoutes();
+            } catch (e) { showToast(e.message, 'fa-exclamation-circle'); }
+        }
+
+        async function officeSubAction(subId, action) {
+            if (!currentUser) return;
+            try {
+                const res = await fetch(`/api/office/subscriptions/${subId}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id }) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not update request');
+                showToast(action === 'accept' ? 'Rider added to your office route' : action === 'decline' ? 'Request declined' : 'Subscription cancelled', 'fa-check-circle');
+                await loadOfficeRoutes();
+            } catch (e) { showToast(e.message, 'fa-exclamation-circle'); }
+        }
+
+        // ---------- Passenger ----------
+        function officePassengerShell() {
+            const cities = Object.keys(citiesData || {}).sort();
+            return `
+            <div class="space-y-4">
+                <div id="officeMySubs"></div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="offFilterCity" onchange="renderOfficePassengerLists()" class="${officeInput()} sm:w-48">
+                        <option value="">All cities</option>${cities.map(c => `<option ${c === (currentUser && currentUser.city) ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}
+                    </select>
+                    <input id="offFilterText" oninput="renderOfficePassengerLists()" class="${officeInput()}" placeholder="Search area or office (e.g. Johar Town, Gulberg, Arfa Tower)">
+                </div>
+                <div id="officeRouteGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>`;
+        }
+
+        function renderOfficePassengerLists() {
+            const grid = document.getElementById('officeRouteGrid');
+            const subsBox = document.getElementById('officeMySubs');
+            if (!grid) return;
+            const uid = currentUser && currentUser.id;
+            const shiftLbl = { BOTH: 'Morning + Evening', MORNING: 'Morning only', EVENING: 'Evening only' };
+            // My subscriptions strip
+            const mySubs = [];
+            officeRoutes.forEach(r => r.subscriptions.forEach(s => { if (uid && s.passenger_id === uid) mySubs.push({ r, s }); }));
+            if (subsBox) subsBox.innerHTML = mySubs.length ? `<div class="space-y-2">
+                <h3 class="text-xs font-black text-slate-900 uppercase tracking-wide"><i class="fas fa-ticket mr-1" style="color:#0f766e !important;"></i>My Office Subscriptions</h3>
+                ${mySubs.map(({ r, s }) => `<div class="p-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="background:${s.status === 'ACTIVE' ? '#ecfdf5' : '#fffbeb'};border:1px solid ${s.status === 'ACTIVE' ? '#a7f3d0' : '#fde68a'};">
+                    <div class="min-w-0"><p class="text-sm font-bold text-slate-900 truncate">${escHtml(r.title)}</p>
+                        <p class="text-[11px] text-slate-600">${escHtml(s.stop)} • ${shiftLbl[s.shift] || s.shift} • ${fmt12(r.morning_time)} / ${fmt12(r.evening_time)} • ${r.days.join(', ')}</p>
+                        <p class="text-[11px] font-bold" style="color:${s.status === 'ACTIVE' ? '#047857' : '#b45309'} !important;">${s.status === 'ACTIVE' ? `✓ Seat confirmed • PKR ${r.monthly_price.toLocaleString()}/month • Captain ${escHtml(r.captain_name || '')}` : '⏳ Waiting for Captain to approve'}</p></div>
+                    <button onclick="officeSubAction('${s.id}','cancel')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 cursor-pointer" style="background:#fff1f2;color:#be123c !important;border:1px solid #fecdd3;">${s.status === 'ACTIVE' ? 'Leave route' : 'Cancel request'}</button>
+                </div>`).join('')}</div>` : '';
+            // Browse routes
+            const city = (document.getElementById('offFilterCity') || {}).value || '';
+            const q = ((document.getElementById('offFilterText') || {}).value || '').trim().toLowerCase();
+            const list = officeRoutes.filter(r => (!city || r.city === city) && (!q || [r.title, ...r.stops].join(' ').toLowerCase().includes(q)));
+            if (!list.length) { grid.innerHTML = `<p class="text-sm text-slate-500 text-center py-8 col-span-full">No office routes match yet. Try another city or area.</p>`; return; }
+            grid.innerHTML = list.map(r => {
+                const mySub = uid && r.subscriptions.find(s => s.passenger_id === uid);
+                const own = uid && r.captain_id === uid;
+                const action = own ? `<span class="text-[11px] font-bold text-slate-500">Your route</span>`
+                    : mySub ? `<span class="text-[11px] font-bold" style="color:${mySub.status === 'ACTIVE' ? '#047857' : '#b45309'} !important;">${mySub.status === 'ACTIVE' ? '✓ Joined' : '⏳ Requested'}</span>`
+                    : r.seats_left ? `<button onclick="openOfficeJoin('${r.id}')" class="px-4 py-2 rounded-xl text-xs font-black cursor-pointer transition active:scale-95" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;"><i class="fas fa-user-plus mr-1" style="color:#fff !important;"></i>Join</button>`
+                    : `<span class="text-[11px] font-bold text-rose-600">Full</span>`;
+                return `<div class="p-4 bg-slate-950 border border-teal-900/50 rounded-2xl space-y-2.5 shadow-md flex flex-col justify-between">
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-slate-900 pb-2">
+                            <h4 class="text-sm font-bold text-white truncate">${escHtml(r.title)}</h4>
+                            ${officeSeatBar(r)}
+                        </div>
+                        <p class="text-[11px] text-slate-700 leading-snug"><i class="fas fa-location-dot mr-1 text-rose-500"></i>${officeStopsChain(r.stops)}</p>
+                        <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                            <span class="px-2 py-0.5 rounded-full" style="background:#fef3c7;color:#92400e !important;"><i class="fas fa-sun mr-1"></i>${fmt12(r.morning_time)}</span>
+                            <span class="px-2 py-0.5 rounded-full" style="background:#e2e8f0;color:#334155 !important;"><i class="fas fa-moon mr-1"></i>${fmt12(r.evening_time)}</span>
+                            <span class="px-2 py-0.5 rounded-full" style="background:#eef2f6;color:#0f172a !important;">${r.days.join(' ')}</span>
+                            ${r.gender !== 'MIXED' ? `<span class="px-2 py-0.5 rounded-full" style="background:#fce7f3;color:#9d174d !important;">${GENDER_LABEL[r.gender]}</span>` : ''}
+                        </div>
+                        <div class="p-2.5 rounded-2xl flex items-center justify-between gap-3" style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
+                            <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="openProfile({ id: '${r.captain_id}' })" title="View Captain profile">
+                                <img src="${escHtml(r.captain_avatar || DEFAULT_AVATAR)}" class="w-10 h-10 rounded-xl object-cover shrink-0 border-2 border-white shadow">
+                                <div class="min-w-0"><h5 class="font-display font-bold text-xs sm:text-sm truncate" style="color:#0f172a !important;">${escHtml(r.captain_name || 'Captain')}</h5>
+                                    <p class="text-[10px] truncate" style="color:#475569 !important;">${escHtml(r.vehicle || OFFICE_VEHICLES[r.vehicle_type]?.[0] || 'Vehicle')} • ${escHtml(r.city || '')}</p></div>
+                            </div>
+                            <div class="text-right shrink-0"><div class="font-display text-base font-black" style="color:#0f172a !important;">PKR ${r.monthly_price.toLocaleString()}</div>
+                                <div class="text-[9px] font-mono font-bold uppercase" style="color:#64748b !important;">per month</div></div>
+                        </div>
+                        ${r.notes ? `<p class="text-[10px] text-slate-500"><i class="fas fa-circle-info mr-1"></i>${escHtml(r.notes)}</p>` : ''}
+                    </div>
+                    <div class="flex justify-end">${action}</div>
+                </div>`;
+            }).join('');
+        }
+
+        function openOfficeJoin(routeId) {
+            if (!currentUser || !currentUser.id) { openAuthModal('LOGIN'); return; }
+            const r = officeRoutes.find(x => x.id === routeId);
+            if (!r) return;
+            let m = document.getElementById('officeJoinModal');
+            if (!m) {
+                m = document.createElement('div');
+                m.id = 'officeJoinModal';
+                m.className = 'fixed inset-0 z-[320] items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4';
+                m.onclick = () => { m.style.display = 'none'; };
+                document.body.appendChild(m);
+            }
+            const pickupStops = r.stops.slice(0, -1).length ? r.stops.slice(0, -1) : r.stops;
+            m.innerHTML = `<div class="w-full sm:max-w-sm rounded-t-[28px] sm:rounded-[24px] p-5 space-y-3 shadow-2xl" style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);" onclick="event.stopPropagation()">
+                <h3 class="font-display font-black text-base text-slate-900"><i class="fas fa-user-plus mr-1" style="color:#0f766e !important;"></i>Join ${escHtml(r.title)}</h3>
+                <p class="text-[11px] text-slate-500">${fmt12(r.morning_time)} / ${fmt12(r.evening_time)} • ${r.days.join(', ')} • Captain ${escHtml(r.captain_name || '')}</p>
+                <div><label class="text-[11px] font-bold text-slate-600 block mb-1">Your pickup stop</label>
+                    <select id="offJoinStop" class="${officeInput()}">${pickupStops.map(s => `<option>${escHtml(s)}</option>`).join('')}</select></div>
+                <div><label class="text-[11px] font-bold text-slate-600 block mb-1">Which rides?</label>
+                    <select id="offJoinShift" class="${officeInput()}"><option value="BOTH">Morning + Evening</option><option value="MORNING">Morning only</option><option value="EVENING">Evening only</option></select></div>
+                <p class="text-sm font-black text-emerald-700 text-center">PKR ${r.monthly_price.toLocaleString()} / month</p>
+                <p class="text-[10px] text-slate-500 text-center">The Captain approves your request. Payment is settled directly with the Captain for now.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="document.getElementById('officeJoinModal').style.display='none'" class="py-2.5 rounded-[16px] text-xs font-bold cursor-pointer" style="background:#eef2f6;color:#0f172a !important;">Cancel</button>
+                    <button type="button" onclick="submitOfficeJoin('${r.id}')" class="py-2.5 rounded-[16px] text-xs font-black cursor-pointer" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;">Send request</button>
+                </div>
+            </div>`;
+            m.style.display = 'flex';
+        }
+
+        async function submitOfficeJoin(routeId) {
+            try {
+                const res = await fetch(`/api/office/routes/${routeId}/subscribe`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ passenger_id: currentUser.id, stop: document.getElementById('offJoinStop').value, shift: document.getElementById('offJoinShift').value })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not send request');
+                document.getElementById('officeJoinModal').style.display = 'none';
+                showToast('Request sent! You\'ll be notified when the Captain approves.', 'fa-paper-plane');
+                await loadOfficeRoutes();
+            } catch (e) { showToast(e.message, 'fa-exclamation-circle'); }
+        }
+
+        // Live updates from the server
+        function onOfficeUpdated(data) {
+            if (data.route) {
+                const i = officeRoutes.findIndex(r => r.id === data.route_id);
+                if (i >= 0) officeRoutes[i] = data.route; else officeRoutes.unshift(data.route);
+            } else {
+                officeRoutes = officeRoutes.filter(r => r.id !== data.route_id);
+            }
+            const uid = currentUser && currentUser.id;
+            if (uid) {
+                if (data.event === 'SUB_REQUESTED' && data.captain_id === uid) {
+                    playChimeNewBid();
+                    showToast(`🏢 ${data.passenger_name || 'A passenger'} wants to join your office route`, 'fa-user-plus');
+                    pushActivity('CAPTAIN', 'extra', `${data.passenger_name || 'Passenger'} requested a seat on office route ${data.route_id}`);
+                } else if (data.event === 'SUB_ACTIVE' && data.passenger_id === uid) {
+                    playChimeAccepted();
+                    showToast('🏢 Your office route seat is confirmed!', 'fa-check-circle');
+                    pushActivity('PASSENGER', 'accepted', `Office route ${data.route && data.route.title ? data.route.title : data.route_id}: seat confirmed`);
+                } else if (data.event === 'SUB_DECLINED' && data.passenger_id === uid) {
+                    showToast('Your office route request was declined.', 'fa-times-circle');
+                    pushActivity('PASSENGER', 'declined', `Office route ${data.route_id}: request declined`);
+                } else if (data.event === 'SUB_CANCELLED' && data.captain_id === uid && data.by !== uid) {
+                    showToast(`${data.passenger_name || 'A rider'} left your office route`, 'fa-user-minus');
+                    pushActivity('CAPTAIN', 'cancelled', `${data.passenger_name || 'Rider'} left office route ${data.route_id}`);
+                } else if (data.event === 'ROUTE_CLOSED') {
+                    // nothing extra; list refresh is enough
+                }
+            }
+            if (activeModule === 'OFFICE') renderOfficeModule();
         }
 
         // Profile shortcuts from the Active screens
@@ -9566,6 +9919,7 @@
 
         function switchServiceModule(modId) {
             activeModule = modId;
+            if (modId === 'OFFICE') loadOfficeRoutes();
             const modules = ['INTERCITY', 'INTRACITY', 'OFFICE', 'COMMUNITY', 'COMPLIANCE'];
 
             modules.forEach(m => {

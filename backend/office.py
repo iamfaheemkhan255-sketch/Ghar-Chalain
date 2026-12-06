@@ -1,0 +1,251 @@
+"""
+Office Routes — monthly fixed daily commute (Phase 1: post route, browse, subscribe with Captain approval).
+
+Tables
+  office_routes          one fixed route posted by a Captain (stops, times, days, seats, monthly price)
+  office_subscriptions   a passenger's monthly seat on a route (PENDING → ACTIVE / DECLINED / CANCELLED)
+
+Every change is broadcast as OFFICE_UPDATED so open pages refresh live.
+"""
+import json
+import time
+import uuid
+from typing import List, Optional
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from backend.database import db_execute, db_fetch_all, db_fetch_one, get_user_by_id
+from backend.manager import manager
+
+router = APIRouter()
+
+LIVE_SUB = ("PENDING", "ACTIVE")
+
+
+def init_office_tables():
+    db_execute("""
+    CREATE TABLE IF NOT EXISTS office_routes (
+        id TEXT PRIMARY KEY,
+        captain_id TEXT NOT NULL,
+        captain_name TEXT,
+        captain_phone TEXT,
+        captain_avatar TEXT,
+        vehicle TEXT,
+        vehicle_type TEXT,
+        city TEXT,
+        title TEXT,
+        stops_json TEXT,
+        morning_time TEXT,
+        evening_time TEXT,
+        days TEXT,
+        seats INTEGER DEFAULT 4,
+        monthly_price INTEGER NOT NULL,
+        gender TEXT DEFAULT 'MIXED',
+        notes TEXT,
+        status TEXT DEFAULT 'ACTIVE',
+        created_at REAL
+    );
+    """)
+    db_execute("""
+    CREATE TABLE IF NOT EXISTS office_subscriptions (
+        id TEXT PRIMARY KEY,
+        route_id TEXT NOT NULL,
+        passenger_id TEXT NOT NULL,
+        passenger_name TEXT,
+        passenger_phone TEXT,
+        passenger_avatar TEXT,
+        stop TEXT,
+        shift TEXT DEFAULT 'BOTH',
+        status TEXT DEFAULT 'PENDING',
+        start_date TEXT,
+        created_at REAL
+    );
+    """)
+
+
+try:
+    init_office_tables()
+except Exception as e:  # never block app start-up
+    print(f"[office] table init failed: {e}")
+
+
+# ---------------- models ----------------
+class OfficeRouteCreate(BaseModel):
+    captain_id: str
+    title: str
+    city: str = "Lahore"
+    stops: List[str]
+    morning_time: Optional[str] = "08:00"
+    evening_time: Optional[str] = "18:00"
+    days: List[str] = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+    vehicle_type: str = "CAR"
+    seats: int = 4
+    monthly_price: int
+    gender: str = "MIXED"
+    notes: Optional[str] = ""
+
+
+class OfficeSubscribe(BaseModel):
+    passenger_id: str
+    stop: str
+    shift: str = "BOTH"   # BOTH | MORNING | EVENING
+
+
+class OfficeActor(BaseModel):
+    user_id: str
+
+
+# ---------------- helpers ----------------
+def _route_out(r: dict, subs: List[dict]) -> dict:
+    try:
+        stops = json.loads(r.get("stops_json") or "[]")
+    except Exception:
+        stops = []
+    my_subs = [s for s in subs if s["route_id"] == r["id"]]
+    taken = len([s for s in my_subs if s["status"] == "ACTIVE"])
+    return {
+        "id": r["id"], "captain_id": r["captain_id"], "captain_name": r.get("captain_name"),
+        "captain_phone": r.get("captain_phone"), "captain_avatar": r.get("captain_avatar"),
+        "vehicle": r.get("vehicle"), "vehicle_type": r.get("vehicle_type"), "city": r.get("city"),
+        "title": r.get("title"), "stops": stops, "morning_time": r.get("morning_time"),
+        "evening_time": r.get("evening_time"), "days": (r.get("days") or "").split(",") if r.get("days") else [],
+        "seats": int(r.get("seats") or 0), "seats_taken": taken, "seats_left": max(0, int(r.get("seats") or 0) - taken),
+        "monthly_price": int(r.get("monthly_price") or 0), "gender": r.get("gender") or "MIXED",
+        "notes": r.get("notes") or "", "status": r.get("status") or "ACTIVE", "created_at": r.get("created_at"),
+        "subscriptions": my_subs
+    }
+
+
+def _all_routes() -> List[dict]:
+    routes = db_fetch_all("SELECT * FROM office_routes WHERE status = ? ORDER BY created_at DESC", ("ACTIVE",))
+    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE status IN (?, ?)", LIVE_SUB)
+    return [_route_out(r, subs) for r in routes]
+
+
+def _get_route(route_id: str) -> Optional[dict]:
+    r = db_fetch_one("SELECT * FROM office_routes WHERE id = ?", (route_id,))
+    if not r:
+        return None
+    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE route_id = ? AND status IN (?, ?)", (route_id,) + LIVE_SUB)
+    return _route_out(r, subs)
+
+
+async def _broadcast(event: str, route_id: str, extra: Optional[dict] = None):
+    msg = {"type": "OFFICE_UPDATED", "event": event, "route_id": route_id, "route": _get_route(route_id)}
+    if extra:
+        msg.update(extra)
+    await manager.broadcast(msg)
+
+
+# ---------------- endpoints ----------------
+@router.get("/api/office/routes")
+def list_office_routes():
+    return {"status": "success", "routes": _all_routes()}
+
+
+@router.post("/api/office/routes")
+async def create_office_route(req: OfficeRouteCreate):
+    cap = get_user_by_id(req.captain_id)
+    if not cap:
+        raise HTTPException(status_code=404, detail="Captain not found")
+    stops = [s.strip()[:60] for s in (req.stops or []) if s and s.strip()][:10]
+    if len(stops) < 2:
+        raise HTTPException(status_code=400, detail="Add at least 2 stops (pickup area and office)")
+    if not req.title or not req.title.strip():
+        raise HTTPException(status_code=400, detail="Route title is required")
+    if req.monthly_price <= 0:
+        raise HTTPException(status_code=400, detail="Monthly price must be more than 0")
+    seats = max(1, min(int(req.seats or 4), 20))
+    days = [d for d in (req.days or []) if d in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")]
+    if not days:
+        raise HTTPException(status_code=400, detail="Pick at least one day")
+    gender = req.gender if req.gender in ("MIXED", "LADIES", "MEN") else "MIXED"
+    rid = f"OFF-{uuid.uuid4().hex[:6].upper()}"
+    db_execute("""
+    INSERT INTO office_routes (id, captain_id, captain_name, captain_phone, captain_avatar, vehicle, vehicle_type, city, title,
+        stops_json, morning_time, evening_time, days, seats, monthly_price, gender, notes, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (rid, cap["id"], cap.get("name"), cap.get("phone"), cap.get("avatar"), cap.get("vehicle"),
+          (req.vehicle_type or "CAR")[:10], (req.city or "Lahore")[:40], req.title.strip()[:80], json.dumps(stops),
+          (req.morning_time or "")[:5], (req.evening_time or "")[:5], ",".join(days), seats, int(req.monthly_price),
+          gender, (req.notes or "").strip()[:200], "ACTIVE", time.time()))
+    await _broadcast("ROUTE_CREATED", rid)
+    return {"status": "success", "route": _get_route(rid)}
+
+
+@router.post("/api/office/routes/{route_id}/close")
+async def close_office_route(route_id: str, req: OfficeActor):
+    r = db_fetch_one("SELECT * FROM office_routes WHERE id = ?", (route_id,))
+    if not r:
+        raise HTTPException(status_code=404, detail="Route not found")
+    if r["captain_id"] != req.user_id:
+        raise HTTPException(status_code=403, detail="Only the Captain can close this route")
+    db_execute("UPDATE office_routes SET status = ? WHERE id = ?", ("CLOSED", route_id))
+    db_execute("UPDATE office_subscriptions SET status = ? WHERE route_id = ? AND status IN (?, ?)", ("CANCELLED", route_id) + LIVE_SUB)
+    await manager.broadcast({"type": "OFFICE_UPDATED", "event": "ROUTE_CLOSED", "route_id": route_id, "route": None})
+    return {"status": "success"}
+
+
+@router.post("/api/office/routes/{route_id}/subscribe")
+async def subscribe_office_route(route_id: str, req: OfficeSubscribe):
+    route = _get_route(route_id)
+    if not route or route["status"] != "ACTIVE":
+        raise HTTPException(status_code=404, detail="Route not found")
+    pas = get_user_by_id(req.passenger_id)
+    if not pas:
+        raise HTTPException(status_code=404, detail="Passenger not found")
+    if pas["id"] == route["captain_id"]:
+        raise HTTPException(status_code=400, detail="You can't join your own route")
+    if any(s["passenger_id"] == pas["id"] for s in route["subscriptions"]):
+        raise HTTPException(status_code=400, detail="You already have a request or seat on this route")
+    if route["seats_left"] <= 0:
+        raise HTTPException(status_code=400, detail="This route is full")
+    stop = (req.stop or "").strip()
+    if stop not in route["stops"]:
+        raise HTTPException(status_code=400, detail="Pick one of the route's stops")
+    shift = req.shift if req.shift in ("BOTH", "MORNING", "EVENING") else "BOTH"
+    sid = f"SUB-{uuid.uuid4().hex[:8].upper()}"
+    db_execute("""
+    INSERT INTO office_subscriptions (id, route_id, passenger_id, passenger_name, passenger_phone, passenger_avatar, stop, shift, status, start_date, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (sid, route_id, pas["id"], pas.get("name"), pas.get("phone"), pas.get("avatar"), stop, shift, "PENDING",
+          time.strftime("%Y-%m-%d"), time.time()))
+    await _broadcast("SUB_REQUESTED", route_id, {"subscription_id": sid, "passenger_name": pas.get("name"), "captain_id": route["captain_id"]})
+    return {"status": "success", "route": _get_route(route_id)}
+
+
+@router.post("/api/office/subscriptions/{sub_id}/{action}")
+async def update_office_subscription(sub_id: str, action: str, req: OfficeActor):
+    s = db_fetch_one("SELECT * FROM office_subscriptions WHERE id = ?", (sub_id,))
+    if not s:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+    r = db_fetch_one("SELECT * FROM office_routes WHERE id = ?", (s["route_id"],))
+    if not r:
+        raise HTTPException(status_code=404, detail="Route not found")
+    if action in ("accept", "decline"):
+        if r["captain_id"] != req.user_id:
+            raise HTTPException(status_code=403, detail="Only the Captain can do this")
+        if s["status"] != "PENDING":
+            raise HTTPException(status_code=400, detail=f"Request is already {s['status'].lower()}")
+        if action == "accept":
+            route = _get_route(r["id"])
+            if route and route["seats_left"] <= 0:
+                raise HTTPException(status_code=400, detail="No seats left on this route")
+            new_status = "ACTIVE"
+        else:
+            new_status = "DECLINED"
+    elif action == "cancel":
+        if s["passenger_id"] != req.user_id and r["captain_id"] != req.user_id:
+            raise HTTPException(status_code=403, detail="Not allowed")
+        if s["status"] not in LIVE_SUB:
+            raise HTTPException(status_code=400, detail="Subscription is not active")
+        new_status = "CANCELLED"
+    else:
+        raise HTTPException(status_code=400, detail="Unknown action")
+    db_execute("UPDATE office_subscriptions SET status = ? WHERE id = ?", (new_status, sub_id))
+    await _broadcast(f"SUB_{new_status}", r["id"], {
+        "subscription_id": sub_id, "passenger_id": s["passenger_id"], "passenger_name": s.get("passenger_name"),
+        "captain_id": r["captain_id"], "by": req.user_id
+    })
+    return {"status": "success", "route": _get_route(r["id"])}
