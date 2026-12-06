@@ -4182,12 +4182,18 @@
         function getMyBookingOnTrip(t) {
             if (!currentUser || !t) return null;
             const myPhone = currentUser.phone ? String(currentUser.phone).replace(/\D/g, '') : '';
-            return (t.bookings || []).find(b =>
+            const mine = (t.bookings || []).filter(b =>
                 ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'].includes(b.status) && (
                     (currentUser.id && b.passenger_id === currentUser.id) ||
                     (myPhone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === myPhone)
-                )
-            ) || null;
+                ));
+            if (!mine.length) return null;
+            // Treat all my bookings on this route as one: total seats, any pending extra-seat request
+            const withExtra = mine.find(b => b.extra_seats_pending);
+            return Object.assign({}, withExtra || mine[0], {
+                seats: mine.reduce((s, b) => s + (b.seats || 1), 0),
+                extra_seats_pending: withExtra ? withExtra.extra_seats_pending : 0
+            });
         }
 
         function confirmCustomCalendar() {
@@ -4584,7 +4590,12 @@
             // Seat bookings on a Captain route use the booking-stage endpoint
             if (String(rideId).startsWith('BOOK-')) {
                 const trip = Object.values(captainTripsState).find(t => (t.bookings || []).some(b => b.id === rideId));
-                if (trip) return updateBookingStage(trip.id, rideId, nextStatus);
+                if (trip) {
+                    // Merged ride (passenger with several bookings) → update them all together
+                    const ids = (lastTrackedRideObj && lastTrackedRideObj._bookingIds && lastTrackedRideObj._bookingIds.includes(rideId))
+                        ? lastTrackedRideObj._bookingIds : [rideId];
+                    return updateBookingGroupStage(trip.id, ids, nextStatus);
+                }
             }
             try {
                 const res = await fetch(`/api/rides/${rideId}/status`, {
@@ -4890,7 +4901,18 @@
                 // Confirmed passengers stay on the route card (route seat bookings + accepted ride requests)
                 const stageLbl = { 'ACCEPTED': 'Accepted', 'EN_ROUTE': 'On Way', 'ARRIVED_PICKUP': 'Arrived', 'TRIP_STARTED': 'On Trip', 'COMPLETED': 'Done' };
                 const confirmedRows = [
-                    ...acceptedBids.map(b => ({ id: b.id, name: b.passenger_name, seats: b.seats || 1, amount: b.amount, status: b.status, extra: b.extra_seats_pending || 0, extraAmt: b.extra_amount_pending || 0 })),
+                    ...groupByPassenger(acceptedBids).map(list => {
+                        const ex = list.find(b => b.extra_seats_pending);
+                        return {
+                            id: (ex || list[0]).id,
+                            name: list[0].passenger_name,
+                            seats: list.reduce((s, b) => s + (b.seats || 1), 0),
+                            amount: list.reduce((s, b) => s + Number(b.amount || 0), 0),
+                            status: topStage(list.map(b => b.status)),
+                            extra: ex ? ex.extra_seats_pending : 0,
+                            extraAmt: ex ? (ex.extra_amount_pending || 0) : 0
+                        };
+                    }),
                     ...seatInfo.directRides.map(r => ({ name: r.passenger_name, seats: r.passenger_seats || 1, amount: (r.accepted_bid && r.accepted_bid.amount) || r.proposed_fare || 0, status: r.status }))
                 ];
                 let seatNo = 0;
@@ -5310,81 +5332,70 @@
             };
         }
 
-        // Passenger side: ALL my accepted seats on Captain routes (shown in Active Ride)
-        let selectedMyBookingId = null;
+        // ---- One passenger = one booking: merge any multiple bookings by the same person on a route ----
+        function passengerKey(b) {
+            if (b.passenger_id) return 'id:' + b.passenger_id;
+            const ph = String(b.passenger_phone || '').replace(/\D/g, '');
+            if (ph) return 'ph:' + ph;
+            return 'n:' + String(b.passenger_name || '').trim().toLowerCase();
+        }
 
-        function getMyActiveBookingRides() {
-            if (!currentUser) return [];
+        function topStage(statuses) {
+            const order = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED', 'COMPLETED'];
+            return statuses.slice().sort((a, b) => order.indexOf(b) - order.indexOf(a))[0];
+        }
+
+        function groupByPassenger(bookings) {
+            const groups = {};
+            bookings.forEach(b => { const k = passengerKey(b); (groups[k] = groups[k] || []).push(b); });
+            return Object.values(groups).map(list =>
+                list.slice().sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }))
+            );
+        }
+
+        // One ride-shaped object for a passenger's bookings on a trip: first booking ID, total seats & fare
+        function mergedBookingRide(trip, list) {
+            const r = bookingToRide(trip, list[0]);
+            const seats = list.reduce((s, b) => s + (b.seats || 1), 0);
+            const amount = list.reduce((s, b) => s + Number(b.amount || 0), 0);
+            r.status = topStage(list.map(b => b.status));
+            r.passenger_seats = seats;
+            r.proposed_fare = amount;
+            r.accepted_bid.amount = amount;
+            r._bookingIds = list.map(b => b.id);
+            return r;
+        }
+
+        // Passenger side: my confirmed seats on a Captain route, merged into one ride (shown in Active Ride)
+        function getMyActiveBookingRide() {
+            if (!currentUser) return null;
             const myPhone = currentUser.phone ? String(currentUser.phone).replace(/\D/g, '') : '';
-            const list = [];
+            let found = null;
             Object.values(captainTripsState).forEach(t => {
                 if (!t || t.status === 'CANCELLED') return;
-                (t.bookings || []).forEach(b => {
-                    const mine = (currentUser.id && b.passenger_id === currentUser.id) ||
-                        (myPhone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === myPhone);
-                    if (mine && ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'].includes(b.status)) {
-                        list.push(bookingToRide(t, b));
-                    }
-                });
+                const mine = (t.bookings || []).filter(b =>
+                    ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'].includes(b.status) && (
+                        (currentUser.id && b.passenger_id === currentUser.id) ||
+                        (myPhone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === myPhone)
+                    ));
+                if (mine.length) found = mergedBookingRide(t, mine.sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true })));
             });
-            return list;
+            return found;
         }
 
-        function getMyActiveBookingRide() {
-            const list = getMyActiveBookingRides();
-            if (!list.length) { selectedMyBookingId = null; return null; }
-            let sel = list.find(r => r.id === selectedMyBookingId);
-            if (!sel) {
-                // Default to the booking furthest along (e.g. Captain already On Way)
-                const order = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'];
-                sel = list.slice().sort((a, b) => order.indexOf(b.status) - order.indexOf(a.status))[0];
-                selectedMyBookingId = sel.id;
-            }
-            return sel;
-        }
-
-        function selectMyBooking(bookingId) {
-            selectedMyBookingId = bookingId;
-            renderActiveRideTab(getMyActiveBookingRide());
-            if (activeTab === 'PASSENGER-ACTIVE') refreshActiveRouteMap(true);
-        }
-
-        function renderMyBookingsBar(ride) {
+        function renderMyBookingsBar() {
+            // Bookings are merged into one card now; seat count shows in the trip details badge
             const bar = document.getElementById('activeRideBookingsBar');
-            const pillsEl = document.getElementById('activeRideBookingPills');
-            const sumEl = document.getElementById('activeRideBookingsSummary');
-            if (!bar || !pillsEl) return;
-            const list = (ride && ride._isBooking) ? getMyActiveBookingRides().filter(r => r._tripId === ride._tripId) : [];
-            if (list.length < 2) { bar.classList.add('hidden'); return; }
-            bar.classList.remove('hidden');
-            const stageShort = { 'ACCEPTED': 'Accepted', 'EN_ROUTE': 'On Way', 'ARRIVED_PICKUP': 'Arrived', 'TRIP_STARTED': 'On Trip' };
-            pillsEl.innerHTML = list.map(r => {
-                const active = r.id === ride.id;
-                const seats = r.passenger_seats || 1;
-                const style = active
-                    ? 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;'
-                    : 'background:#eef2f6;color:#0f172a;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;';
-                const txt = active ? '#ffffff' : '#0f172a';
-                const sub = active ? 'rgba(255,255,255,0.8)' : '#64748b';
-                return `<button type="button" onclick="selectMyBooking('${escHtml(r.id)}')"
-                    class="shrink-0 flex flex-col items-start px-3 py-1 rounded-full text-[11px] font-bold leading-tight transition active:scale-95 cursor-pointer" style="${style}">
-                    <span style="color:${txt} !important;">${escHtml(r.id)} • ${seats} seat${seats > 1 ? 's' : ''}</span>
-                    <span class="text-[9px] font-semibold" style="color:${sub} !important;">${stageShort[r.status] || r.status}</span>
-                </button>`;
-            }).join('');
-            const totalSeats = list.reduce((s, r) => s + (r.passenger_seats || 1), 0);
-            const totalFare = list.reduce((s, r) => s + Number(r.proposed_fare || 0), 0);
-            if (sumEl) sumEl.innerText = `You have ${totalSeats} seats on this trip (${list.length} bookings) • PKR ${totalFare} total`;
+            if (bar) bar.classList.add('hidden');
         }
 
-        // Captain side: all confirmed passengers (route seat bookings + directly accepted ride requests)
+        // Captain side: all confirmed passengers (route seat bookings merged per passenger + accepted ride requests)
         function getCaptainActiveItems() {
             const items = [];
             Object.values(captainTripsState).forEach(t => {
                 if (!isMyCaptainTrip(t) || t.status === 'CANCELLED') return;
-                (t.bookings || []).forEach(b => {
-                    if (LIVE_STAGES.includes(b.status)) items.push(bookingToRide(t, b));
-                });
+                const live = (t.bookings || []).filter(b => LIVE_STAGES.includes(b.status));
+                groupByPassenger(live).forEach(list => items.push(mergedBookingRide(t, list)));
             });
             Object.values(ridesState).forEach(r => {
                 if (['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'].includes(r.status) && isCaptainAssignedToRide(r)) {
@@ -5688,6 +5699,17 @@
             }
         }
 
+        // Move every booking of one passenger to the same stage (keeps merged bookings in sync)
+        async function updateBookingGroupStage(tripId, bookingIds, nextStatus) {
+            const order = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED', 'COMPLETED'];
+            const trip = captainTripsState[tripId];
+            for (const id of bookingIds) {
+                const b = trip && (trip.bookings || []).find(x => x.id === id);
+                if (b && order.indexOf(b.status) >= order.indexOf(nextStatus)) continue; // already there
+                await updateBookingStage(tripId, id, nextStatus);
+            }
+        }
+
         function advanceSelectedCaptainPassenger() {
             const sel = getSelectedCaptainItem();
             if (!sel) return;
@@ -5695,7 +5717,7 @@
             const next = nextMap[sel.status];
             if (!next) return;
             if (sel._isBooking) {
-                updateBookingStage(sel._tripId, sel.id, next);
+                updateBookingGroupStage(sel._tripId, sel._bookingIds || [sel.id], next);
             } else {
                 updateRideStatus(sel.id, next);
             }
@@ -6070,7 +6092,7 @@
             } else {
                 const distKm = ride.distance_km || Math.round(haversineKm(orig.lat, orig.lng, dest.lat, dest.lng));
                 const durMins = ride.estimated_duration_mins || 0;
-                const durStr = durMins >= 60 ? `~${Math.floor(durMins / 60)}h ${durMins % 60}m` : (durMins > 0 ? `~${durMins}m` : ride.status);
+                const durStr = durMins >= 60 ? `~${Math.floor(durMins / 60)}h ${durMins % 60}m` : (durMins > 0 ? `~${durMins}m` : ({ ACCEPTED: 'Accepted', EN_ROUTE: 'On the way', ARRIVED_PICKUP: 'Captain arrived', TRIP_STARTED: 'On trip', COMPLETED: 'Completed' }[ride.status] || ride.status));
                 if (subMapEl) subMapEl.innerText = 'Real-time highway route & live GPS tracking';
                 if (distBadge) distBadge.innerText = `${distKm} km`;
                 if (ovEta) ovEta.innerText = durStr;
