@@ -90,6 +90,9 @@ class OfficeSubscribe(BaseModel):
     passenger_id: str
     stop: str
     shift: str = "BOTH"   # BOTH | MORNING | EVENING
+    seats: int = 1
+    amount: Optional[int] = None   # monthly total offered; None = Captain's price
+    instant: bool = False          # True = accepting the Captain's price → confirmed immediately
 
 
 class OfficeActor(BaseModel):
@@ -103,7 +106,7 @@ def _route_out(r: dict, subs: List[dict]) -> dict:
     except Exception:
         stops = []
     my_subs = [s for s in subs if s["route_id"] == r["id"]]
-    taken = len([s for s in my_subs if s["status"] == "ACTIVE"])
+    taken = sum(int(s.get("seats") or 1) for s in my_subs if s["status"] == "ACTIVE")
     return {
         "id": r["id"], "captain_id": r["captain_id"], "captain_name": r.get("captain_name"),
         "captain_phone": r.get("captain_phone"), "captain_avatar": r.get("captain_avatar"),
@@ -199,19 +202,28 @@ async def subscribe_office_route(route_id: str, req: OfficeSubscribe):
         raise HTTPException(status_code=400, detail="You can't join your own route")
     if any(s["passenger_id"] == pas["id"] for s in route["subscriptions"]):
         raise HTTPException(status_code=400, detail="You already have a request or seat on this route")
-    if route["seats_left"] <= 0:
-        raise HTTPException(status_code=400, detail="This route is full")
+    seats = max(1, min(int(req.seats or 1), 4))
+    if route["seats_left"] < seats:
+        raise HTTPException(status_code=400, detail=f"Only {route['seats_left']} seat(s) left on this route")
     stop = (req.stop or "").strip()
     if stop not in route["stops"]:
         raise HTTPException(status_code=400, detail="Pick one of the route's stops")
     shift = req.shift if req.shift in ("BOTH", "MORNING", "EVENING") else "BOTH"
+    asking = route["monthly_price"] * seats
+    amount = int(req.amount) if req.amount else asking
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="Enter a valid monthly offer")
+    # Same rule as Intercity: accepting the Captain's own price books instantly; a lower counter-bid waits for approval
+    status = "ACTIVE" if (req.instant and amount >= asking) else "PENDING"
     sid = f"SUB-{uuid.uuid4().hex[:8].upper()}"
     db_execute("""
-    INSERT INTO office_subscriptions (id, route_id, passenger_id, passenger_name, passenger_phone, passenger_avatar, stop, shift, status, start_date, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (sid, route_id, pas["id"], pas.get("name"), pas.get("phone"), pas.get("avatar"), stop, shift, "PENDING",
-          time.strftime("%Y-%m-%d"), time.time()))
-    await _broadcast("SUB_REQUESTED", route_id, {"subscription_id": sid, "passenger_name": pas.get("name"), "captain_id": route["captain_id"]})
+    INSERT INTO office_subscriptions (id, route_id, passenger_id, passenger_name, passenger_phone, passenger_avatar, stop, shift, status, start_date, created_at, amount, seats)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (sid, route_id, pas["id"], pas.get("name"), pas.get("phone"), pas.get("avatar"), stop, shift, status,
+          time.strftime("%Y-%m-%d"), time.time(), amount, seats))
+    if status == "ACTIVE":
+        db_execute("UPDATE office_requests SET status = ? WHERE passenger_id = ? AND status = ?", ("MATCHED", pas["id"], "OPEN"))
+    await _broadcast("SUB_ACTIVE" if status == "ACTIVE" else "SUB_REQUESTED", route_id, {"subscription_id": sid, "passenger_id": pas["id"], "passenger_name": pas.get("name"), "captain_id": route["captain_id"], "amount": amount, "seats": seats, "instant": status == "ACTIVE"})
     return {"status": "success", "route": _get_route(route_id)}
 
 
@@ -303,6 +315,8 @@ class OfficeRequestCreate(BaseModel):
     evening_time: Optional[str] = "18:00"
     days: List[str] = ["Mon", "Tue", "Wed", "Thu", "Fri"]
     budget: Optional[int] = None
+    seats: int = 1
+    offer: Optional[int] = None   # monthly offer (Phase A bidding); stored in budget
 
 
 class OfficeOffer(BaseModel):
@@ -317,6 +331,8 @@ def _request_out(q: dict) -> dict:
         "passenger_avatar": q.get("passenger_avatar"), "city": q.get("city"), "home": q.get("home"),
         "office": q.get("office"), "morning_time": q.get("morning_time"), "evening_time": q.get("evening_time"),
         "days": (q.get("days") or "").split(",") if q.get("days") else [], "budget": q.get("budget"),
+        "offer": q.get("budget"), "seats": int(q.get("seats") or 1), "passenger_phone": q.get("passenger_phone"),
+        "bids": _bids_for(q["id"]),
         "status": q.get("status"), "created_at": q.get("created_at")
     }
 
@@ -356,7 +372,8 @@ async def create_office_request(req: OfficeRequestCreate):
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (qid, pas["id"], pas.get("name"), pas.get("phone"), pas.get("avatar"), (req.city or "Lahore")[:40], home, office,
           (req.morning_time or "")[:5], (req.evening_time or "")[:5], ",".join(days),
-          int(req.budget) if req.budget else None, "OPEN", time.time()))
+          int(req.offer or req.budget) if (req.offer or req.budget) else None, "OPEN", time.time()))
+    db_execute("UPDATE office_requests SET seats = ? WHERE id = ?", (max(1, min(int(req.seats or 1), 4)), qid))
     await _broadcast_requests("REQUEST_CREATED", {"request_id": qid, "passenger_name": pas.get("name"), "city": req.city})
     return {"status": "success", "request_id": qid, "requests": _open_requests()}
 
@@ -400,4 +417,136 @@ async def offer_office_seat(request_id: str, req: OfficeOffer):
           req.stop, "BOTH", "OFFERED", time.strftime("%Y-%m-%d"), time.time()))
     await _broadcast("SUB_OFFERED", route["id"], {"subscription_id": sid, "passenger_id": q["passenger_id"],
                                                  "captain_id": route["captain_id"], "captain_name": route.get("captain_name")})
+    return {"status": "success", "route": _get_route(route["id"])}
+
+
+# ================= PHASE A: BIDDING (same model as Intercity, monthly) =================
+# Passenger commute request carries a monthly offer + seats; Captains counter-bid with one of their routes.
+OFFICE_BID_TTL = 24 * 3600   # monthly decision → bids stay open for 24 h
+
+
+def _office_migrations():
+    for stmt in (
+        "ALTER TABLE office_subscriptions ADD COLUMN amount INTEGER",
+        "ALTER TABLE office_subscriptions ADD COLUMN seats INTEGER DEFAULT 1",
+        "ALTER TABLE office_requests ADD COLUMN seats INTEGER DEFAULT 1",
+    ):
+        try:
+            db_execute(stmt)
+        except Exception:
+            pass   # column already exists
+    db_execute("""
+    CREATE TABLE IF NOT EXISTS office_bids (
+        id TEXT PRIMARY KEY,
+        request_id TEXT NOT NULL,
+        captain_id TEXT NOT NULL,
+        captain_name TEXT,
+        captain_phone TEXT,
+        captain_avatar TEXT,
+        vehicle TEXT,
+        route_id TEXT,
+        stop TEXT,
+        pickup_time TEXT,
+        amount INTEGER NOT NULL,
+        status TEXT DEFAULT 'PENDING',
+        created_at REAL
+    );
+    """)
+
+
+try:
+    _office_migrations()
+except Exception as e:
+    print(f"[office] migrations failed: {e}")
+
+
+class OfficeBidCreate(BaseModel):
+    captain_id: str
+    route_id: str
+    stop: str
+    amount: int
+
+
+def _bids_for(request_id: str) -> List[dict]:
+    now = time.time()
+    rows = db_fetch_all("SELECT * FROM office_bids WHERE request_id = ? AND status = ? ORDER BY created_at DESC", (request_id, "PENDING"))
+    return [b for b in rows if now - float(b.get("created_at") or now) < OFFICE_BID_TTL]
+
+
+@router.post("/api/office/requests/{request_id}/bid")
+async def bid_office_request(request_id: str, req: OfficeBidCreate):
+    """Captain counter-bids (or accepts the passenger's offer) on a commute request using one of their routes."""
+    q = db_fetch_one("SELECT * FROM office_requests WHERE id = ?", (request_id,))
+    if not q or q.get("status") != "OPEN":
+        raise HTTPException(status_code=404, detail="This commute request is no longer open")
+    route = _get_route(req.route_id)
+    if not route or route["status"] != "ACTIVE" or route["captain_id"] != req.captain_id:
+        raise HTTPException(status_code=403, detail="Pick one of your own active office routes")
+    if q["passenger_id"] == req.captain_id:
+        raise HTTPException(status_code=400, detail="You can't bid on your own request")
+    seats = int(q.get("seats") or 1)
+    if route["seats_left"] < seats:
+        raise HTTPException(status_code=400, detail=f"Your route has only {route['seats_left']} seat(s) left")
+    if req.stop not in route["stops"]:
+        raise HTTPException(status_code=400, detail="Pick one of the route's stops")
+    if int(req.amount or 0) <= 0:
+        raise HTTPException(status_code=400, detail="Enter a valid monthly price")
+    cap = get_user_by_id(req.captain_id) or {}
+    # One live bid per Captain per request — a new one replaces the old
+    db_execute("UPDATE office_bids SET status = ? WHERE request_id = ? AND captain_id = ? AND status = ?", ("REPLACED", request_id, req.captain_id, "PENDING"))
+    bid_id = f"OBID-{uuid.uuid4().hex[:8].upper()}"
+    db_execute("""
+    INSERT INTO office_bids (id, request_id, captain_id, captain_name, captain_phone, captain_avatar, vehicle, route_id, stop, pickup_time, amount, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (bid_id, request_id, req.captain_id, cap.get("name"), cap.get("phone"), cap.get("avatar"), cap.get("vehicle"),
+          route["id"], req.stop, route.get("morning_time"), int(req.amount), "PENDING", time.time()))
+    await _broadcast_requests("BID_CREATED", {"request_id": request_id, "passenger_id": q["passenger_id"],
+                                              "captain_name": cap.get("name"), "amount": int(req.amount)})
+    return {"status": "success", "requests": _open_requests()}
+
+
+@router.post("/api/office/bids/{bid_id}/{action}")
+async def answer_office_bid(bid_id: str, action: str, req: OfficeActor):
+    """Passenger accepts / declines a Captain's bid; Captain can withdraw (cancel) their own bid."""
+    b = db_fetch_one("SELECT * FROM office_bids WHERE id = ?", (bid_id,))
+    if not b or b.get("status") != "PENDING":
+        raise HTTPException(status_code=404, detail="This offer is no longer available")
+    q = db_fetch_one("SELECT * FROM office_requests WHERE id = ?", (b["request_id"],))
+    if not q:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if action == "cancel":
+        if b["captain_id"] != req.user_id:
+            raise HTTPException(status_code=403, detail="Not allowed")
+        db_execute("UPDATE office_bids SET status = ? WHERE id = ?", ("WITHDRAWN", bid_id))
+        await _broadcast_requests("BID_WITHDRAWN", {"request_id": q["id"]})
+        return {"status": "success"}
+    if q["passenger_id"] != req.user_id:
+        raise HTTPException(status_code=403, detail="Only the passenger can answer this offer")
+    if action == "decline":
+        db_execute("UPDATE office_bids SET status = ? WHERE id = ?", ("DECLINED", bid_id))
+        await _broadcast_requests("BID_DECLINED", {"request_id": q["id"], "captain_id": b["captain_id"]})
+        return {"status": "success"}
+    if action != "accept":
+        raise HTTPException(status_code=400, detail="Unknown action")
+    route = _get_route(b["route_id"])
+    seats = int(q.get("seats") or 1)
+    if not route or route["status"] != "ACTIVE":
+        raise HTTPException(status_code=404, detail="That route is no longer available")
+    if route["seats_left"] < seats:
+        raise HTTPException(status_code=400, detail="Sorry, that route just filled up")
+    if any(s["passenger_id"] == q["passenger_id"] and s["status"] == "ACTIVE" for s in route["subscriptions"]):
+        raise HTTPException(status_code=400, detail="You already have a seat on this route")
+    sid = f"SUB-{uuid.uuid4().hex[:8].upper()}"
+    db_execute("""
+    INSERT INTO office_subscriptions (id, route_id, passenger_id, passenger_name, passenger_phone, passenger_avatar, stop, shift, status, start_date, created_at, amount, seats)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (sid, route["id"], q["passenger_id"], q.get("passenger_name"), q.get("passenger_phone"), q.get("passenger_avatar"),
+          b.get("stop"), "BOTH", "ACTIVE", time.strftime("%Y-%m-%d"), time.time(), int(b["amount"]), seats))
+    db_execute("UPDATE office_bids SET status = ? WHERE id = ?", ("ACCEPTED", bid_id))
+    db_execute("UPDATE office_bids SET status = ? WHERE request_id = ? AND status = ?", ("DECLINED", q["id"], "PENDING"))
+    db_execute("UPDATE office_requests SET status = ? WHERE id = ?", ("MATCHED", q["id"]))
+    await _broadcast("SUB_ACTIVE", route["id"], {"subscription_id": sid, "passenger_id": q["passenger_id"],
+                                                "passenger_name": q.get("passenger_name"), "captain_id": route["captain_id"],
+                                                "amount": int(b["amount"]), "via_bid": True})
+    await _broadcast_requests("REQUEST_MATCHED", {"request_id": q["id"]})
     return {"status": "success", "route": _get_route(route["id"])}
