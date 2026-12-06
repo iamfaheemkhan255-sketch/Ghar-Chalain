@@ -6188,11 +6188,26 @@
         }
 
         // ---------- Captain ----------
+        // Days presets (one dropdown instead of a row of chips → same panel height as Intercity)
+        const OFFICE_DAY_PRESETS = {
+            WEEKDAYS: ['Mon–Fri', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']],
+            MON_SAT: ['Mon–Sat', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']],
+            EVERYDAY: ['Every day', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']],
+            WEEKENDS: ['Weekends', ['Sat', 'Sun']]
+        };
+        function officeDaysSelect(id, onchange) {
+            return `<select id="${id}" ${onchange ? `onchange="${onchange}"` : ''} class="${officeInput()}">${Object.entries(OFFICE_DAY_PRESETS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select>`;
+        }
+        function officeDaysFrom(id) {
+            const k = (document.getElementById(id) || {}).value || 'WEEKDAYS';
+            return (OFFICE_DAY_PRESETS[k] || OFFICE_DAY_PRESETS.WEEKDAYS)[1].slice();
+        }
+
         function officeCaptainShell() {
             const cities = Object.keys(citiesData || {}).sort();
             const lbl = 'text-xs text-slate-600 font-semibold block mb-1 truncate';
             const pill = 'background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;';
-            // Same 7 + 5 layout as Intercity "Post Route" + "Live Passenger Counter-Bids"
+            // Same 7 + 5 layout and 450px height as Intercity "Post Route" + "Live Passenger Counter-Bids"
             return `
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                 <div class="lg:col-span-7 glass-card-glow panel-lock p-4 sm:p-5 space-y-3">
@@ -6204,31 +6219,23 @@
                         <span class="text-[11px] px-3 py-1 rounded-full font-mono font-bold hidden sm:inline-block" style="${pill}">CAPTAIN</span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div class="sm:col-span-2"><label class="${lbl}"><i class="fas fa-building text-amber-500 text-[10px] mr-1"></i> Route title</label>
-                            <input id="offTitle" class="${officeInput()}" maxlength="80" placeholder="Johar Town → Gulberg Office Park"></div>
-                        <div><label class="${lbl}"><i class="fas fa-city text-emerald-500 text-[10px] mr-1"></i> City</label>
+                        <div><label class="${lbl}"><i class="fas fa-city text-amber-500 text-[10px] mr-1"></i> City</label>
                             <select id="offCity" class="${officeInput()}">${(cities.length ? cities : ['Lahore']).map(c => `<option ${c === (currentUser && currentUser.city) ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}</select></div>
+                        <div class="sm:col-span-2"><label class="${lbl}"><i class="fas fa-location-dot text-rose-500 text-[10px] mr-1"></i> Stops in order <span class="font-normal text-slate-400">(first pickup → office)</span></label>
+                            <div class="flex gap-2">
+                                <input id="offStopInput" class="${officeInput()}" maxlength="60" placeholder="e.g. Thokar, Johar Town…"
+                                    onkeydown="if(event.key==='Enter'){event.preventDefault();addOfficeStop();}">
+                                <button type="button" onclick="addOfficeStop()" class="px-4 rounded-xl text-xs font-black shrink-0 cursor-pointer" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;">Add</button>
+                            </div></div>
                     </div>
-                    <div>
-                        <label class="${lbl}"><i class="fas fa-location-dot text-rose-500 text-[10px] mr-1"></i> Stops in order <span class="font-normal text-slate-400">(first pickup → office)</span></label>
-                        <div class="flex gap-2">
-                            <input id="offStopInput" class="${officeInput()}" maxlength="60" placeholder="e.g. Johar Town, Expo Centre gate"
-                                onkeydown="if(event.key==='Enter'){event.preventDefault();addOfficeStop();}">
-                            <button type="button" onclick="addOfficeStop()" class="px-4 rounded-xl text-xs font-black shrink-0 cursor-pointer" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;">Add</button>
-                        </div>
-                        <div id="offStopsList" class="flex flex-wrap gap-1.5 mt-1.5"></div>
-                    </div>
+                    <div id="offStopsList" class="flex flex-wrap gap-1.5 min-h-[22px] -mt-1"></div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div><label class="${lbl}"><i class="fas fa-sun text-amber-500 text-[10px] mr-1"></i> Morning</label><input id="offMorning" type="time" value="08:00" class="${officeInput()}"></div>
                         <div><label class="${lbl}"><i class="fas fa-moon text-slate-500 text-[10px] mr-1"></i> Evening</label><input id="offEvening" type="time" value="18:00" class="${officeInput()}"></div>
-                        <div><label class="${lbl}">Vehicle</label>
-                            <select id="offVehicle" class="${officeInput()}" onchange="document.getElementById('offSeats').value = ({CAR:4,VAN:7,HIACE:14})[this.value] || 4">
-                                ${Object.entries(OFFICE_VEHICLES).map(([k, [n, s]]) => `<option value="${k}">${n} (${s})</option>`).join('')}
-                            </select></div>
-                        <div><label class="${lbl}">Who can join</label>
+                        <div><label class="${lbl}"><i class="fas fa-calendar-week text-teal-600 text-[10px] mr-1"></i> Days</label>${officeDaysSelect('offDays')}</div>
+                        <div><label class="${lbl}"><i class="fas fa-user-group text-slate-500 text-[10px] mr-1"></i> Who can join</label>
                             <select id="offGender" class="${officeInput()}">${Object.entries(GENDER_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
                     </div>
-                    <div><label class="${lbl}">Days</label><div id="offDaysRow" class="flex flex-wrap gap-1.5"></div></div>
                     <!-- Price box: same style as Intercity fare box -->
                     <div class="bg-slate-950 border border-emerald-900/40 p-3 rounded-2xl space-y-1.5">
                         <div class="flex justify-between items-center gap-2">
@@ -6240,6 +6247,10 @@
                                 <span class="absolute left-4 text-emerald-400 font-extrabold text-sm">PKR</span>
                                 <input id="offPrice" type="number" min="500" step="500" value="9000" class="w-full rounded-xl py-2 pl-14 pr-3 text-lg font-black focus:outline-none transition font-mono">
                             </div>
+                            <select id="offVehicle" class="rounded-xl py-2 px-3 text-xs font-bold focus:outline-none cursor-pointer shrink-0"
+                                onchange="document.getElementById('offSeats').value = ({CAR:4,VAN:7,HIACE:14})[this.value] || 4">
+                                ${Object.entries(OFFICE_VEHICLES).map(([k, [n]]) => `<option value="${k}">${n.split(' ')[0]}</option>`).join('')}
+                            </select>
                             <select id="offSeats" class="rounded-xl py-2 px-3 text-xs font-bold focus:outline-none cursor-pointer shrink-0">
                                 ${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}" ${i + 1 === 4 ? 'selected' : ''}>${i + 1} Seat${i ? 's' : ''}</option>`).join('')}
                             </select>
@@ -6318,8 +6329,8 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        captain_id: currentUser.id, title: val('offTitle'), city: val('offCity'), stops: officeDraft.stops,
-                        morning_time: val('offMorning'), evening_time: val('offEvening'), days: officeDraft.days,
+                        captain_id: currentUser.id, title: officeDraft.stops.length >= 2 ? `${officeDraft.stops[0]} → ${officeDraft.stops[officeDraft.stops.length - 1]}` : '', city: val('offCity'), stops: officeDraft.stops,
+                        morning_time: val('offMorning'), evening_time: val('offEvening'), days: officeDaysFrom('offDays'),
                         vehicle_type: val('offVehicle'), seats: parseInt(val('offSeats')) || 4,
                         monthly_price: parseInt(val('offPrice')) || 0, gender: val('offGender'), notes: val('offNotes')
                     })
@@ -6431,11 +6442,11 @@
                         <div><label class="${lbl}"><i class="fas fa-building text-rose-500 text-[10px] mr-1"></i> Office area</label>
                             <input id="offFindOffice" oninput="renderOfficePassengerLists()" class="${officeInput()}" maxlength="60" placeholder="e.g. Gulberg, Arfa Tower"></div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-3 gap-2.5">
                         <div><label class="${lbl}"><i class="fas fa-sun text-amber-500 text-[10px] mr-1"></i> Morning pickup</label><input id="offFindMorning" type="time" value="08:00" onchange="renderOfficePassengerLists()" class="${officeInput()}"></div>
                         <div><label class="${lbl}"><i class="fas fa-moon text-slate-500 text-[10px] mr-1"></i> Evening return</label><input id="offFindEvening" type="time" value="18:00" onchange="renderOfficePassengerLists()" class="${officeInput()}"></div>
+                        <div><label class="${lbl}"><i class="fas fa-calendar-week text-teal-600 text-[10px] mr-1"></i> Days</label>${officeDaysSelect("offFindDays", "renderOfficePassengerLists()")}</div>
                     </div>
-                    <div><label class="${lbl}">Days</label><div id="offFindDays" class="flex flex-wrap gap-1.5"></div></div>
                     <div class="bg-slate-950 border border-emerald-900/40 p-3 rounded-2xl space-y-1.5">
                         <div class="flex justify-between items-center gap-2">
                             <label class="text-xs text-slate-200 font-bold">Your Budget per Month (PKR)</label>
@@ -6541,7 +6552,7 @@
             const shiftLbl = { BOTH: 'Morning + Evening', MORNING: 'Morning only', EVENING: 'Evening only' };
             const val = id => ((document.getElementById(id) || {}).value || '').trim();
             const need = { city: val('offFindCity'), home: val('offFindHome'), office: val('offFindOffice'), morning: val('offFindMorning'),
-                evening: val('offFindEvening'), days: officeSearch.days, budget: parseInt(val('offFindBudget')) || 0 };
+                evening: val('offFindEvening'), days: officeDaysFrom('offFindDays'), budget: parseInt(val('offFindBudget')) || 0 };
 
             // My open commute request
             const reqBox = document.getElementById('offMyRequestBox');
@@ -6625,7 +6636,7 @@
                 const res = await fetch('/api/office/requests', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ passenger_id: currentUser.id, city: val('offFindCity'), home: val('offFindHome'), office: val('offFindOffice'),
-                        morning_time: val('offFindMorning'), evening_time: val('offFindEvening'), days: officeSearch.days, budget: parseInt(val('offFindBudget')) || null })
+                        morning_time: val('offFindMorning'), evening_time: val('offFindEvening'), days: officeDaysFrom('offFindDays'), budget: parseInt(val('offFindBudget')) || null })
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || 'Could not post request');
