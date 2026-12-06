@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from backend.models import (
     CreateRideRequest, CreateCaptainTripRequest, SignupRequest, LoginRequest, LoginCheckRequest,
     CreateBidRequest, AcceptBidRequest, UpdateRideStatusRequest, SendOtpRequest, VerifyOtpRequest,
-    AdminLoginRequest, SwitchRoleRequest, CreateTripBookingRequest
+    AdminLoginRequest, SwitchRoleRequest, CreateTripBookingRequest, ExtraSeatsRequest
 )
 from backend.database import (
     hash_password, verify_password, create_user_in_db, update_user_in_db,
@@ -395,6 +395,15 @@ async def book_captain_trip_seat(trip_id: str, req: CreateTripBookingRequest):
                     rem = int(60 - (now_ts - b_created))
                     raise HTTPException(status_code=400, detail=f"Your seat counter-bid is already active ({rem}s left). Wait for it to expire before bidding again.")
 
+    # One confirmed booking per passenger per route — extra seats go through the extra-seats request
+    for b in trip.get("bookings", []):
+        if b.get("status") in ("ACCEPTED", "EN_ROUTE", "ARRIVED_PICKUP", "TRIP_STARTED"):
+            b_phone = "".join(filter(str.isdigit, b.get("passenger_phone") or ""))
+            same_id = req.passenger_id and b.get("passenger_id") and str(req.passenger_id) == str(b.get("passenger_id"))
+            same_phone = clean_p and b_phone and clean_p == b_phone
+            if same_id or same_phone:
+                raise HTTPException(status_code=400, detail="You already have a confirmed booking on this route. Use 'Request +1 seat' to add seats.")
+
     booking = store.add_trip_booking(
         trip_id=trip_id,
         passenger_id=req.passenger_id,
@@ -416,6 +425,31 @@ async def book_captain_trip_seat(trip_id: str, req: CreateTripBookingRequest):
         "booking": booking
     })
     return {"status": "success", "booking": booking, "trip": store.captain_trips.get(trip_id)}
+
+@app.post("/api/captain-trips/{trip_id}/bookings/{booking_id}/extra-seats")
+async def request_extra_seats_http(trip_id: str, booking_id: str, req: ExtraSeatsRequest):
+    res = store.request_extra_seats(trip_id, booking_id, req.seats, req.amount)
+    if not res:
+        raise HTTPException(status_code=404, detail="Booking or route not found")
+    if res.get("error"):
+        raise HTTPException(status_code=400, detail=res["error"])
+    await manager.broadcast({"type": "TRIP_BOOKING_UPDATED", "event": "EXTRA_SEATS_REQUESTED",
+                             "trip_id": trip_id, "booking_id": booking_id, "trip": res["trip"], "booking": res["booking"]})
+    return {"status": "success", "booking": res["booking"], "trip": res["trip"]}
+
+@app.post("/api/captain-trips/{trip_id}/bookings/{booking_id}/extra-seats/{decision}")
+async def resolve_extra_seats_http(trip_id: str, booking_id: str, decision: str):
+    if decision not in ("accept", "decline"):
+        raise HTTPException(status_code=400, detail="Decision must be accept or decline")
+    res = store.resolve_extra_seats(trip_id, booking_id, decision == "accept")
+    if not res:
+        raise HTTPException(status_code=404, detail="Booking or route not found")
+    if res.get("error"):
+        raise HTTPException(status_code=400, detail=res["error"])
+    await manager.broadcast({"type": "TRIP_BOOKING_UPDATED",
+                             "event": "EXTRA_SEATS_ACCEPTED" if decision == "accept" else "EXTRA_SEATS_DECLINED",
+                             "trip_id": trip_id, "booking_id": booking_id, "trip": res["trip"], "booking": res["booking"]})
+    return {"status": "success", "booking": res["booking"], "trip": res["trip"]}
 
 @app.post("/api/captain-trips/{trip_id}/bookings/{booking_id}/accept")
 async def accept_trip_booking(trip_id: str, booking_id: str):

@@ -3726,6 +3726,25 @@
                 }
                 renderAll();
             }
+            else if (data.type === 'TRIP_BOOKING_UPDATED') {
+                if (data.trip) captainTripsState[data.trip_id] = data.trip;
+                const b = data.booking || {};
+                const myPhone = currentUser && currentUser.phone ? String(currentUser.phone).replace(/\D/g, '') : '';
+                const isMyBooking = currentUser && (
+                    (currentUser.id && b.passenger_id === currentUser.id) ||
+                    (myPhone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === myPhone)
+                );
+                if (data.event === 'EXTRA_SEATS_REQUESTED' && currentRole === 'CAPTAIN' && isMyCaptainTrip(data.trip)) {
+                    playChimeNewBid();
+                    showToast(`${b.passenger_name || 'Passenger'} wants +${b.extra_seats_pending} seat(s) (PKR ${b.extra_amount_pending})`, 'fa-user-plus');
+                } else if (data.event === 'EXTRA_SEATS_ACCEPTED' && isMyBooking && currentRole === 'PASSENGER') {
+                    playChimeAccepted();
+                    showToast(`Extra seat confirmed! You now have ${b.seats} seats.`, 'fa-check-circle');
+                } else if (data.event === 'EXTRA_SEATS_DECLINED' && isMyBooking && currentRole === 'PASSENGER') {
+                    showToast('Captain declined the extra seat request.', 'fa-times-circle');
+                }
+                renderAll();
+            }
             else if (data.type === 'TRIP_BOOKING_DECLINED') {
                 if (data.trip) captainTripsState[data.trip_id] = data.trip;
                 sessionStorage.removeItem(`passengerTripBid_${data.trip_id}`);
@@ -4645,14 +4664,24 @@
                 let actionHtml = '';
 
                 if (myBooking) {
+                    const canAddSeat = !seatInfo.priv && seatInfo.left > 0 && !seatInfo.started &&
+                        ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'].includes(myBooking.status);
+                    const extraHtml = myBooking.extra_seats_pending
+                        ? `<div class="w-full py-1.5 px-3 rounded-xl text-[11px] font-bold text-center text-amber-700 bg-amber-50 border border-amber-200"><i class="fas fa-hourglass-half mr-1"></i>+${myBooking.extra_seats_pending} seat request sent • waiting for Captain</div>`
+                        : (canAddSeat ? `<button onclick="requestExtraSeat('${t.id}', '${myBooking.id}')"
+                            class="w-full py-1.5 px-3 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                            style="background:#ffffff;border:1px solid #cbd5e1;color:#0f172a !important;">
+                            <i class="fas fa-user-plus" style="color:#0f766e !important;"></i> Request +1 seat (PKR ${t.seat_price})
+                        </button>` : '');
                     actionHtml = `
-                    <div class="pt-1">
+                    <div class="pt-1 space-y-1.5">
                         <button onclick="switchAppTab('PASSENGER-ACTIVE')"
                             class="w-full py-2 px-3 font-extrabold text-xs rounded-xl transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
                             style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
                             <i class="fas fa-check-circle" style="color:#ffffff !important;"></i>
                             <span style="color:#ffffff !important;">Your ${myBooking.seats > 1 ? myBooking.seats + ' seats are' : 'seat is'} confirmed • View Active Ride</span>
                         </button>
+                        ${extraHtml}
                     </div>`;
                 } else if (myTripBid) {
                     const pct = Math.max(0, Math.min(100, (myTripBid.remaining / BID_EXPIRY_SECONDS) * 100));
@@ -4851,7 +4880,7 @@
                 // Confirmed passengers stay on the route card (route seat bookings + accepted ride requests)
                 const stageLbl = { 'ACCEPTED': 'Accepted', 'EN_ROUTE': 'On Way', 'ARRIVED_PICKUP': 'Arrived', 'TRIP_STARTED': 'On Trip', 'COMPLETED': 'Done' };
                 const confirmedRows = [
-                    ...acceptedBids.map(b => ({ name: b.passenger_name, seats: b.seats || 1, amount: b.amount, status: b.status })),
+                    ...acceptedBids.map(b => ({ id: b.id, name: b.passenger_name, seats: b.seats || 1, amount: b.amount, status: b.status, extra: b.extra_seats_pending || 0, extraAmt: b.extra_amount_pending || 0 })),
                     ...seatInfo.directRides.map(r => ({ name: r.passenger_name, seats: r.passenger_seats || 1, amount: (r.accepted_bid && r.accepted_bid.amount) || r.proposed_fare || 0, status: r.status }))
                 ];
                 let seatNo = 0;
@@ -4868,14 +4897,27 @@
                         ${confirmedRows.map(c => {
                             const from = seatNo + 1;
                             seatNo += c.seats;
-                            const seatLabel = seatInfo.priv ? 'Full Car' : (c.seats > 1 ? `Seats ${from}-${seatNo}` : `Seat ${from}`);
+                            const seatLabel = seatInfo.priv ? 'Full Car' : (c.seats > 1 ? `Seats ${from}-${seatNo} (${c.seats} seats)` : `Seat ${from}`);
+                            const extraFits = c.extra > 0 && c.extra <= seatInfo.left;
+                            const extraRow = c.extra > 0 ? `
+                                <div class="mt-1.5 pt-1.5 border-t border-emerald-800/40 flex items-center justify-between gap-2">
+                                    <span class="text-[10px] font-bold text-amber-400"><i class="fas fa-user-plus mr-1"></i>Wants +${c.extra} seat • PKR ${c.extraAmt}</span>
+                                    <span class="flex items-center gap-1 shrink-0">
+                                        ${extraFits ? `<button onclick="resolveExtraSeat('${t.id}', '${c.id}', 'accept')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-2 py-0.5 rounded-lg text-[10px] transition active:scale-95 cursor-pointer">Accept</button>`
+                                            : `<span class="text-[10px] font-bold text-rose-500">No seats left</span>`}
+                                        <button onclick="resolveExtraSeat('${t.id}', '${c.id}', 'decline')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2 py-0.5 rounded-lg text-[10px] transition active:scale-95 cursor-pointer">Decline</button>
+                                    </span>
+                                </div>` : '';
                             return `
-                            <div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 flex items-center justify-between text-[11px] gap-2">
-                                <span class="text-slate-200 font-semibold truncate">${escHtml(c.name || 'Passenger')} <span class="text-slate-400 font-normal">• ${seatLabel}</span></span>
-                                <span class="flex items-center gap-1.5 shrink-0">
-                                    <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300">${stageLbl[c.status] || c.status}</span>
-                                    <span class="font-mono font-bold text-emerald-400">PKR ${c.amount}</span>
-                                </span>
+                            <div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 text-[11px]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-slate-200 font-semibold truncate">${escHtml(c.name || 'Passenger')} <span class="text-slate-400 font-normal">• ${seatLabel}</span></span>
+                                    <span class="flex items-center gap-1.5 shrink-0">
+                                        <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300">${stageLbl[c.status] || c.status}</span>
+                                        <span class="font-mono font-bold text-emerald-400">PKR ${c.amount}</span>
+                                    </span>
+                                </div>
+                                ${extraRow}
                             </div>`;
                         }).join('')}
                         ${seatInfo.left > 0 && !seatInfo.started ? `<p class="text-[10px] text-slate-400"><i class="fas fa-satellite-dish text-amber-400 mr-1 animate-pulse"></i>Still taking bids for ${seatInfo.left} open seat${seatInfo.left > 1 ? 's' : ''}</p>` : ''}
@@ -5365,6 +5407,7 @@
             const stageShort = { 'ACCEPTED': 'Accepted', 'EN_ROUTE': 'On Way', 'ARRIVED_PICKUP': 'Arrived', 'TRIP_STARTED': 'On Trip', 'COMPLETED': 'Done' };
             const pillsEl = document.getElementById('captainPassengerPills');
             if (pillsEl) {
+                let pillSeatNo = 0;
                 const pillHtml = items.map((i, idx) => {
                     const active = i.id === sel.id;
                     const style = active
@@ -5373,12 +5416,16 @@
                     const txtColor = active ? '#ffffff' : '#0f172a';
                     const subColor = active ? 'rgba(255,255,255,0.8)' : '#64748b';
                     const firstName = String(i.passenger_name || `Passenger ${idx + 1}`).split(' ')[0];
+                    const iSeats = i.ride_type === "PRIVATE" ? 4 : (i.passenger_seats || i.seats || 1);
+                    const sFrom = pillSeatNo + 1;
+                    pillSeatNo += iSeats;
+                    const seatTxt = i.ride_type === "PRIVATE" ? "Full Car" : (iSeats > 1 ? `Seats ${sFrom}-${pillSeatNo}` : `Seat ${sFrom}`);
                     const avatar = i.passenger_avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80';
                     return `<button type="button" onclick="selectCaptainPassenger('${escHtml(i.id)}')"
                         class="shrink-0 flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] font-bold transition active:scale-95 cursor-pointer" style="${style}">
                         <img src="${escHtml(avatar)}" class="w-6 h-6 rounded-full object-cover border border-white">
                         <span class="flex flex-col items-start leading-tight">
-                            <span style="color:${txtColor} !important;">Seat ${idx + 1} • ${escHtml(firstName)}</span>
+                            <span style="color:${txtColor} !important;">${seatTxt} • ${escHtml(firstName)}${iSeats > 1 && i.ride_type !== "PRIVATE" ? ` (${iSeats})` : ""}</span>
                             <span class="text-[9px] font-semibold" style="color:${subColor} !important;">${stageShort[i.status] || i.status}</span>
                         </span>
                     </button>`;
@@ -7296,6 +7343,7 @@
                 openAuthModal('LOGIN');
                 return;
             }
+            if (blockIfAlreadyBooked(tripId)) return;
             const countEl = document.getElementById(`seatCountInput-${tripId}`);
             const privateTrip = isPrivateTrip(captainTripsState[tripId]);
             const seats = privateTrip ? 4 : (countEl ? (parseInt(countEl.value) || 1) : 1);
@@ -7327,6 +7375,7 @@
                 openAuthModal('LOGIN');
                 return;
             }
+            if (blockIfAlreadyBooked(tripId)) return;
             const input = document.getElementById(`passengerBidInput-${tripId}`);
             const countEl = document.getElementById(`seatCountInput-${tripId}`);
             if (!input) return;
@@ -7416,7 +7465,8 @@
                 openAuthModal('LOGIN');
                 return;
             }
-            const tripId = document.getElementById('seatBidTripId').value;
+            const tripId = document.getElementById("seatBidTripId").value;
+            if (blockIfAlreadyBooked(tripId)) { closeSeatBidModal(); return; }
             const seats = parseInt(document.getElementById('seatBidCount').value) || 1;
             const amount = parseInt(document.getElementById('seatBidAmount').value);
             const errEl = document.getElementById('seatBidErrorMsg');
@@ -7459,6 +7509,48 @@
                 submitBtn.disabled = false;
                 submitBtn.classList.remove('opacity-70');
             }
+        }
+
+        async function requestExtraSeat(tripId, bookingId) {
+            const trip = captainTripsState[tripId];
+            if (!trip) return;
+            try {
+                const resp = await fetch(`/api/captain-trips/${tripId}/bookings/${bookingId}/extra-seats`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ seats: 1, amount: trip.seat_price || 0 })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(data.detail || 'Could not request extra seat');
+                if (data.trip) captainTripsState[tripId] = data.trip;
+                showToast('Extra seat request sent to Captain!', 'fa-user-plus');
+                renderAll();
+            } catch (e) {
+                showToast(e.message || String(e), 'fa-exclamation-circle');
+            }
+        }
+
+        async function resolveExtraSeat(tripId, bookingId, decision) {
+            try {
+                const resp = await fetch(`/api/captain-trips/${tripId}/bookings/${bookingId}/extra-seats/${decision}`, { method: 'POST' });
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(data.detail || 'Could not update extra seat request');
+                if (data.trip) captainTripsState[tripId] = data.trip;
+                if (decision === 'accept') playChimeAccepted();
+                showToast(decision === 'accept' ? 'Extra seat added to passenger booking' : 'Extra seat request declined', decision === 'accept' ? 'fa-check-circle' : 'fa-times-circle');
+                renderAll();
+            } catch (e) {
+                showToast(e.message || String(e), 'fa-exclamation-circle');
+            }
+        }
+
+        function blockIfAlreadyBooked(tripId) {
+            const trip = captainTripsState[tripId];
+            if (trip && getMyBookingOnTrip(trip)) {
+                showToast('You already have a confirmed booking on this route. Use "Request +1 seat" instead.', 'fa-info-circle');
+                return true;
+            }
+            return false;
         }
 
         async function acceptPassengerSeatBid(tripId, bookingId) {

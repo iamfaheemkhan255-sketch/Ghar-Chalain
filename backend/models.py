@@ -211,3 +211,7 @@ class Ride(BaseModel):
     accepted_bid: Optional[Bid] = None
     created_at: str
     notes: Optional[str] = None
+
+class ExtraSeatsRequest(BaseModel):
+    seats: int = 1
+    amount: int = 0

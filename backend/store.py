@@ -392,6 +392,49 @@ class MarketplaceStore:
         save_captain_trip(trip)
         return {"booking": booking, "trip": trip}
 
+    # ---- Extra seats on an existing confirmed booking (one booking per passenger per route) ----
+    def _get_trip_booking(self, trip_id: str, booking_id: str):
+        trip = self.captain_trips.get(trip_id)
+        if not trip:
+            return None, None
+        booking = next((b for b in trip.get("bookings", []) if b["id"] == booking_id), None)
+        return trip, booking
+
+    def request_extra_seats(self, trip_id: str, booking_id: str, seats: int, amount: int) -> Optional[dict]:
+        trip, booking = self._get_trip_booking(trip_id, booking_id)
+        if not booking:
+            return None
+        if booking.get("status") not in ("ACCEPTED", "EN_ROUTE", "ARRIVED_PICKUP"):
+            return {"error": "Extra seats can only be added before the trip starts"}
+        if str(trip.get("ride_type", "")).upper() == "PRIVATE":
+            return {"error": "Private routes already include the full car"}
+        seats = max(1, int(seats or 1))
+        if seats > trip.get("available_seats", 0):
+            return {"error": f"Only {trip.get('available_seats', 0)} seat(s) left on this route"}
+        booking["extra_seats_pending"] = seats
+        booking["extra_amount_pending"] = max(0, int(amount or 0)) or seats * int(trip.get("seat_price", 0))
+        return {"booking": booking, "trip": trip}
+
+    def resolve_extra_seats(self, trip_id: str, booking_id: str, accept: bool) -> Optional[dict]:
+        trip, booking = self._get_trip_booking(trip_id, booking_id)
+        if not booking:
+            return None
+        extra = int(booking.get("extra_seats_pending") or 0)
+        if extra <= 0:
+            return {"error": "No extra seat request on this booking"}
+        if accept:
+            if extra > trip.get("available_seats", 0):
+                return {"error": f"Only {trip.get('available_seats', 0)} seat(s) left on this route"}
+            booking["seats"] = int(booking.get("seats", 1)) + extra
+            booking["amount"] = int(booking.get("amount", 0)) + int(booking.get("extra_amount_pending") or 0)
+            trip["available_seats"] = max(0, trip["available_seats"] - extra)
+            update_captain_trip_seats(trip_id, trip["available_seats"])
+            save_trip_booking(booking)
+            save_captain_trip(trip)
+        booking.pop("extra_seats_pending", None)
+        booking.pop("extra_amount_pending", None)
+        return {"booking": booking, "trip": trip}
+
     def update_captain_location(self, captain_id: str, captain_name: str, lat: float, lng: float, vehicle: str, ride_id: Optional[str] = None):
         loc = {
             "captain_id": captain_id,
