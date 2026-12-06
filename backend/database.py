@@ -443,6 +443,9 @@ def load_all_captain_trips() -> List[dict]:
             "created_at": t["created_at"],
             "bookings": bookings
         }
+        live = [b for b in bookings if b.get("status") in ("ACCEPTED", "EN_ROUTE", "ARRIVED_PICKUP", "TRIP_STARTED", "COMPLETED")]
+        if live and all(b.get("status") == "COMPLETED" for b in live):
+            trip_dict["status"] = "COMPLETED"  # finished route (all passengers dropped off)
         trips.append(trip_dict)
 
     return trips

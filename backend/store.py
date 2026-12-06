@@ -389,6 +389,10 @@ class MarketplaceStore:
             return None
         booking["status"] = status
         update_trip_booking_status(booking_id, status)
+        # Route is finished once every confirmed passenger has been dropped off
+        live = [b for b in trip.get("bookings", []) if b.get("status") in ("ACCEPTED", "EN_ROUTE", "ARRIVED_PICKUP", "TRIP_STARTED", "COMPLETED")]
+        if live and all(b.get("status") == "COMPLETED" for b in live):
+            trip["status"] = "COMPLETED"
         save_captain_trip(trip)
         return {"booking": booking, "trip": trip}
 

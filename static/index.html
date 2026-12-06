@@ -4146,6 +4146,14 @@
             return !!t && (t.ride_type === 'PRIVATE' || String(t.notes || '').toUpperCase().includes('PRIVATE'));
         }
 
+        // A route is finished once every confirmed passenger has been dropped off
+        function isTripFinished(t) {
+            if (!t) return false;
+            if (t.status === 'COMPLETED') return true;
+            const live = (t.bookings || []).filter(b => ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED', 'COMPLETED'].includes(b.status));
+            return live.length > 0 && live.every(b => b.status === 'COMPLETED');
+        }
+
         // ---- Route seat accounting (route bookings + accepted direct ride requests on the same corridor) ----
         function tripCaptainMatchesRide(t, r) {
             const ab = r && r.accepted_bid;
@@ -4628,7 +4636,7 @@
                 if (!currentUser) return false;
                 const phoneMatch = currentUser.phone && t.phone && String(t.phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '');
                 const nameMatch = currentUser.name && t.captain_name && t.captain_name.trim().toLowerCase() === currentUser.name.trim().toLowerCase();
-                return (phoneMatch || nameMatch) && t.status !== 'CANCELLED' && t.status !== 'COMPLETED';
+                return (phoneMatch || nameMatch) && t.status !== 'CANCELLED' && !isTripFinished(t);
             });
             if (existingActiveTrip) {
                 showToast(`Active route ${existingActiveTrip.id} already published — cancel it first.`, "fa-exclamation-triangle");
@@ -4801,7 +4809,7 @@
             // Keep a route listed only while it still has open seats and the trip hasn't started.
             // Full routes disappear for everyone — booked passengers track their ride in Active Ride.
             const trips = Object.values(captainTripsState).filter(t => {
-                if (!t || t.status === 'CANCELLED' || t.status === 'COMPLETED') return false;
+                if (!t || t.status === 'CANCELLED' || isTripFinished(t)) return false;
                 const info = getTripSeatInfo(t);
                 return !info.isFull && !info.started;
             });
@@ -4915,7 +4923,7 @@
         function renderCaptainOwnRoutes() {
             const container = document.getElementById('captainOwnRoutesList');
             const countBadge = document.getElementById('captainOwnRoutesCount');
-            const allTrips = Object.values(captainTripsState);
+            const allTrips = Object.values(captainTripsState).filter(t => !isTripFinished(t)); // finished routes leave Counter-Bids
             const trips = allTrips.filter(t => {
                 if (!currentUser) return false;
                 if (currentUser.phone && t.phone && String(t.phone).replace(/\D/g, '') === String(currentUser.phone).replace(/\D/g, '')) return true;
@@ -5534,7 +5542,7 @@
         function getCaptainActiveItems() {
             const items = [];
             Object.values(captainTripsState).forEach(t => {
-                if (!isMyCaptainTrip(t) || t.status === 'CANCELLED') return;
+                if (!isMyCaptainTrip(t) || t.status === 'CANCELLED' || isTripFinished(t)) return;
                 const live = (t.bookings || []).filter(b => LIVE_STAGES.includes(b.status));
                 groupByPassenger(live).forEach(list => items.push(mergedBookingRide(t, list)));
             });
@@ -5610,7 +5618,7 @@
             const seatsUsed = items.reduce((sum, i) => sum + (i.ride_type === 'PRIVATE' ? 4 : (i.passenger_seats || i.seats || 1)), 0);
             const totalFare = items.reduce((sum, i) => sum + Number(getItemFare(i) || 0), 0);
             // Use the seats offered on my published route (1-4); default to 4 when no route is published
-            const myRoute = Object.values(captainTripsState).find(t => isMyCaptainTrip(t) && t.status !== 'CANCELLED');
+            const myRoute = Object.values(captainTripsState).find(t => isMyCaptainTrip(t) && t.status !== 'CANCELLED' && !isTripFinished(t));
             const seatCap = myRoute ? getTripSeatInfo(myRoute).capacity : CAPTAIN_ROUTE_MAX_SEATS;
             if (pillEl) pillEl.innerText = `${items.length} PASSENGER${items.length === 1 ? '' : 'S'} • ${Math.min(seatsUsed, seatCap)}/${seatCap} SEATS`;
 
@@ -5832,6 +5840,17 @@
                         if (captainGPSWatchId === null) startCaptainGPSWatch(tripId);
                     } else if (nextStatus === 'COMPLETED' && !captainHasOtherActivePassengers(bookingId)) {
                         stopCaptainGPSWatch();
+                    }
+                    // Last passenger dropped off → route finished, leaves Active Routes
+                    const doneTrip = captainTripsState[tripId];
+                    if (nextStatus === 'COMPLETED' && isTripFinished(doneTrip) && !doneTrip._doneToastShown) {
+                        doneTrip._doneToastShown = true;
+                        const done = (doneTrip.bookings || []).filter(b => b.status === 'COMPLETED');
+                        const earned = done.reduce((s, b) => s + Number(b.amount || 0), 0);
+                        const seats = done.reduce((s, b) => s + (b.seats || 1), 0);
+                        stopCaptainGPSWatch();
+                        playChimeAccepted();
+                        showToast(`🏁 Trip completed! ${seats} seat(s) • PKR ${earned} earned. You can post a new route now.`, 'fa-flag-checkered');
                     }
                 }
                 renderAll();
