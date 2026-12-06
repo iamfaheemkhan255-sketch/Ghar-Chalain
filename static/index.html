@@ -5070,10 +5070,15 @@
 
         // ================= ACTIVITY BELL (Captain & Passenger) =================
         // Bookings, bids, cancellations & trip updates per role, newest first. Kept for this browser session.
-        const activityStore = { CAPTAIN: { list: [], unread: 0 }, PASSENGER: { list: [], unread: 0 } };
+        // Separate channels: Intercity (CAPTAIN / PASSENGER) and Office Routes (OFFICE_CAPTAIN / OFFICE_PASSENGER)
+        const ACTIVITY_CHANNELS = ['CAPTAIN', 'PASSENGER', 'OFFICE_CAPTAIN', 'OFFICE_PASSENGER'];
+        const activityStore = {};
+        ACTIVITY_CHANNELS.forEach(c => { activityStore[c] = { list: [], unread: 0 }; });
+        const ACTIVITY_BTN = { CAPTAIN: 'captainActivityBellBtn', PASSENGER: 'passengerActivityBellBtn', OFFICE_CAPTAIN: 'officeActivityBellBtn', OFFICE_PASSENGER: 'officeActivityBellBtn' };
+        const ACTIVITY_BADGE = { CAPTAIN: 'captainActivityBadge', PASSENGER: 'passengerActivityBadge', OFFICE_CAPTAIN: 'officeActivityBadge', OFFICE_PASSENGER: 'officeActivityBadge' };
         let activityOpenRole = null;
         try {
-            ['CAPTAIN', 'PASSENGER'].forEach(r => {
+            ACTIVITY_CHANNELS.forEach(r => {
                 activityStore[r].list = JSON.parse(sessionStorage.getItem('activity_' + r) || '[]');
                 activityStore[r].unread = parseInt(sessionStorage.getItem('activityUnread_' + r) || '0') || 0;
             });
@@ -5139,8 +5144,10 @@
         function renderActivity(role) {
             const st = activityStore[role];
             if (!st) return;
-            const badge = document.getElementById(role === 'CAPTAIN' ? 'captainActivityBadge' : 'passengerActivityBadge');
-            if (badge) {
+            const badge = document.getElementById(ACTIVITY_BADGE[role]);
+            // The single office bell shows the channel for the current role only
+            const officeCh = role.startsWith('OFFICE_');
+            if (badge && (!officeCh || role === (currentRole === 'CAPTAIN' ? 'OFFICE_CAPTAIN' : 'OFFICE_PASSENGER'))) {
                 badge.classList.toggle('hidden', st.unread <= 0);
                 badge.innerText = st.unread > 9 ? '9+' : String(st.unread);
             }
@@ -5165,7 +5172,7 @@
             if (e) e.stopPropagation();
             const pop = ensureActivityPopover();
             if (!pop.classList.contains('hidden') && activityOpenRole === role) { closeActivity(); return; }
-            const btn = document.getElementById(role === 'CAPTAIN' ? 'captainActivityBellBtn' : 'passengerActivityBellBtn');
+            const btn = document.getElementById(ACTIVITY_BTN[role]);
             const r = btn ? btn.getBoundingClientRect() : { bottom: 120, right: window.innerWidth - 16 };
             const width = Math.min(340, window.innerWidth - 32);
             pop.style.width = `${width}px`;
@@ -5196,11 +5203,11 @@
         document.addEventListener('click', (e) => {
             const pop = document.getElementById('activityPopover');
             if (!pop || pop.classList.contains('hidden')) return;
-            const btns = ['captainActivityBellBtn', 'passengerActivityBellBtn'].map(id => document.getElementById(id));
+            const btns = ['captainActivityBellBtn', 'passengerActivityBellBtn', 'officeActivityBellBtn'].map(id => document.getElementById(id));
             if (!pop.contains(e.target) && !btns.some(b => b && b.contains(e.target))) closeActivity();
         });
         window.addEventListener('resize', closeActivity);
-        setTimeout(() => { renderActivity('CAPTAIN'); renderActivity('PASSENGER'); }, 0);
+        setTimeout(() => { ACTIVITY_CHANNELS.forEach(renderActivity); }, 0);
         // ================= IN-APP CHAT (Captain ↔ Passenger) — live =================
         // One thread per direct ride ("ride:RIDE-1039") or per passenger on a route ("trip:TRIP-3003:id:42").
         // Instant send, ✓ sent / ✓✓ seen, typing…, online presence, offline outbox.
@@ -5471,7 +5478,7 @@
                 chatUnread[msg.thread_id] = (chatUnread[msg.thread_id] || 0) + 1;
                 playChimeNewBid();
                 showToast(`💬 ${msg.sender_name || 'New message'}: ${String(msg.text).slice(0, 60)}`, 'fa-comment-dots');
-                pushActivity(msg.sender_role === 'CAPTAIN' ? 'PASSENGER' : 'CAPTAIN', 'info', `Message from ${msg.sender_name || (msg.sender_role === 'CAPTAIN' ? 'Captain' : 'Passenger')}: ${String(msg.text).slice(0, 60)}`);
+                pushActivity((String(msg.thread_id).startsWith('office:') ? 'OFFICE_' : '') + (msg.sender_role === 'CAPTAIN' ? 'PASSENGER' : 'CAPTAIN'), 'info', `Message from ${msg.sender_name || (msg.sender_role === 'CAPTAIN' ? 'Captain' : 'Passenger')}: ${String(msg.text).slice(0, 60)}`);
             }
             if (String(msg.thread_id).startsWith('office:') && activeModule === 'OFFICE') officeRenderLists();
             updateChatBadges();
@@ -6164,7 +6171,18 @@
                         <i class="fas ${ic}" style="color:${tab === k ? '#fff' : '#475569'} !important;"></i><span style="color:${tab === k ? '#fff' : '#475569'} !important;">${label}</span>
                         ${dot(k) ? '<span class="w-2 h-2 rounded-full animate-pulse" style="background:#f59e0b;"></span>' : ''}</button>`).join('')}
                 </div>
-                <span class="hidden lg:flex items-center gap-3 text-xs text-slate-400"><span><i class="fas fa-calendar-check text-emerald-500 mr-1"></i>Monthly seats</span>•<span><i class="fas fa-shield-halved mr-1"></i>Verified Captains</span></span>
+                <span class="flex items-center gap-3 text-xs text-slate-400">
+                    <span class="hidden lg:inline"><i class="fas fa-calendar-check text-emerald-500 mr-1"></i>Monthly seats</span><span class="hidden lg:inline">•</span><span class="hidden lg:inline"><i class="fas fa-shield-halved mr-1"></i>Verified Captains</span>
+                    ${(() => {
+                        // Office Routes has its own 🔔 — only office bookings, bids, payments, daily ride & office chat
+                        const ch = role === 'CAPTAIN' ? 'OFFICE_CAPTAIN' : 'OFFICE_PASSENGER';
+                        const n = (activityStore[ch] || {}).unread || 0;
+                        return `<button id="officeActivityBellBtn" type="button" onclick="toggleActivity(event, '${ch}')" title="Office activity" class="relative w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer" style="${OFFICE_PILL}">
+                            <i class="fas fa-bell" style="color:#475569 !important;"></i>
+                            <span id="officeActivityBadge" class="${n ? '' : 'hidden'} absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center" style="background:#e11d48;color:#ffffff !important;">${n > 9 ? '9+' : n}</span>
+                        </button>`;
+                    })()}
+                </span>
             </div>`;
         }
 
@@ -6711,30 +6729,30 @@
                 if (data.event === 'SUB_REQUESTED' && data.captain_id === uid) {
                     playChimeNewBid();
                     showToast(`🏢 ${data.passenger_name || 'A passenger'} counter-bid ${pkr(data.amount)}/month on your office route`, 'fa-hand-holding-usd');
-                    pushActivity('CAPTAIN', 'bid', `Office counter-bid from ${data.passenger_name || 'passenger'}: ${pkr(data.amount)}/month`);
+                    pushActivity('OFFICE_CAPTAIN', 'bid', `Office counter-bid from ${data.passenger_name || 'passenger'}: ${pkr(data.amount)}/month`);
                 } else if (data.event === 'SUB_ACTIVE' && data.captain_id === uid && data.passenger_id !== uid) {
                     playChimeAccepted();
                     showToast(`🏢 ${data.passenger_name || 'A passenger'} ${data.via_bid ? 'accepted your bid' : 'booked a seat'} • ${pkr(data.amount)}/month`, 'fa-user-check');
-                    pushActivity('CAPTAIN', 'booked', `${data.passenger_name || 'Passenger'} joined office route ${data.route && data.route.title ? data.route.title : data.route_id} • ${pkr(data.amount)}/month`);
+                    pushActivity('OFFICE_CAPTAIN', 'booked', `${data.passenger_name || 'Passenger'} joined office route ${data.route && data.route.title ? data.route.title : data.route_id} • ${pkr(data.amount)}/month`);
                 } else if (data.event === 'SUB_ACTIVE' && data.passenger_id === uid && !data.instant && !data.via_bid) {
                     playChimeAccepted();
                     showToast('🏢 Captain accepted your counter-bid — seat confirmed!', 'fa-check-circle');
-                    pushActivity('PASSENGER', 'accepted', `Office route ${data.route && data.route.title ? data.route.title : data.route_id}: seat confirmed`);
+                    pushActivity('OFFICE_PASSENGER', 'accepted', `Office route ${data.route && data.route.title ? data.route.title : data.route_id}: seat confirmed`);
                 } else if (data.event === 'SUB_DECLINED' && data.passenger_id === uid) {
                     showToast('Captain declined your office counter-bid.', 'fa-times-circle');
-                    pushActivity('PASSENGER', 'declined', `Office route ${data.route_id}: counter-bid declined`);
+                    pushActivity('OFFICE_PASSENGER', 'declined', `Office route ${data.route_id}: counter-bid declined`);
                 } else if (data.event === 'SUB_CANCELLED' && data.captain_id === uid && data.by !== uid) {
                     showToast(`${data.passenger_name || 'A rider'} left your office route`, 'fa-user-minus');
-                    pushActivity('CAPTAIN', 'cancelled', `${data.passenger_name || 'Rider'} left office route ${data.route_id}`);
+                    pushActivity('OFFICE_CAPTAIN', 'cancelled', `${data.passenger_name || 'Rider'} left office route ${data.route_id}`);
                 } else if (data.event === 'PAYMENT_MARKED' && data.passenger_id === uid) {
                     playChimeAccepted();
                     showToast(`✓ Captain confirmed your payment of ${pkr(data.amount)} (${PAY_METHOD_LBL[data.method] || data.method})`, 'fa-receipt');
-                    pushActivity('PASSENGER', 'accepted', `Office payment ${pkr(data.amount)} confirmed by Captain`);
+                    pushActivity('OFFICE_PASSENGER', 'accepted', `Office payment ${pkr(data.amount)} confirmed by Captain`);
                 } else if (data.event === 'SEAT_RENEWED' && data.captain_id === uid && data.passenger_id !== uid) {
                     showToast(`${data.passenger_name || 'A rider'} renewed their seat for another month`, 'fa-rotate-right');
-                    pushActivity('CAPTAIN', 'booked', `${data.passenger_name || 'Rider'} renewed office seat on ${data.route && data.route.title ? data.route.title : data.route_id}`);
+                    pushActivity('OFFICE_CAPTAIN', 'booked', `${data.passenger_name || 'Rider'} renewed office seat on ${data.route && data.route.title ? data.route.title : data.route_id}`);
                 } else if (data.event === 'AUTORENEW_CHANGED' && data.captain_id === uid && !data.on) {
-                    pushActivity('CAPTAIN', 'info', `A rider turned off auto-renew on ${data.route && data.route.title ? data.route.title : data.route_id} — their seat ends this month`);
+                    pushActivity('OFFICE_CAPTAIN', 'info', `A rider turned off auto-renew on ${data.route && data.route.title ? data.route.title : data.route_id} — their seat ends this month`);
                 }
             }
             if (activeModule === 'OFFICE') renderOfficeModule();
@@ -6746,11 +6764,11 @@
             if (uid) {
                 if (data.event === 'REQUEST_CREATED' && currentRole === 'CAPTAIN') {
                     showToast(`🏢 New office commute request from ${data.passenger_name || 'a passenger'}`, 'fa-user-plus');
-                    pushActivity('CAPTAIN', 'bid', `New office commute request from ${data.passenger_name || 'passenger'}`);
+                    pushActivity('OFFICE_CAPTAIN', 'bid', `New office commute request from ${data.passenger_name || 'passenger'}`);
                 } else if (data.event === 'BID_CREATED' && data.passenger_id === uid) {
                     playChimeNewBid();
                     showToast(`🏢 ${data.captain_name || 'A Captain'} bid ${pkr(data.amount)}/month on your commute`, 'fa-hand-holding-usd');
-                    pushActivity('PASSENGER', 'bid', `${data.captain_name || 'Captain'} bid ${pkr(data.amount)}/month on your office commute`);
+                    pushActivity('OFFICE_PASSENGER', 'bid', `${data.captain_name || 'Captain'} bid ${pkr(data.amount)}/month on your office commute`);
                 } else if (data.event === 'BID_DECLINED' && data.captain_id === uid) {
                     showToast('Passenger declined your office bid.', 'fa-times-circle');
                 }
@@ -7021,15 +7039,15 @@
                 if (data.event === 'TRIP_STARTED' && iRide && myRider && myRider.attendance === 'COMING') {
                     playChimeAccepted();
                     showToast(`🏢 ${data.captain_name || 'Your Captain'} started the ${data.shift.toLowerCase()} trip — track live in My Commute`, 'fa-car-side');
-                    pushActivity('PASSENGER', 'onway', `Office ride: Captain started the ${data.shift.toLowerCase()} trip`);
+                    pushActivity('OFFICE_PASSENGER', 'onway', `Office ride: Captain started the ${data.shift.toLowerCase()} trip`);
                 } else if (data.event === 'STAGE_ARRIVED' && data.passenger_id === uid) {
                     playChimeAccepted();
                     showToast(`🔔 Your Captain has arrived at ${data.stop || 'your stop'}!`, 'fa-bell');
-                    pushActivity('PASSENGER', 'arrived', `Office ride: Captain arrived at ${data.stop || 'your stop'}`);
+                    pushActivity('OFFICE_PASSENGER', 'arrived', `Office ride: Captain arrived at ${data.stop || 'your stop'}`);
                     if ('Notification' in window && Notification.permission === 'granted') new Notification('Ghar Chalain — Captain arrived', { body: `Your office ride is at ${data.stop || 'your stop'}` });
                 } else if (data.event === 'ATTENDANCE' && data.captain_id === uid && data.attendance === 'SKIP') {
                     showToast(`${data.passenger_name || 'A rider'} is skipping the ${data.shift.toLowerCase()} ride today`, 'fa-calendar-xmark');
-                    pushActivity('CAPTAIN', 'cancelled', `${data.passenger_name || 'Rider'} skipping today's ${data.shift.toLowerCase()} office ride`);
+                    pushActivity('OFFICE_CAPTAIN', 'cancelled', `${data.passenger_name || 'Rider'} skipping today's ${data.shift.toLowerCase()} office ride`);
                 }
             }
             if (activeModule === 'OFFICE') officeRenderLists();
@@ -7213,15 +7231,15 @@
                 if (s.passenger_id === uid) {
                     if (s.status === 'EXPIRED') once(`offRem:exp:${s.id}:${s.period_end}`, () => {
                         showToast(`🏢 Your seat on "${r.title}" has expired — renew to keep it`, 'fa-calendar-xmark');
-                        pushActivity('PASSENGER', 'declined', `Office seat on ${r.title} expired — tap Renew in My Commute`);
+                        pushActivity('OFFICE_PASSENGER', 'declined', `Office seat on ${r.title} expired — tap Renew in My Commute`);
                     });
                     else if (s.days_left != null && s.days_left <= 3 && s.payment_status !== 'PAID') once(`offRem:due:${s.id}:${s.period_end}`, () => {
                         showToast(`🏢 ${pkr(s.amount || r.monthly_price)} due to ${r.captain_name || 'your Captain'} — ${s.days_left <= 0 ? 'today' : s.days_left + ' day(s) left'}`, 'fa-money-bill-wave');
-                        pushActivity('PASSENGER', 'info', `Office route ${r.title}: ${pkr(s.amount || r.monthly_price)} due — ${s.days_left} day(s) left`);
+                        pushActivity('OFFICE_PASSENGER', 'info', `Office route ${r.title}: ${pkr(s.amount || r.monthly_price)} due — ${s.days_left} day(s) left`);
                     });
                 } else if (r.captain_id === uid && s.payment_status === 'OVERDUE') {
                     once(`offRem:od:${s.id}:${s.period_end}`, () => {
-                        pushActivity('CAPTAIN', 'late', `${s.passenger_name || 'Rider'} is overdue on ${r.title} (${pkr(s.amount || r.monthly_price)})`);
+                        pushActivity('OFFICE_CAPTAIN', 'late', `${s.passenger_name || 'Rider'} is overdue on ${r.title} (${pkr(s.amount || r.monthly_price)})`);
                     });
                 }
             }));
