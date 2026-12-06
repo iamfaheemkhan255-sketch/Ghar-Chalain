@@ -550,3 +550,180 @@ async def answer_office_bid(bid_id: str, action: str, req: OfficeActor):
                                                 "amount": int(b["amount"]), "via_bid": True})
     await _broadcast_requests("REQUEST_MATCHED", {"request_id": q["id"]})
     return {"status": "success", "route": _get_route(route["id"])}
+
+
+# ================= PHASE B: DAILY RIDE (attendance, pickup list, trip stages) =================
+# One row per rider per day per shift; one trip row per route per day per shift.
+SHIFTS = ("MORNING", "EVENING")
+STAGES = ("WAITING", "ARRIVED", "ONBOARD", "DROPPED", "NO_SHOW")
+WEEKDAY = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def _init_daily_tables():
+    db_execute("""
+    CREATE TABLE IF NOT EXISTS office_daily (
+        id TEXT PRIMARY KEY,
+        route_id TEXT NOT NULL,
+        day TEXT NOT NULL,
+        shift TEXT NOT NULL,
+        sub_id TEXT NOT NULL,
+        passenger_id TEXT,
+        attendance TEXT DEFAULT 'COMING',
+        stage TEXT DEFAULT 'WAITING',
+        updated_at REAL
+    );
+    """)
+    db_execute("""
+    CREATE TABLE IF NOT EXISTS office_trips (
+        id TEXT PRIMARY KEY,
+        route_id TEXT NOT NULL,
+        day TEXT NOT NULL,
+        shift TEXT NOT NULL,
+        status TEXT DEFAULT 'NOT_STARTED',
+        started_at REAL,
+        completed_at REAL
+    );
+    """)
+
+
+try:
+    _init_daily_tables()
+except Exception as e:
+    print(f"[office] daily tables init failed: {e}")
+
+
+class OfficeAttendance(BaseModel):
+    user_id: str
+    route_id: str
+    sub_id: str
+    day: str              # YYYY-MM-DD (passenger's local date)
+    shift: str            # MORNING | EVENING | BOTH
+    attendance: str       # COMING | SKIP
+
+
+class OfficeStage(BaseModel):
+    user_id: str          # Captain
+    route_id: str
+    day: str
+    shift: str
+    action: str           # START | ARRIVED | ONBOARD | NO_SHOW | COMPLETE
+    sub_id: Optional[str] = None
+
+
+def _runs_on(route: dict, day: str) -> bool:
+    try:
+        wd = WEEKDAY[time.strptime(day, "%Y-%m-%d").tm_wday]
+    except Exception:
+        return True
+    return wd in (route.get("days") or [])
+
+
+def _daily_payload(route_id: str, day: str, shift: str) -> dict:
+    route = _get_route(route_id)
+    if not route:
+        return {"route_id": route_id, "day": day, "shift": shift, "riders": [], "trip_status": "NOT_STARTED", "runs_today": False}
+    trip = db_fetch_one("SELECT * FROM office_trips WHERE id = ?", (f"{route_id}|{day}|{shift}",)) or {}
+    rows = {r["sub_id"]: r for r in db_fetch_all("SELECT * FROM office_daily WHERE route_id = ? AND day = ? AND shift = ?", (route_id, day, shift))}
+    riders = []
+    for s in route["subscriptions"]:
+        if s["status"] != "ACTIVE" or s.get("shift") not in ("BOTH", shift):
+            continue
+        d = rows.get(s["id"], {})
+        riders.append({
+            "sub_id": s["id"], "passenger_id": s["passenger_id"], "passenger_name": s.get("passenger_name"),
+            "passenger_avatar": s.get("passenger_avatar"), "passenger_phone": s.get("passenger_phone"),
+            "stop": s.get("stop"), "seats": int(s.get("seats") or 1),
+            "attendance": d.get("attendance") or "COMING", "stage": d.get("stage") or "WAITING"
+        })
+    stops = route["stops"]
+    # Morning: pick up in stop order. Evening: start at the office, drop in reverse order.
+    riders.sort(key=lambda x: stops.index(x["stop"]) if x["stop"] in stops else 99, reverse=(shift == "EVENING"))
+    return {"route_id": route_id, "day": day, "shift": shift, "riders": riders, "runs_today": _runs_on(route, day),
+            "trip_status": trip.get("status") or "NOT_STARTED", "started_at": trip.get("started_at"),
+            "time": route["morning_time"] if shift == "MORNING" else route["evening_time"]}
+
+
+def _upsert_daily(route_id: str, day: str, shift: str, sub: dict, **fields):
+    rid = f"{route_id}|{day}|{shift}|{sub['id']}"
+    existing = db_fetch_one("SELECT * FROM office_daily WHERE id = ?", (rid,))
+    if existing:
+        sets = ", ".join(f"{k} = ?" for k in fields)
+        db_execute(f"UPDATE office_daily SET {sets}, updated_at = ? WHERE id = ?", tuple(fields.values()) + (time.time(), rid))
+    else:
+        db_execute("""
+        INSERT INTO office_daily (id, route_id, day, shift, sub_id, passenger_id, attendance, stage, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (rid, route_id, day, shift, sub["id"], sub.get("passenger_id"),
+              fields.get("attendance", "COMING"), fields.get("stage", "WAITING"), time.time()))
+
+
+async def _broadcast_daily(route_id: str, day: str, shift: str, event: str, extra: Optional[dict] = None):
+    msg = {"type": "OFFICE_DAILY_UPDATED", "event": event, "route_id": route_id, "day": day, "shift": shift,
+           "daily": _daily_payload(route_id, day, shift)}
+    if extra:
+        msg.update(extra)
+    await manager.broadcast(msg)
+
+
+@router.get("/api/office/daily/{route_id}")
+def get_office_daily(route_id: str, day: str, shift: str = "MORNING"):
+    shift = shift if shift in SHIFTS else "MORNING"
+    return {"status": "success", "daily": _daily_payload(route_id, day, shift)}
+
+
+@router.post("/api/office/daily/attendance")
+async def set_office_attendance(req: OfficeAttendance):
+    s = db_fetch_one("SELECT * FROM office_subscriptions WHERE id = ?", (req.sub_id,))
+    if not s or s["route_id"] != req.route_id or s["status"] != "ACTIVE":
+        raise HTTPException(status_code=404, detail="Seat not found")
+    if s["passenger_id"] != req.user_id:
+        raise HTTPException(status_code=403, detail="Only the rider can change attendance")
+    att = "SKIP" if req.attendance == "SKIP" else "COMING"
+    shifts = SHIFTS if req.shift == "BOTH" else ((req.shift,) if req.shift in SHIFTS else ())
+    for sh in shifts:
+        trip = db_fetch_one("SELECT status FROM office_trips WHERE id = ?", (f"{req.route_id}|{req.day}|{sh}",))
+        if trip and trip.get("status") in ("STARTED", "COMPLETED") and req.shift != "BOTH":
+            raise HTTPException(status_code=400, detail="This ride has already started")
+        _upsert_daily(req.route_id, req.day, sh, s, attendance=att)
+        await _broadcast_daily(req.route_id, req.day, sh, "ATTENDANCE", {
+            "passenger_id": s["passenger_id"], "passenger_name": s.get("passenger_name"), "attendance": att,
+            "captain_id": (db_fetch_one("SELECT captain_id FROM office_routes WHERE id = ?", (req.route_id,)) or {}).get("captain_id")})
+    return {"status": "success"}
+
+
+@router.post("/api/office/daily/stage")
+async def set_office_stage(req: OfficeStage):
+    r = db_fetch_one("SELECT * FROM office_routes WHERE id = ?", (req.route_id,))
+    if not r:
+        raise HTTPException(status_code=404, detail="Route not found")
+    if r["captain_id"] != req.user_id:
+        raise HTTPException(status_code=403, detail="Only the Captain can update the trip")
+    shift = req.shift if req.shift in SHIFTS else "MORNING"
+    tid = f"{req.route_id}|{req.day}|{shift}"
+    action = (req.action or "").upper()
+    extra = {"captain_id": r["captain_id"], "captain_name": r.get("captain_name")}
+    if action in ("START", "COMPLETE"):
+        trip = db_fetch_one("SELECT * FROM office_trips WHERE id = ?", (tid,))
+        status = "STARTED" if action == "START" else "COMPLETED"
+        if trip:
+            col = "started_at" if action == "START" else "completed_at"
+            db_execute(f"UPDATE office_trips SET status = ?, {col} = ? WHERE id = ?", (status, time.time(), tid))
+        else:
+            db_execute("INSERT INTO office_trips (id, route_id, day, shift, status, started_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       (tid, req.route_id, req.day, shift, status, time.time() if action == "START" else None,
+                        time.time() if action == "COMPLETE" else None))
+        if action == "COMPLETE":
+            # Everyone on board is dropped off
+            for d in db_fetch_all("SELECT * FROM office_daily WHERE route_id = ? AND day = ? AND shift = ? AND stage = ?", (req.route_id, req.day, shift, "ONBOARD")):
+                db_execute("UPDATE office_daily SET stage = ?, updated_at = ? WHERE id = ?", ("DROPPED", time.time(), d["id"]))
+        await _broadcast_daily(req.route_id, req.day, shift, "TRIP_" + status, extra)
+        return {"status": "success", "daily": _daily_payload(req.route_id, req.day, shift)}
+    if action not in ("ARRIVED", "ONBOARD", "NO_SHOW", "WAITING"):
+        raise HTTPException(status_code=400, detail="Unknown action")
+    s = db_fetch_one("SELECT * FROM office_subscriptions WHERE id = ?", (req.sub_id or "",))
+    if not s or s["route_id"] != req.route_id:
+        raise HTTPException(status_code=404, detail="Rider not found")
+    _upsert_daily(req.route_id, req.day, shift, s, stage=action)
+    extra.update({"passenger_id": s["passenger_id"], "passenger_name": s.get("passenger_name"), "stage": action, "stop": s.get("stop")})
+    await _broadcast_daily(req.route_id, req.day, shift, "STAGE_" + action, extra)
+    return {"status": "success", "daily": _daily_payload(req.route_id, req.day, shift)}

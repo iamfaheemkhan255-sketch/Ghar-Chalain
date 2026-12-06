@@ -3603,6 +3603,7 @@
                 if (data.captain_id) captainLocationsState[data.captain_id] = data;
                 if (data.ride_id) captainLocationsState[`ride:${data.ride_id}`] = data;
                 if (data.captain_name) captainLocationsState[`name:${String(data.captain_name).trim().toLowerCase()}`] = data;
+                if (officeMapState) refreshOfficeMapCar();   // office live map open
                 if (lastTrackedRideObj && activeTab === 'PASSENGER-ACTIVE') {
                     updateLiveCaptainMarkerOnMaps(lastTrackedRideObj);
                 }
@@ -3622,6 +3623,9 @@
             }
             else if (data.type === 'OFFICE_REQUESTS_UPDATED') {
                 onOfficeRequestsUpdated(data);
+            }
+            else if (data.type === 'OFFICE_DAILY_UPDATED') {
+                onOfficeDailyUpdated(data);
             }
             else if (data.type === 'CHAT_MESSAGE') {
                 onChatMessage(data);
@@ -6479,7 +6483,8 @@
                         <div class="space-y-1">${riders.length ? riders.map(s => `<p class="text-[11px] text-slate-700 cursor-pointer hover:underline" onclick="openProfile({ id: '${s.passenger_id}' })"><i class="fas fa-user-check mr-1 text-emerald-600"></i>${escHtml(s.passenger_name || 'Passenger')} <span class="text-slate-400">— ${escHtml(s.stop)} • ${s.seats || 1} seat(s) • ${pkr(s.amount || r.monthly_price)}</span></p>`).join('')
                             : `<p class="text-[11px] text-slate-400">No riders yet.</p>`}</div>
                         <div class="flex items-center justify-between pt-2 border-t border-slate-900"><span class="text-xs font-black text-emerald-600">${pkr(earn)} / month</span>
-                            <span class="text-[10px] text-slate-400">Daily pickups & live tracking — coming next</span></div>
+                            <span class="text-[10px] text-slate-400">${riders.length} rider${riders.length === 1 ? "" : "s"}</span></div>
+                        ${officeCaptainTodayHtml(r)}
                     </div>`;
                 }).join('');
                 return;
@@ -6582,8 +6587,9 @@
                         ${officeTimeChips(r)}
                         <p class="text-[11px] text-slate-700"><i class="fas fa-location-dot mr-1 text-rose-500"></i>Pickup: <b>${escHtml(s.stop)}</b> • ${shiftLbl[s.shift] || ''} • ${s.seats || 1} seat(s)</p>
                         ${officeProfileBox(r.captain_name || 'Captain', r.captain_avatar, escHtml(r.vehicle || 'Vehicle'), `<span class="font-black" style="color:#0f766e !important;">${pkr(s.amount || r.monthly_price)}</span> / month`, `openProfile({ id: '${r.captain_id}' })`, '')}
+                        ${active ? officePassengerTodayHtml(r, s) : ""}
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10px] text-slate-400">${active ? 'Daily ride tracking — coming next' : offered ? 'Captain offered you this seat' : 'Waiting for Captain to approve'}</span>
+                            <span class="text-[10px] text-slate-400">${active ? 'Monthly seat' : offered ? 'Captain offered you this seat' : 'Waiting for Captain to approve'}</span>
                             ${offered ? `<span class="flex gap-1"><button onclick="officeSubAction('${s.id}','accept')" class="bg-emerald-500 text-black font-extrabold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">Accept</button><button onclick="officeSubAction('${s.id}','decline')" class="bg-slate-200 text-slate-700 font-bold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">Decline</button></span>`
                                 : `<button onclick="officeSubAction('${s.id}','cancel')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer" style="background:#fff1f2;color:#be123c !important;border:1px solid #fecdd3;">${active ? 'Leave route' : 'Cancel'}</button>`}
                         </div>
@@ -6759,6 +6765,281 @@
                 }
             }
             if (activeModule === 'OFFICE') renderOfficeModule();
+        }
+
+        // ================= OFFICE ROUTES — PHASE B: DAILY RIDE =================
+        const officeDaily = {};          // `${route}|${day}|${shift}` -> payload
+        const officeDailyPending = new Set();
+        const officeShiftSel = {};       // routeId -> MORNING | EVENING (Captain view)
+        const STAGE_LBL = { WAITING: 'Waiting', ARRIVED: 'Captain arrived', ONBOARD: 'On board', DROPPED: 'Dropped', NO_SHOW: 'No-show' };
+
+        function officeToday() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function officeCurrentShift() { return new Date().getHours() < 13 ? 'MORNING' : 'EVENING'; }
+
+        function getOfficeDaily(routeId, shift) {
+            const key = `${routeId}|${officeToday()}|${shift}`;
+            if (officeDaily[key]) return officeDaily[key];
+            if (!officeDailyPending.has(key)) {
+                officeDailyPending.add(key);
+                fetch(`/api/office/daily/${encodeURIComponent(routeId)}?day=${officeToday()}&shift=${shift}`)
+                    .then(r => r.json()).then(d => { officeDaily[key] = d.daily; })
+                    .catch(() => {}).finally(() => { officeDailyPending.delete(key); if (activeModule === 'OFFICE') officeRenderLists(); });
+            }
+            return null;
+        }
+
+        // ---------- Captain: today's trip block on each Active Office Route ----------
+        function officeCaptainTodayHtml(r) {
+            const shift = officeShiftSel[r.id] || officeCurrentShift();
+            const d = getOfficeDaily(r.id, shift);
+            const tabs = ['MORNING', 'EVENING'].map(sh => `<button onclick="officeShiftSel['${r.id}']='${sh}'; officeRenderLists();" class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer"
+                style="${sh === shift ? OFFICE_BTN : 'background:#eef2f6;color:#475569 !important;'}"><i class="fas ${sh === 'MORNING' ? 'fa-sun' : 'fa-moon'} mr-1" style="color:${sh === shift ? '#fff' : '#475569'} !important;"></i>${sh === 'MORNING' ? fmt12(r.morning_time) : fmt12(r.evening_time)}</button>`).join('');
+            if (!d) return `<div class="pt-2 border-t border-slate-900 space-y-2"><div class="flex items-center justify-between"><span class="text-[11px] font-black text-slate-900">Today's trip</span><span class="flex gap-1">${tabs}</span></div>
+                <p class="text-[11px] text-slate-400"><i class="fas fa-spinner fa-spin mr-1"></i>Loading…</p></div>`;
+            if (!d.runs_today) return `<div class="pt-2 border-t border-slate-900 space-y-2"><div class="flex items-center justify-between"><span class="text-[11px] font-black text-slate-900">Today's trip</span><span class="flex gap-1">${tabs}</span></div>
+                <p class="text-[11px] text-slate-400">No ride today (${r.days.join(', ')}).</p></div>`;
+            const coming = d.riders.filter(x => x.attendance === 'COMING');
+            const status = d.trip_status;
+            const statusPill = status === 'STARTED' ? ['ON TRIP', '#e0f2fe', '#0369a1'] : status === 'COMPLETED' ? ['DONE', '#d1fae5', '#047857'] : ['NOT STARTED', '#eef2f6', '#475569'];
+            const next = coming.find(x => x.stage === 'WAITING' || x.stage === 'ARRIVED');
+            const tripBtn = status === 'NOT_STARTED'
+                ? `<button onclick="officeTripAction('${r.id}','${shift}','START')" class="flex-1 py-2 rounded-xl text-xs font-black cursor-pointer" style="${OFFICE_BTN}"><i class="fas fa-car-side mr-1" style="color:#fff !important;"></i>Start ${shift === 'MORNING' ? 'morning' : 'evening'} trip</button>`
+                : status === 'STARTED'
+                    ? `<button onclick="officeTripAction('${r.id}','${shift}','COMPLETE')" class="flex-1 py-2 rounded-xl text-xs font-black cursor-pointer" style="${OFFICE_BTN}"><i class="fas fa-flag-checkered mr-1" style="color:#fff !important;"></i>Complete trip</button>`
+                    : `<span class="flex-1 py-2 rounded-xl text-xs font-black text-center" style="background:#d1fae5;color:#047857 !important;">✓ Trip completed</span>`;
+            const rows = d.riders.map((x, i) => {
+                const skip = x.attendance === 'SKIP';
+                const btns = (status === 'STARTED' && !skip)
+                    ? (x.stage === 'WAITING' ? `<button onclick="officeTripAction('${r.id}','${shift}','ARRIVED','${x.sub_id}')" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer" style="background:#e0f2fe;color:#0369a1 !important;">Arrived</button>` : '')
+                    + (x.stage === 'ARRIVED' ? `<button onclick="officeTripAction('${r.id}','${shift}','ONBOARD','${x.sub_id}')" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer" style="background:#d1fae5;color:#047857 !important;">On board</button>
+                        <button onclick="officeTripAction('${r.id}','${shift}','NO_SHOW','${x.sub_id}')" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer" style="background:#fff1f2;color:#be123c !important;">No-show</button>` : '')
+                    : '';
+                return `<div class="flex items-center justify-between gap-2 py-1 ${skip ? 'opacity-50' : ''}">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0" style="background:${skip ? '#cbd5e1' : '#f59e0b'};color:#fff !important;">${i + 1}</span>
+                        <div class="min-w-0"><p class="text-[11px] font-bold text-slate-900 truncate cursor-pointer" onclick="openProfile({ id: '${x.passenger_id}' })">${escHtml(x.passenger_name || 'Passenger')}${x.seats > 1 ? ` (${x.seats})` : ''}</p>
+                            <p class="text-[10px] text-slate-500 truncate">${escHtml(x.stop)} • ${skip ? '<span style="color:#be123c !important;">Skipping today</span>' : STAGE_LBL[x.stage] || x.stage}</p></div>
+                    </div>
+                    <span class="flex gap-1 shrink-0">${btns}</span>
+                </div>`;
+            }).join('');
+            return `<div class="pt-2 border-t border-slate-900 space-y-2">
+                <div class="flex items-center justify-between gap-2"><span class="text-[11px] font-black text-slate-900">Today's trip <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ml-1" style="background:${statusPill[1]};color:${statusPill[2]} !important;">${statusPill[0]}</span></span><span class="flex gap-1">${tabs}</span></div>
+                <p class="text-[10px] text-slate-500">${coming.length} coming • ${d.riders.length - coming.length} skipping${next ? ` • Next: <b>${escHtml(next.passenger_name || '')}</b> at ${escHtml(next.stop)}` : ''}</p>
+                <div class="divide-y divide-slate-200">${rows || '<p class="text-[11px] text-slate-400 py-1">No riders on this shift.</p>'}</div>
+                <div class="flex items-center gap-1.5">${tripBtn}
+                    <button onclick="officeNavigateNext('${r.id}','${shift}')" title="Navigate in Google Maps" class="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer" style="background:#eef2f6;"><i class="fas fa-diamond-turn-right" style="color:#2563eb !important;"></i></button>
+                    <button onclick="openOfficeMap('${r.id}','${shift}')" title="Live map" class="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer" style="background:#eef2f6;"><i class="fas fa-map-location-dot" style="color:#0f766e !important;"></i></button>
+                </div>
+            </div>`;
+        }
+
+        async function officeTripAction(routeId, shift, action, subId) {
+            try {
+                const res = await fetch('/api/office/daily/stage', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: currentUser.id, route_id: routeId, day: officeToday(), shift, action, sub_id: subId || null })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not update trip');
+                officeDaily[`${routeId}|${officeToday()}|${shift}`] = data.daily;
+                if (action === 'START') { startCaptainGPSWatch(routeId); showToast('Trip started — live GPS is streaming to your riders', 'fa-car-side'); }
+                if (action === 'COMPLETE') { stopCaptainGPSWatch(); showToast('Trip completed. Riders dropped off.', 'fa-flag-checkered'); }
+                officeRenderLists();
+            } catch (e) { showToast(e.message, 'fa-exclamation-circle'); }
+        }
+
+        function officeNavigateNext(routeId, shift) {
+            const r = officeRoutes.find(x => x.id === routeId);
+            const d = officeDaily[`${routeId}|${officeToday()}|${shift}`];
+            if (!r) return;
+            const next = d && d.riders.find(x => x.attendance === 'COMING' && (x.stage === 'WAITING' || x.stage === 'ARRIVED'));
+            const target = next ? next.stop : (shift === 'MORNING' ? r.stops[r.stops.length - 1] : r.stops[0]);
+            window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target + ', ' + (r.city || 'Pakistan'))}&travelmode=driving`, '_blank', 'noopener');
+        }
+
+        // ---------- Passenger: today's ride on each confirmed seat ----------
+        function officePassengerTodayHtml(r, s) {
+            const shifts = s.shift === 'BOTH' ? ['MORNING', 'EVENING'] : [s.shift];
+            const rows = shifts.map(sh => {
+                const d = getOfficeDaily(r.id, sh);
+                const t = sh === 'MORNING' ? r.morning_time : r.evening_time;
+                if (!d) return `<p class="text-[11px] text-slate-400"><i class="fas fa-spinner fa-spin mr-1"></i>Loading ${sh.toLowerCase()} ride…</p>`;
+                if (!d.runs_today) return `<p class="text-[11px] text-slate-400"><i class="fas ${sh === 'MORNING' ? 'fa-sun' : 'fa-moon'} mr-1"></i>No ${sh.toLowerCase()} ride today</p>`;
+                const me = d.riders.find(x => x.sub_id === s.id) || { attendance: 'COMING', stage: 'WAITING' };
+                const coming = me.attendance === 'COMING';
+                const status = d.trip_status;
+                let line;
+                if (!coming) line = '<span style="color:#be123c !important;">You are skipping this ride</span>';
+                else if (me.stage === 'ONBOARD') line = '🚗 On board — enjoy the ride';
+                else if (me.stage === 'DROPPED') line = '✓ Dropped off';
+                else if (me.stage === 'NO_SHOW') line = '<span style="color:#be123c !important;">Marked no-show</span>';
+                else if (me.stage === 'ARRIVED') line = '<b style="color:#0f766e !important;">🔔 Captain has arrived at your stop!</b>';
+                else if (status === 'STARTED') line = '<b style="color:#0369a1 !important;">Captain is on the way</b>';
+                else if (status === 'COMPLETED') line = 'Trip completed';
+                else line = `Pickup at ${fmt12(t)} • ${escHtml(s.stop)}`;
+                const canToggle = status === 'NOT_STARTED';
+                return `<div class="flex items-center justify-between gap-2 py-1">
+                    <div class="min-w-0"><p class="text-[11px] font-bold text-slate-900"><i class="fas ${sh === 'MORNING' ? 'fa-sun text-amber-500' : 'fa-moon text-slate-500'} mr-1"></i>${sh === 'MORNING' ? 'Morning' : 'Evening'} • ${fmt12(t)}</p>
+                        <p class="text-[10px] text-slate-600 truncate">${line}</p></div>
+                    <span class="flex gap-1 shrink-0">
+                        ${canToggle ? `<button onclick="officeSetAttendance('${r.id}','${s.id}','${sh}','COMING')" class="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer" style="${coming ? OFFICE_BTN : 'background:#eef2f6;color:#475569 !important;'}">Coming</button>
+                            <button onclick="officeSetAttendance('${r.id}','${s.id}','${sh}','SKIP')" class="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer" style="${!coming ? 'background:#e11d48;color:#fff !important;' : 'background:#eef2f6;color:#475569 !important;'}">Skip</button>` : ''}
+                        ${status === 'STARTED' && coming ? `<button onclick="openOfficeMap('${r.id}','${sh}','${s.id}')" class="px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer" style="${OFFICE_BTN}"><i class="fas fa-location-crosshairs mr-1" style="color:#fff !important;"></i>Track</button>` : ''}
+                    </span>
+                </div>`;
+            }).join('');
+            return `<div class="pt-2 border-t border-slate-900 space-y-1"><p class="text-[11px] font-black text-slate-900">Today's ride</p>${rows}</div>`;
+        }
+
+        async function officeSetAttendance(routeId, subId, shift, attendance) {
+            try {
+                const res = await fetch('/api/office/daily/attendance', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: currentUser.id, route_id: routeId, sub_id: subId, day: officeToday(), shift, attendance })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not update');
+                showToast(attendance === 'SKIP' ? 'Marked as skipping — the Captain is notified' : 'Marked as coming', attendance === 'SKIP' ? 'fa-calendar-xmark' : 'fa-calendar-check');
+            } catch (e) { showToast(e.message, 'fa-exclamation-circle'); }
+        }
+
+        // ---------- Live map (stops geocoded from text, Captain's live car, road route) ----------
+        const officeGeoCache = (() => { try { return JSON.parse(localStorage.getItem('officeGeo') || '{}'); } catch (e) { return {}; } })();
+        async function geocodeOfficeStop(text, city) {
+            const key = `${text}|${city}`.toLowerCase();
+            if (officeGeoCache[key]) return officeGeoCache[key];
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=pk&q=${encodeURIComponent(text + ', ' + (city || '') + ', Pakistan')}`, { headers: { 'Accept-Language': 'en' } });
+                const arr = await res.json();
+                if (arr && arr[0]) {
+                    officeGeoCache[key] = { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon) };
+                    try { localStorage.setItem('officeGeo', JSON.stringify(officeGeoCache)); } catch (e) {}
+                    return officeGeoCache[key];
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        let officeMapState = null;   // { routeId, shift, subId, map, layer, car }
+
+        async function openOfficeMap(routeId, shift, subId) {
+            const r = officeRoutes.find(x => x.id === routeId);
+            if (!r || typeof L === 'undefined') return;
+            let m = document.getElementById('officeMapModal');
+            if (!m) {
+                m = document.createElement('div');
+                m.id = 'officeMapModal';
+                m.className = 'fixed inset-0 z-[320] items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4';
+                m.onclick = closeOfficeMap;
+                m.innerHTML = `<div class="w-full sm:max-w-3xl h-[80vh] rounded-t-[28px] sm:rounded-[24px] overflow-hidden flex flex-col shadow-2xl bg-white" onclick="event.stopPropagation()">
+                    <div class="flex items-center justify-between p-3 border-b border-slate-200 gap-2">
+                        <div class="min-w-0"><h3 id="officeMapTitle" class="font-display font-black text-sm text-slate-900 truncate">Live office route</h3>
+                            <p id="officeMapSub" class="text-[11px] text-slate-500 truncate">Loading stops…</p></div>
+                        <button onclick="closeOfficeMap()" class="text-slate-400 hover:text-slate-900 px-2 cursor-pointer"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div id="officeMapBox" class="flex-1 isolate" style="z-index:0;"></div>
+                </div>`;
+                document.body.appendChild(m);
+            }
+            m.style.display = 'flex';
+            document.getElementById('officeMapTitle').innerText = `${r.title} • ${shift === 'MORNING' ? 'Morning ' + fmt12(r.morning_time) : 'Evening ' + fmt12(r.evening_time)}`;
+            if (officeMapState && officeMapState.map) { officeMapState.map.remove(); }
+            const map = L.map('officeMapBox', { zoomControl: true, attributionControl: false }).setView([31.52, 74.35], 11);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+            officeMapState = { routeId, shift, subId, map, layer: L.layerGroup().addTo(map), car: null, pts: [] };
+            setTimeout(() => map.invalidateSize(true), 150);
+            // Geocode stops (cached), draw numbered pins + road route
+            const pts = [];
+            for (const s of r.stops) {
+                const p = await geocodeOfficeStop(s, r.city);
+                if (p) pts.push(Object.assign({ name: s }, p));
+            }
+            if (!officeMapState || officeMapState.routeId !== routeId) return;
+            officeMapState.pts = pts;
+            const mySub = subId && r.subscriptions.find(x => x.id === subId);
+            pts.forEach((p, i) => {
+                const isOffice = i === r.stops.length - 1 || p.name === r.stops[r.stops.length - 1];
+                const mine = mySub && mySub.stop === p.name;
+                const bg = mine ? '#2563eb' : isOffice ? '#0f766e' : '#f59e0b';
+                L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', iconSize: [22, 22], html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-11px,-11px);">
+                    <div style="width:22px;height:22px;border-radius:999px;background:${bg};border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:900;">${isOffice ? '<i class="fas fa-building" style="color:#fff !important;"></i>' : i + 1}</div>
+                    <span style="background:#fff;color:#0f172a;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;">${escHtml(p.name)}${mine ? ' • You' : ''}</span></div>` }) }).addTo(officeMapState.layer);
+            });
+            if (pts.length >= 2) {
+                const ordered = shift === 'EVENING' ? pts.slice().reverse() : pts;
+                const line = L.polyline(ordered.map(p => [p.lat, p.lng]), { color: '#0f766e', weight: 4, opacity: 0.5, dashArray: '6, 6' }).addTo(officeMapState.layer);
+                map.fitBounds(line.getBounds(), { padding: [40, 40], maxZoom: 14 });
+                fetch(`https://router.project-osrm.org/route/v1/driving/${ordered.map(p => `${p.lng},${p.lat}`).join(';')}?overview=full&geometries=geojson`)
+                    .then(x => x.ok ? x.json() : null).then(j => {
+                        const c = j && j.routes && j.routes[0] && j.routes[0].geometry.coordinates;
+                        if (c) line.setLatLngs(c.map(p => [p[1], p[0]])).setStyle({ dashArray: null, opacity: 0.9 });
+                    }).catch(() => {});
+            } else if (pts.length === 1) {
+                map.setView([pts[0].lat, pts[0].lng], 13);
+            }
+            const missing = r.stops.length - pts.length;
+            document.getElementById('officeMapSub').innerText = missing ? `${missing} stop(s) couldn't be found on the map` : 'Live Captain location updates automatically';
+            refreshOfficeMapCar();
+        }
+
+        function refreshOfficeMapCar() {
+            const st = officeMapState;
+            if (!st || !st.map) return;
+            const r = officeRoutes.find(x => x.id === st.routeId);
+            if (!r) return;
+            const loc = captainLocationsState[`ride:${st.routeId}`] || captainLocationsState[`name:${String(r.captain_name || '').trim().toLowerCase()}`];
+            if (!loc || typeof loc.lat !== 'number') {
+                document.getElementById('officeMapSub').innerText = 'Waiting for the Captain\'s live GPS…';
+                return;
+            }
+            if (!st.car) st.car = L.marker([loc.lat, loc.lng], { icon: buildCarDivIcon(true) }).bindTooltip(r.captain_name || 'Captain', { direction: 'top' }).addTo(st.map);
+            else st.car.setLatLng([loc.lat, loc.lng]);
+            // ETA-ish distance to my stop (passenger) or next stop
+            const mySub = st.subId && r.subscriptions.find(x => x.id === st.subId);
+            const target = mySub ? st.pts.find(p => p.name === mySub.stop) : null;
+            if (target) {
+                const km = haversineKm(loc.lat, loc.lng, target.lat, target.lng);
+                const mins = Math.max(1, Math.round(km / 0.45));   // ~27 km/h city average
+                document.getElementById('officeMapSub').innerText = `● Captain is ${km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km'} from your stop • ~${mins} min`;
+            } else {
+                document.getElementById('officeMapSub').innerText = `● Live GPS • updated ${loc.last_updated || 'now'}`;
+            }
+        }
+
+        function closeOfficeMap() {
+            const m = document.getElementById('officeMapModal');
+            if (m) m.style.display = 'none';
+            if (officeMapState && officeMapState.map) officeMapState.map.remove();
+            officeMapState = null;
+        }
+
+        // ---------- Live updates ----------
+        function onOfficeDailyUpdated(data) {
+            if (data.daily) officeDaily[`${data.route_id}|${data.day}|${data.shift}`] = data.daily;
+            const uid = currentUser && currentUser.id;
+            const r = officeRoutes.find(x => x.id === data.route_id);
+            const iRide = uid && r && r.subscriptions.some(s => s.passenger_id === uid && s.status === 'ACTIVE');
+            const myRider = uid && data.daily && data.daily.riders.find(x => x.passenger_id === uid);
+            if (uid && data.day === officeToday()) {
+                if (data.event === 'TRIP_STARTED' && iRide && myRider && myRider.attendance === 'COMING') {
+                    playChimeAccepted();
+                    showToast(`🏢 ${data.captain_name || 'Your Captain'} started the ${data.shift.toLowerCase()} trip — track live in My Commute`, 'fa-car-side');
+                    pushActivity('PASSENGER', 'onway', `Office ride: Captain started the ${data.shift.toLowerCase()} trip`);
+                } else if (data.event === 'STAGE_ARRIVED' && data.passenger_id === uid) {
+                    playChimeAccepted();
+                    showToast(`🔔 Your Captain has arrived at ${data.stop || 'your stop'}!`, 'fa-bell');
+                    pushActivity('PASSENGER', 'arrived', `Office ride: Captain arrived at ${data.stop || 'your stop'}`);
+                    if ('Notification' in window && Notification.permission === 'granted') new Notification('Ghar Chalain — Captain arrived', { body: `Your office ride is at ${data.stop || 'your stop'}` });
+                } else if (data.event === 'ATTENDANCE' && data.captain_id === uid && data.attendance === 'SKIP') {
+                    showToast(`${data.passenger_name || 'A rider'} is skipping the ${data.shift.toLowerCase()} ride today`, 'fa-calendar-xmark');
+                    pushActivity('CAPTAIN', 'cancelled', `${data.passenger_name || 'Rider'} skipping today's ${data.shift.toLowerCase()} office ride`);
+                }
+            }
+            if (activeModule === 'OFFICE') officeRenderLists();
         }
 
         // Profile shortcuts from the Active screens
