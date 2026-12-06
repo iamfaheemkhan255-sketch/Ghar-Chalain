@@ -900,3 +900,27 @@ def office_payment_history(sub_id: str, user_id: str):
         raise HTTPException(status_code=403, detail="Not allowed")
     rows = db_fetch_all("SELECT * FROM office_payments WHERE sub_id = ? ORDER BY created_at DESC", (sub_id,))
     return {"status": "success", "payments": rows}
+
+
+# ================= ROUTE LINE: week strip (riders coming each day) =================
+@router.get("/api/office/week/{route_id}")
+def office_week(route_id: str, start: str):
+    """Coming / skipping counts for 7 days from `start` (YYYY-MM-DD), per shift."""
+    route = _get_route(route_id)
+    if not route:
+        raise HTTPException(status_code=404, detail="Route not found")
+    try:
+        d0 = _date.fromisoformat(start[:10])
+    except Exception:
+        d0 = _date.today()
+    days = []
+    for i in range(7):
+        day = (d0 + _timedelta(days=i)).isoformat()
+        runs = _runs_on(route, day)
+        out = {"day": day, "runs": runs, "MORNING": 0, "EVENING": 0}
+        if runs:
+            for sh in SHIFTS:
+                p = _daily_payload(route_id, day, sh)
+                out[sh] = sum(x["seats"] for x in p["riders"] if x["attendance"] == "COMING")
+        days.append(out)
+    return {"status": "success", "days": days}
