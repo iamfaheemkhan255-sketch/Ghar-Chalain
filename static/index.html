@@ -4099,6 +4099,68 @@
             return !!t && (t.ride_type === 'PRIVATE' || String(t.notes || '').toUpperCase().includes('PRIVATE'));
         }
 
+        // ---- Route seat accounting (route bookings + accepted direct ride requests on the same corridor) ----
+        function tripCaptainMatchesRide(t, r) {
+            const ab = r && r.accepted_bid;
+            if (!t || !ab) return false;
+            const tp = String(t.phone || '').replace(/\D/g, '');
+            const ap = String(ab.phone || '').replace(/\D/g, '');
+            const tn = String(t.captain_name || '').trim().toLowerCase();
+            const an = String(ab.captain_name || '').trim().toLowerCase();
+            return (tp && ap && tp === ap) || (tn && an && tn === an);
+        }
+
+        function isSameCorridor(t, r) {
+            const o = String(r.origin?.name || r.pickup?.name || '').trim().toLowerCase();
+            const d = String(r.destination?.name || '').trim().toLowerCase();
+            return o && d && o === String(t.origin?.name || '').trim().toLowerCase() && d === String(t.destination?.name || '').trim().toLowerCase();
+        }
+
+        function getTripDirectRides(t) {
+            return Object.values(ridesState).filter(r =>
+                ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'].includes(r.status) &&
+                tripCaptainMatchesRide(t, r) && isSameCorridor(t, r)
+            );
+        }
+
+        function getTripSeatInfo(t) {
+            const STAGES = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED', 'COMPLETED'];
+            const priv = isPrivateTrip(t);
+            const liveBookings = (t.bookings || []).filter(b => STAGES.includes(b.status));
+            const directRides = getTripDirectRides(t);
+            const bookingSeats = liveBookings.reduce((s, b) => s + (b.seats || 1), 0);
+            const rideSeats = directRides.reduce((s, r) => s + (r.ride_type === 'PRIVATE' ? 4 : (r.passenger_seats || 1)), 0);
+            // available_seats is reduced on each accepted booking, so add those back to get the offered capacity
+            const capacity = priv ? 4 : Math.min(4, Math.max(1, (t.available_seats || 0) + bookingSeats));
+            let booked = Math.min(capacity, bookingSeats + rideSeats);
+            if (priv && (liveBookings.length || directRides.length)) booked = capacity;
+            const left = Math.max(0, capacity - booked);
+            const started = liveBookings.some(b => b.status === 'TRIP_STARTED' || b.status === 'COMPLETED') ||
+                directRides.some(r => r.status === 'TRIP_STARTED');
+            return { priv, capacity, booked, left, isFull: left === 0, started, liveBookings, directRides };
+        }
+
+        function seatBarHtml(info) {
+            const dots = Array.from({ length: info.capacity }, (_, i) =>
+                `<span class="inline-block w-2.5 h-2.5 rounded-full" style="background:${i < info.booked ? '#0f766e' : '#cbd5e1'};box-shadow:inset 0 0 0 1px rgba(255,255,255,0.6);"></span>`
+            ).join('');
+            const label = info.priv
+                ? (info.booked ? 'Full Car • Booked' : 'Full Car • Available')
+                : (info.isFull ? `Full • ${info.capacity}/${info.capacity} booked` : `${info.booked} booked • ${info.left} left`);
+            return `<span class="inline-flex items-center gap-1.5"><span class="inline-flex gap-0.5">${dots}</span><span class="text-[10px] font-mono font-bold" style="color:${info.isFull ? '#e11d48' : '#0f766e'} !important;">${label}</span></span>`;
+        }
+
+        function getMyBookingOnTrip(t) {
+            if (!currentUser || !t) return null;
+            const myPhone = currentUser.phone ? String(currentUser.phone).replace(/\D/g, '') : '';
+            return (t.bookings || []).find(b =>
+                ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'].includes(b.status) && (
+                    (currentUser.id && b.passenger_id === currentUser.id) ||
+                    (myPhone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === myPhone)
+                )
+            ) || null;
+        }
+
         function confirmCustomCalendar() {
             useWheel('PASSENGER');
             const finalStr = getFormattedWheelString();
@@ -4562,7 +4624,13 @@
         }
         function renderCaptainTrips() {
             const container = document.getElementById('captainTripsList');
-            const trips = Object.values(captainTripsState);
+            // Keep a route listed until it is full or the trip has started (my own confirmed seat always stays visible)
+            const trips = Object.values(captainTripsState).filter(t => {
+                if (!t || t.status === 'CANCELLED' || t.status === 'COMPLETED') return false;
+                if (getMyBookingOnTrip(t)) return true;
+                const info = getTripSeatInfo(t);
+                return !info.isFull && !info.started;
+            });
             document.getElementById('captainTripsCount').innerText = `${trips.length} Routes`;
 
             if (!trips || trips.length === 0) {
@@ -4572,9 +4640,21 @@
 
             container.innerHTML = trips.map(t => {
                 const myTripBid = getPassengerTripBidState(t.id);
+                const seatInfo = getTripSeatInfo(t);
+                const myBooking = getMyBookingOnTrip(t);
                 let actionHtml = '';
 
-                if (myTripBid) {
+                if (myBooking) {
+                    actionHtml = `
+                    <div class="pt-1">
+                        <button onclick="switchAppTab('PASSENGER-ACTIVE')"
+                            class="w-full py-2 px-3 font-extrabold text-xs rounded-xl transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+                            style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
+                            <i class="fas fa-check-circle" style="color:#ffffff !important;"></i>
+                            <span style="color:#ffffff !important;">Your ${myBooking.seats > 1 ? myBooking.seats + ' seats are' : 'seat is'} confirmed • View Active Ride</span>
+                        </button>
+                    </div>`;
+                } else if (myTripBid) {
                     const pct = Math.max(0, Math.min(100, (myTripBid.remaining / BID_EXPIRY_SECONDS) * 100));
                     const secs = Math.ceil(myTripBid.remaining);
                     actionHtml = `
@@ -4605,7 +4685,7 @@
                                 <input id="passengerBidInput-${t.id}" type="number" value="${Math.max(100, t.seat_price - 100)}" step="50"
                                     class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1 text-xs text-amber-400 font-bold focus:outline-none font-mono">
                                 <select id="seatCountInput-${t.id}" class="bg-slate-900 text-white rounded-xl px-1.5 py-1 text-[10px] border border-slate-700 focus:outline-none cursor-pointer shrink-0 font-mono">
-                                    ${isPrivateTrip(t) ? `<option value="4">Full Car</option>` : Array.from({ length: Math.min(t.available_seats || 1, 4) }, (_, i) => `<option value="${i + 1}">${i + 1} Seat${i > 0 ? "s" : ""}</option>`).join("")}
+                                    ${isPrivateTrip(t) ? `<option value="4">Full Car</option>` : Array.from({ length: Math.max(1, Math.min(seatInfo.left, 4)) }, (_, i) => `<option value="${i + 1}">${i + 1} Seat${i > 0 ? "s" : ""}</option>`).join("")}
                                 </select>
                                 <button onclick="submitPassengerTripBid('${t.id}')"
                                     class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
@@ -4627,7 +4707,8 @@
                         <div class="mt-2 space-y-0.5">
                             <h4 class="text-sm font-bold text-white">${t.origin.name} ➔ ${t.destination.name}</h4>
                             <p class="text-xs text-slate-300">Captain: <span class="font-bold text-white">${t.captain_name}</span> <span class="text-teal-400 text-[10px]">★ ${(t.rating || 5.0).toFixed(1)}</span> • <span class="text-slate-400 font-mono text-[11px]">${t.departure_time}</span></p>
-                            <div class="text-xs font-mono font-extrabold text-emerald-400">${isPrivateTrip(t) ? `Private • Full Car: PKR ${t.seat_price}` : `Asking Price: PKR ${t.seat_price} <span class="text-slate-400 font-normal font-sans text-[11px]">/ seat (${t.available_seats} seats left)</span>`}</div>
+                            <div class="text-xs font-mono font-extrabold text-emerald-400">${isPrivateTrip(t) ? `Private • Full Car: PKR ${t.seat_price}` : `Asking Price: PKR ${t.seat_price} <span class="text-slate-400 font-normal font-sans text-[11px]">/ seat</span>`}</div>
+                            <div class="pt-1">${seatBarHtml(seatInfo)}</div>
                         </div>
                     </div>
                     ${actionHtml}
@@ -4661,8 +4742,28 @@
             const totalBids = trips.reduce((sum, t) => sum + ((t.bookings || []).filter(b => b.status === 'PENDING').length), 0);
             countBadge.innerText = `${totalBids} Bids`;
 
+            // Accepted direct ride requests that don't belong to any of my published routes
+            const unmatchedRides = Object.values(ridesState).filter(r =>
+                ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'].includes(r.status) &&
+                isCaptainAssignedToRide(r) &&
+                !trips.some(t => t.status !== 'CANCELLED' && isSameCorridor(t, r))
+            );
+            const unmatchedHtml = unmatchedRides.length ? `
+                <div class="p-3.5 bg-slate-950 border border-emerald-800/50 rounded-2xl space-y-2 shadow-md">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5"><i class="fas fa-check-circle"></i> Accepted Ride Requests</span>
+                        <button onclick="switchAppTab('CAPTAIN-ACTIVE')" class="text-[10px] font-bold text-teal-300 hover:underline cursor-pointer">Active Routes →</button>
+                    </div>
+                    ${unmatchedRides.map(r => `
+                        <div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 flex items-center justify-between text-[11px] gap-2">
+                            <span class="text-slate-200 font-semibold truncate">${escHtml(r.passenger_name || 'Passenger')} <span class="text-slate-400 font-normal">• ${escHtml(r.origin?.name || r.pickup?.name || '')} ➔ ${escHtml(r.destination?.name || '')}</span></span>
+                            <span class="font-mono font-bold text-emerald-400 shrink-0">PKR ${(r.accepted_bid && r.accepted_bid.amount) || r.proposed_fare || 0}</span>
+                        </div>`).join('')}
+                    <p class="text-[10px] text-slate-400"><i class="fas fa-lightbulb text-amber-400 mr-1"></i>Publish a route on this corridor to sell your remaining seats to more passengers.</p>
+                </div>` : '';
+
             if (!trips || trips.length === 0) {
-                container.innerHTML = `
+                container.innerHTML = unmatchedHtml + `
                     <div class="p-4 bg-amber-950/30 border border-amber-500/30 rounded-2xl text-center space-y-1.5">
                         <i class="fas fa-route text-amber-400 text-2xl"></i>
                         <p class="text-xs text-slate-300 font-semibold">No routes published yet</p>
@@ -4680,7 +4781,8 @@
             container.innerHTML = trips.map(t => {
                 const bookings = t.bookings || [];
                 const pendingBids = bookings.filter(b => b.status === 'PENDING');
-                const acceptedBids = bookings.filter(b => b.status === 'ACCEPTED');
+                const seatInfo = getTripSeatInfo(t);
+                const acceptedBids = seatInfo.liveBookings;
 
                 let bidsHtml = '';
                 const now = Date.now();
@@ -4725,9 +4827,11 @@
                                             <span class="text-[9px] text-slate-400 font-mono" id="captain-pending-bid-secs-${b.id}">${secs}s</span>
                                         </div>
                                         <div class="flex items-center gap-1.5 mt-1 justify-end">
+                                            ${((seatInfo.priv && seatInfo.booked === 0) || (!seatInfo.priv && (b.seats || 1) <= seatInfo.left)) ? `
                                             <button onclick="acceptPassengerSeatBid('${t.id}', '${b.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs whitespace-nowrap transition active:scale-95 shadow cursor-pointer">
                                                 Accept Bid
-                                            </button>
+                                            </button>` : `
+                                            <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200 whitespace-nowrap">Not enough seats</span>`}
                                             <button onclick="declinePassengerSeatBid('${t.id}', '${b.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2.5 py-1 rounded-xl text-xs whitespace-nowrap transition active:scale-95 cursor-pointer">
                                                 Decline
                                             </button>
@@ -4744,25 +4848,47 @@
                     `;
                 }
 
+                // Confirmed passengers stay on the route card (route seat bookings + accepted ride requests)
+                const stageLbl = { 'ACCEPTED': 'Accepted', 'EN_ROUTE': 'On Way', 'ARRIVED_PICKUP': 'Arrived', 'TRIP_STARTED': 'On Trip', 'COMPLETED': 'Done' };
+                const confirmedRows = [
+                    ...acceptedBids.map(b => ({ name: b.passenger_name, seats: b.seats || 1, amount: b.amount, status: b.status })),
+                    ...seatInfo.directRides.map(r => ({ name: r.passenger_name, seats: r.passenger_seats || 1, amount: (r.accepted_bid && r.accepted_bid.amount) || r.proposed_fare || 0, status: r.status }))
+                ];
+                let seatNo = 0;
                 let acceptedHtml = '';
-                if (acceptedBids.length > 0) {
+                if (confirmedRows.length > 0) {
                     acceptedHtml = `
                     <div class="mt-2.5 pt-2 border-t border-slate-800 space-y-1.5">
-                        <div class="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
-                            <i class="fas fa-check-circle"></i> Confirmed Passengers (${acceptedBids.length})
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
+                                <i class="fas fa-check-circle"></i> Confirmed Passengers (${confirmedRows.length})
+                            </span>
+                            <button onclick="switchAppTab('CAPTAIN-ACTIVE')" class="text-[10px] font-bold text-teal-300 hover:underline cursor-pointer">Manage →</button>
                         </div>
-                        ${acceptedBids.map(b => `
-                            <div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 flex items-center justify-between text-[11px]">
-                                <span class="text-slate-200 font-semibold">${b.passenger_name} <span class="text-slate-400 font-normal">(${b.seats} seat)</span></span>
-                                <span class="font-mono font-bold text-emerald-400">PKR ${b.amount}</span>
-                            </div>
-                        `).join('')}
+                        ${confirmedRows.map(c => {
+                            const from = seatNo + 1;
+                            seatNo += c.seats;
+                            const seatLabel = seatInfo.priv ? 'Full Car' : (c.seats > 1 ? `Seats ${from}-${seatNo}` : `Seat ${from}`);
+                            return `
+                            <div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 flex items-center justify-between text-[11px] gap-2">
+                                <span class="text-slate-200 font-semibold truncate">${escHtml(c.name || 'Passenger')} <span class="text-slate-400 font-normal">• ${seatLabel}</span></span>
+                                <span class="flex items-center gap-1.5 shrink-0">
+                                    <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300">${stageLbl[c.status] || c.status}</span>
+                                    <span class="font-mono font-bold text-emerald-400">PKR ${c.amount}</span>
+                                </span>
+                            </div>`;
+                        }).join('')}
+                        ${seatInfo.left > 0 && !seatInfo.started ? `<p class="text-[10px] text-slate-400"><i class="fas fa-satellite-dish text-amber-400 mr-1 animate-pulse"></i>Still taking bids for ${seatInfo.left} open seat${seatInfo.left > 1 ? 's' : ''}</p>` : ''}
                     </div>
                     `;
                 }
 
+                const routeStatus = seatInfo.started ? ['ON TRIP', 'bg-sky-950 text-sky-300 border-sky-800/50']
+                    : seatInfo.isFull ? ['FULL', 'bg-rose-950 text-rose-300 border-rose-800/50']
+                    : ['ACTIVE', 'bg-emerald-950 text-emerald-400 border-emerald-800/50'];
+
                 let idleHtml = '';
-                if (pendingBids.length === 0 && acceptedBids.length === 0) {
+                if (pendingBids.length === 0 && confirmedRows.length === 0) {
                     idleHtml = `
                     <div class="mt-2.5 pt-2 border-t border-slate-800 text-center py-2">
                         <p class="text-[10px] text-slate-400"><i class="fas fa-satellite-dish text-amber-400 mr-1 animate-pulse"></i> Live Passenger Bids Monitor</p>
@@ -4776,7 +4902,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-[10px] text-amber-400 font-mono font-bold">${t.id}</span>
                         <div class="flex items-center gap-2">
-                            <span class="text-[10px] bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-800/50 font-semibold">ACTIVE</span>
+                            <span class="text-[10px] ${routeStatus[1]} px-2 py-0.5 rounded border font-semibold">${routeStatus[0]}</span>
                             <button onclick="cancelCaptainTrip('${t.id}')" class="px-2 py-0.5 text-[10px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition active:scale-95 flex items-center gap-1 cursor-pointer">
                                 <i class="fas fa-trash-alt"></i> Cancel
                             </button>
@@ -4790,15 +4916,15 @@
                         </div>
                     </div>
                     <div class="flex items-center justify-between border-t border-slate-900 pt-2">
-                        <div class="text-sm font-black text-emerald-400">PKR ${t.seat_price} <span class="text-[10px] text-slate-400 font-normal">/ seat</span></div>
-                        <span class="text-[10px] text-teal-300 bg-teal-950 px-2 py-0.5 rounded border border-teal-800 font-mono">${t.available_seats} seats left</span>
+                        <div class="text-sm font-black text-emerald-400">PKR ${t.seat_price} <span class="text-[10px] text-slate-400 font-normal">/ ${seatInfo.priv ? 'full car' : 'seat'}</span></div>
+                        ${seatBarHtml(seatInfo)}
                     </div>
                     ${bidsHtml}
                     ${acceptedHtml}
                     ${idleHtml}
                 </div>
                 `;
-            }).join('');
+            }).join('') + unmatchedHtml;
         }
 
         function renderPassengerBids() {
@@ -5228,9 +5354,12 @@
             if (navDot) navDot.classList.toggle('hidden', pending.length === 0);
             if (bNavDot && currentRole === 'CAPTAIN') bNavDot.classList.toggle('hidden', pending.length === 0);
 
-            const seatsUsed = items.reduce((sum, i) => sum + (i.passenger_seats || i.seats || 1), 0);
+            const seatsUsed = items.reduce((sum, i) => sum + (i.ride_type === 'PRIVATE' ? 4 : (i.passenger_seats || i.seats || 1)), 0);
             const totalFare = items.reduce((sum, i) => sum + Number(getItemFare(i) || 0), 0);
-            if (pillEl) pillEl.innerText = `${items.length} PASSENGER${items.length === 1 ? '' : 'S'} • ${Math.min(seatsUsed, CAPTAIN_ROUTE_MAX_SEATS)}/${CAPTAIN_ROUTE_MAX_SEATS} SEATS`;
+            // Use the seats offered on my published route (1-4); default to 4 when no route is published
+            const myRoute = Object.values(captainTripsState).find(t => isMyCaptainTrip(t) && t.status !== 'CANCELLED');
+            const seatCap = myRoute ? getTripSeatInfo(myRoute).capacity : CAPTAIN_ROUTE_MAX_SEATS;
+            if (pillEl) pillEl.innerText = `${items.length} PASSENGER${items.length === 1 ? '' : 'S'} • ${Math.min(seatsUsed, seatCap)}/${seatCap} SEATS`;
 
             // Passenger selector pills
             const stageShort = { 'ACCEPTED': 'Accepted', 'EN_ROUTE': 'On Way', 'ARRIVED_PICKUP': 'Arrived', 'TRIP_STARTED': 'On Trip', 'COMPLETED': 'Done' };
@@ -5254,7 +5383,7 @@
                         </span>
                     </button>`;
                 }).join('');
-                const freeSeats = Math.max(0, CAPTAIN_ROUTE_MAX_SEATS - seatsUsed);
+                const freeSeats = Math.max(0, seatCap - seatsUsed);
                 const freeHtml = Array.from({ length: freeSeats }, (_, k) => `
                     <span class="shrink-0 px-2.5 py-1.5 rounded-full text-[10px] font-semibold text-slate-400"
                         style="background:#e8edf4;box-shadow:inset 2px 2px 4px #cbd5e1,inset -2px -2px 4px #ffffff;">
@@ -5774,6 +5903,15 @@
 
             // Smoothly update Captain live marker & approach line without resetting zoom
             updateSingleMapLiveMarker(containerId, ride, orig, dest);
+
+            // Map may have been created while its tab was hidden (0px) → tiles stay grey. Re-measure once visible.
+            setTimeout(() => {
+                if (!el.offsetWidth || !el.offsetHeight) return;
+                st.map.invalidateSize(true);
+                if (forceFit && st.routeLine) {
+                    try { st.map.fitBounds(st.routeLine.getBounds(), { padding: [34, 34], maxZoom: 11 }); } catch (e) {}
+                }
+            }, 150);
         }
 
         function updateSingleMapLiveMarker(containerId, ride, orig, dest) {
@@ -7324,6 +7462,16 @@
         }
 
         async function acceptPassengerSeatBid(tripId, bookingId) {
+            const trip = captainTripsState[tripId];
+            const booking = trip && (trip.bookings || []).find(b => b.id === bookingId);
+            if (trip && booking) {
+                const info = getTripSeatInfo(trip);
+                const fits = info.priv ? info.booked === 0 : (booking.seats || 1) <= info.left;
+                if (!fits) {
+                    showToast(`Not enough seats left (${info.left} open) for this bid.`, 'fa-exclamation-triangle');
+                    return;
+                }
+            }
             try {
                 const resp = await fetch(`/api/captain-trips/${tripId}/bookings/${bookingId}/accept`, {
                     method: 'POST'
