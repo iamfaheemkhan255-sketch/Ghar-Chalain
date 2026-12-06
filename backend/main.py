@@ -865,7 +865,20 @@ async def websocket_endpoint(websocket: WebSocket):
                         save_chat_message(msg)
                     except Exception as e:
                         logger.warning(f"Chat save failed: {e}")
-                    await manager.broadcast(dict(msg, type="CHAT_MESSAGE"))
+                    # client_id lets the sender swap its instant "sending…" bubble for the saved one
+                    await manager.broadcast(dict(msg, type="CHAT_MESSAGE", client_id=data.get("client_id")))
+
+            # 6d. CHAT LIVE SIGNALS — typing…, seen ✓✓, online presence (relayed only, not stored)
+            elif msg_type in ("CHAT_TYPING", "CHAT_SEEN", "CHAT_PRESENCE"):
+                thread_id = str(data.get("thread_id") or "").strip()[:200]
+                if thread_id:
+                    await manager.broadcast({
+                        "type": msg_type,
+                        "thread_id": thread_id,
+                        "sender_role": data.get("sender_role", ""),
+                        "sender_name": data.get("sender_name", ""),
+                        "ts": time.time()
+                    })
 
             # 7. TOGGLE SIMULATOR
             elif msg_type == "TOGGLE_SIMULATOR":

@@ -3628,6 +3628,9 @@
             else if (data.type === 'CHAT_MESSAGE') {
                 onChatMessage(data);
             }
+            else if (data.type === 'CHAT_TYPING' || data.type === 'CHAT_SEEN' || data.type === 'CHAT_PRESENCE') {
+                onChatSignal(data);
+            }
             else if (data.type === 'PASSENGER_LOCATION_CLEARED') {
                 delete passengerLocationsState[data.passenger_key];
                 if (currentRole === 'CAPTAIN' && activeTab === 'CAPTAIN-ACTIVE') refreshCaptainActiveMap(false);
@@ -5136,13 +5139,20 @@
         });
         window.addEventListener('resize', closeActivity);
         setTimeout(() => { renderActivity('CAPTAIN'); renderActivity('PASSENGER'); }, 0);
-        // ================= IN-APP CHAT (Captain ↔ Passenger) =================
+        // ================= IN-APP CHAT (Captain ↔ Passenger) — live =================
         // One thread per direct ride ("ride:RIDE-1039") or per passenger on a route ("trip:TRIP-3003:id:42").
+        // Instant send, ✓ sent / ✓✓ seen, typing…, online presence, offline outbox.
         // Open while the ride is active (Accepted → On Trip); read-only after drop-off.
-        const chatThreads = {};    // thread_id -> [messages]
-        const chatUnread = {};     // thread_id -> count
+        const chatThreads = {};      // thread_id -> [messages]
+        const chatUnread = {};       // thread_id -> count
+        const chatSeenByOther = {};  // thread_id -> ts the other side last saw the chat
+        const chatTypingUntil = {};  // thread_id -> ms until "typing…" hides
+        const chatOnlineAt = {};     // thread_id -> ms the other side was last seen in the chat
+        const chatOutbox = [];       // messages waiting for the connection to come back
         let chatOpenThread = null;
         let chatOpenCtx = null;
+        let chatTypingSentAt = 0;
+        let chatPresenceTimer = null;
         const CHAT_LIVE = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'];
 
         function itemPassengerKey(item) {
@@ -5158,7 +5168,7 @@
 
         // Who am I chatting with right now (selected passenger for Captain, my ride for Passenger)
         function getChatContext() {
-            if (activeTab === 'CAPTAIN-ACTIVE' || (currentRole === 'CAPTAIN' && activeTab !== 'PASSENGER-ACTIVE')) {
+            if (activeTab === 'CAPTAIN-ACTIVE') {
                 const sel = getSelectedCaptainItem();
                 if (!sel) return null;
                 return { thread: chatThreadForItem(sel), title: sel.passenger_name || 'Passenger', status: sel.status, role: 'CAPTAIN' };
@@ -5170,18 +5180,24 @@
             return { thread, title: cap, status: ride.status, role: 'PASSENGER' };
         }
 
-        // Threads that belong to me (to decide which live messages to show/notify)
-        function myChatThreads() {
-            const set = new Set();
-            try {
-                getCaptainActiveItems().forEach(i => { const t = chatThreadForItem(i); if (t) set.add(t); });
-            } catch (e) {}
-            const b = getMyActiveBookingRide();
-            if (b) set.add(`trip:${b._tripId}:${myPassengerKey()}`);
-            Object.values(ridesState).forEach(r => {
-                if (CHAT_LIVE.includes(r.status) && currentUser && isUserRideOwner(r, currentUser)) set.add(`ride:${r.id}`);
-            });
-            return set;
+        // Is this thread mine? (route I drive, a ride I'm assigned to, my seat on a route, or my own ride request)
+        function isMyChatThread(thread) {
+            if (!thread) return false;
+            if (thread === chatOpenThread) return true;
+            const myKey = myPassengerKey();
+            if (thread.startsWith('trip:')) {
+                const tripId = thread.split(':')[1];
+                const trip = captainTripsState[tripId];
+                if (trip && isMyCaptainTrip(trip)) return true;              // I'm the Captain of this route
+                if (myKey && thread.endsWith(':' + myKey)) return true;       // my seat on this route
+                return false;
+            }
+            if (thread.startsWith('ride:')) {
+                const r = ridesState[thread.slice(5)];
+                if (!r) return false;
+                return isCaptainAssignedToRide(r) || (currentUser && isUserRideOwner(r, currentUser));
+            }
+            return false;
         }
 
         function ensureChatModal() {
@@ -5199,7 +5215,7 @@
                     <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto sm:hidden"></div>
                     <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
                         <div class="min-w-0">
-                            <h3 id="chatTitle" class="font-display font-black text-base text-slate-900 truncate"><i class="fas fa-comment-dots mr-1" style="color:#0f766e !important;"></i> Chat</h3>
+                            <h3 id="chatTitle" class="font-display font-black text-base text-slate-900 truncate">Chat</h3>
                             <p id="chatSubtitle" class="text-[10px] font-semibold text-slate-500 truncate">In-app chat • your number stays private</p>
                         </div>
                         <button type="button" onclick="closeChat()" class="text-slate-400 hover:text-slate-900 text-base px-1 cursor-pointer"><i class="fas fa-times"></i></button>
@@ -5208,7 +5224,7 @@
                     <div id="chatQuickReplies" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
                     <form id="chatForm" class="flex items-center gap-2" onsubmit="event.preventDefault(); sendChat();">
                         <input id="chatInput" type="text" maxlength="500" autocomplete="off" placeholder="Type a message…"
-                            class="flex-1 min-w-0 rounded-xl py-2.5 px-3 text-sm focus:outline-none">
+                            oninput="onChatTyping()" class="flex-1 min-w-0 rounded-xl py-2.5 px-3 text-sm focus:outline-none">
                         <button type="submit" class="px-4 py-2.5 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer"
                             style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
                             <i class="fas fa-paper-plane" style="color:#ffffff !important;"></i>
@@ -5218,6 +5234,16 @@
                 </div>`;
             document.body.appendChild(m);
             return m;
+        }
+
+        function wsSendSafe(obj) {
+            if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(obj)); return true; }
+            return false;
+        }
+
+        function sendChatSignal(type) {
+            if (!chatOpenCtx) return;
+            wsSendSafe({ type, thread_id: chatOpenCtx.thread, sender_role: chatOpenCtx.role, sender_name: currentUser ? currentUser.name : '' });
         }
 
         async function openChat() {
@@ -5230,7 +5256,6 @@
             updateChatBadges();
             const live = CHAT_LIVE.includes(ctx.status);
             document.getElementById('chatTitle').innerHTML = `<i class="fas fa-comment-dots mr-1" style="color:#0f766e !important;"></i> ${escHtml(ctx.title)}`;
-            document.getElementById('chatSubtitle').innerText = live ? 'In-app chat • your number stays private' : 'Ride ended • read-only';
             document.getElementById('chatForm').classList.toggle('hidden', !live);
             document.getElementById('chatQuickReplies').classList.toggle('hidden', !live);
             document.getElementById('chatClosedNote').classList.toggle('hidden', live);
@@ -5244,14 +5269,20 @@
             ).join('');
             m.style.display = 'flex';
             renderChatMessages();
-            // Load saved history from the server
+            updateChatSubtitle();
+            // Tell the other side I'm here + I've seen everything; keep presence alive while open
+            sendChatSignal('CHAT_SEEN');
+            sendChatSignal('CHAT_PRESENCE');
+            clearInterval(chatPresenceTimer);
+            chatPresenceTimer = setInterval(() => { if (chatOpenCtx && !document.hidden) sendChatSignal('CHAT_PRESENCE'); }, 12000);
+            // Load saved history from the server (merge with anything received live)
             try {
                 const res = await fetch(`/api/chat/${encodeURIComponent(ctx.thread)}`);
                 const data = await res.json();
                 const saved = data.messages || [];
-                const known = new Set((chatThreads[ctx.thread] || []).map(x => x.id));
-                chatThreads[ctx.thread] = saved.concat((chatThreads[ctx.thread] || []).filter(x => !saved.some(s => s.id === x.id)));
-                if (saved.length !== known.size) renderChatMessages();
+                const savedIds = new Set(saved.map(s => s.id));
+                chatThreads[ctx.thread] = saved.concat((chatThreads[ctx.thread] || []).filter(x => !savedIds.has(x.id)));
+                if (chatOpenThread === ctx.thread) renderChatMessages();
             } catch (e) {}
             if (live) setTimeout(() => { const i = document.getElementById('chatInput'); if (i) i.focus(); }, 80);
         }
@@ -5259,8 +5290,25 @@
         function closeChat() {
             const m = document.getElementById('chatModal');
             if (m) m.style.display = 'none';
+            clearInterval(chatPresenceTimer);
+            chatPresenceTimer = null;
             chatOpenThread = null;
             chatOpenCtx = null;
+        }
+
+        function updateChatSubtitle() {
+            const el = document.getElementById('chatSubtitle');
+            if (!el || !chatOpenCtx) return;
+            const t = chatOpenThread;
+            const live = CHAT_LIVE.includes(chatOpenCtx.status);
+            if (!live) { el.innerHTML = 'Ride ended • read-only'; return; }
+            if ((chatTypingUntil[t] || 0) > Date.now()) {
+                el.innerHTML = `<span style="color:#0f766e !important;" class="font-bold">typing…</span>`;
+            } else if (Date.now() - (chatOnlineAt[t] || 0) < 30000) {
+                el.innerHTML = `<span style="color:#16a34a !important;" class="font-bold">● Online</span> • in this chat`;
+            } else {
+                el.innerHTML = 'In-app chat • your number stays private';
+            }
         }
 
         function renderChatMessages() {
@@ -5268,6 +5316,7 @@
             if (!box || !chatOpenThread) return;
             const msgs = (chatThreads[chatOpenThread] || []).slice().sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
             const myRole = chatOpenCtx ? chatOpenCtx.role : currentRole;
+            const seenTs = chatSeenByOther[chatOpenThread] || 0;
             if (!msgs.length) {
                 box.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-8">No messages yet. Say salam 👋 or tap a quick reply.</p>`;
                 return;
@@ -5277,11 +5326,17 @@
                 const d = new Date((msg.created_at || 0) * 1000);
                 let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
                 const t = `${h}:${String(d.getMinutes()).padStart(2, '0')} ${ap}`;
+                // 🕓 sending → ✓ sent → ✓✓ seen
+                let tick = '';
+                if (mine) {
+                    if (msg.pending) tick = '<i class="far fa-clock ml-1"></i>';
+                    else if (seenTs >= (msg.created_at || 0)) tick = '<i class="fas fa-check-double ml-1" style="color:#5eead4 !important;"></i>';
+                    else tick = '<i class="fas fa-check ml-1"></i>';
+                }
                 return `<div class="flex ${mine ? 'justify-end' : 'justify-start'}">
-                    <div class="max-w-[80%] px-3 py-2 rounded-2xl ${mine ? 'rounded-br-md' : 'rounded-bl-md'}"
-                        style="${mine ? 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);' : 'background:#eef2f6;border:1px solid rgba(255,255,255,0.9);'}">
+                    <div class="max-w-[80%] px-3 py-2 rounded-2xl ${mine ? 'rounded-br-md' : 'rounded-bl-md'}" style="${mine ? 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);' : 'background:#eef2f6;border:1px solid rgba(255,255,255,0.9);'}${msg.pending ? 'opacity:0.75;' : ''}">
                         <p class="text-[13px] leading-snug break-words" style="color:${mine ? '#ffffff' : '#0f172a'} !important;">${escHtml(msg.text)}</p>
-                        <p class="text-[9px] font-mono mt-0.5 text-right" style="color:${mine ? 'rgba(255,255,255,0.7)' : '#94a3b8'} !important;">${t}</p>
+                        <p class="text-[9px] font-mono mt-0.5 text-right" style="color:${mine ? 'rgba(255,255,255,0.75)' : '#94a3b8'} !important;">${t}${tick}</p>
                     </div>
                 </div>`;
             }).join('');
@@ -5292,37 +5347,80 @@
             const ctx = chatOpenCtx;
             if (!ctx || !CHAT_LIVE.includes(ctx.status)) return;
             const input = document.getElementById('chatInput');
-            const text = String(preset != null ? preset : (input ? input.value : '')).trim();
+            const text = String(preset != null ? preset : (input ? input.value : '')).trim().slice(0, 500);
             if (!text) return;
-            if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('Connection lost — reconnecting…', 'fa-exclamation-circle'); return; }
-            ws.send(JSON.stringify({
+            const clientId = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+            const payload = {
                 type: 'SEND_CHAT',
                 thread_id: ctx.thread,
                 sender_role: ctx.role,
                 sender_name: currentUser ? currentUser.name : '',
                 sender_key: myPassengerKey() || '',
+                client_id: clientId,
                 text
-            }));
+            };
+            // Show instantly as "sending…"; replaced when the server echoes it back
+            const list = chatThreads[ctx.thread] = chatThreads[ctx.thread] || [];
+            list.push({ id: clientId, client_id: clientId, thread_id: ctx.thread, sender_role: ctx.role, sender_name: payload.sender_name, text, created_at: Date.now() / 1000, pending: true });
+            renderChatMessages();
+            if (!wsSendSafe(payload)) chatOutbox.push(payload);   // offline → queued, sent on reconnect
             if (input && preset == null) input.value = '';
+            chatTypingSentAt = 0;
         }
 
+        function onChatTyping() {
+            const now = Date.now();
+            if (now - chatTypingSentAt < 2000) return;   // at most every 2 s
+            chatTypingSentAt = now;
+            sendChatSignal('CHAT_TYPING');
+        }
+
+        // Flush queued messages as soon as the connection is back
+        setInterval(() => {
+            while (chatOutbox.length && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(chatOutbox.shift()));
+            if (chatOpenCtx) updateChatSubtitle();   // expire typing… / online labels
+        }, 1500);
+
+        // Re-send "seen" when I come back to the tab with the chat open
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && chatOpenCtx) sendChatSignal('CHAT_SEEN'); });
+
         function onChatMessage(msg) {
-            if (!msg || !msg.thread_id) return;
-            const mineThreads = myChatThreads();
-            if (!mineThreads.has(msg.thread_id) && msg.thread_id !== chatOpenThread) return;
+            if (!msg || !msg.thread_id || !isMyChatThread(msg.thread_id)) return;
             const list = chatThreads[msg.thread_id] = chatThreads[msg.thread_id] || [];
-            if (!list.some(x => x.id === msg.id)) list.push(msg);
-            const fromMe = chatOpenCtx ? msg.sender_role === chatOpenCtx.role && msg.thread_id === chatOpenThread
-                : msg.sender_role === currentRole;
+            // Swap my instant bubble for the saved message
+            const tmpIdx = msg.client_id ? list.findIndex(x => x.client_id === msg.client_id && x.pending) : -1;
+            const isEcho = tmpIdx >= 0;
+            if (isEcho) list.splice(tmpIdx, 1, Object.assign({}, msg));
+            else if (!list.some(x => x.id === msg.id)) list.push(msg);
+            // Their message clears their typing indicator
+            chatTypingUntil[msg.thread_id] = 0;
             if (msg.thread_id === chatOpenThread) {
                 renderChatMessages();
-            } else if (!fromMe) {
+                updateChatSubtitle();
+                if (!isEcho && !document.hidden) sendChatSignal('CHAT_SEEN');   // I'm looking at it → ✓✓ for them
+            } else if (!isEcho) {
                 chatUnread[msg.thread_id] = (chatUnread[msg.thread_id] || 0) + 1;
                 playChimeNewBid();
                 showToast(`💬 ${msg.sender_name || 'New message'}: ${String(msg.text).slice(0, 60)}`, 'fa-comment-dots');
                 pushActivity(msg.sender_role === 'CAPTAIN' ? 'PASSENGER' : 'CAPTAIN', 'info', `Message from ${msg.sender_name || (msg.sender_role === 'CAPTAIN' ? 'Captain' : 'Passenger')}: ${String(msg.text).slice(0, 60)}`);
             }
             updateChatBadges();
+        }
+
+        // typing… / seen ✓✓ / online signals from the other side
+        function onChatSignal(sig) {
+            if (!sig || !sig.thread_id || !isMyChatThread(sig.thread_id)) return;
+            const myRole = chatOpenCtx ? chatOpenCtx.role : currentRole;
+            if (sig.sender_role === myRole && sig.thread_id === chatOpenThread) return;   // my own echo
+            const t = sig.thread_id;
+            chatOnlineAt[t] = Date.now();
+            if (sig.type === 'CHAT_TYPING') chatTypingUntil[t] = Date.now() + 3500;
+            if (sig.type === 'CHAT_SEEN') chatSeenByOther[t] = sig.ts || Date.now() / 1000;
+            if (t === chatOpenThread) {
+                updateChatSubtitle();
+                if (sig.type === 'CHAT_SEEN') renderChatMessages();
+                if (sig.type === 'CHAT_PRESENCE' && sig.sender_role !== myRole) sendChatSignal('CHAT_SEEN');
+            }
         }
 
         function updateChatBadges() {
@@ -5332,15 +5430,26 @@
                 el.classList.toggle('hidden', !n);
                 el.innerText = n > 9 ? '9+' : String(n || 0);
             };
-            // Captain: unread for the selected passenger
             let capN = 0;
             try { const sel = getSelectedCaptainItem(); if (sel) capN = chatUnread[chatThreadForItem(sel)] || 0; } catch (e) {}
             set('capChatBadge', capN);
-            // Passenger: unread for my current ride
             let pasN = 0;
             const ride = lastTrackedRideObj;
             if (ride) pasN = chatUnread[ride._isBooking ? `trip:${ride._tripId}:${myPassengerKey()}` : `ride:${ride.id}`] || 0;
             set('activeChatBadge', pasN);
+
+            // Ride status changed while chat is open (e.g. dropped off) → lock / unlock the input live
+            if (chatOpenCtx) {
+                const c = getChatContext();
+                if (c && c.thread === chatOpenThread && c.status !== chatOpenCtx.status) {
+                    chatOpenCtx.status = c.status;
+                    const live = CHAT_LIVE.includes(c.status);
+                    ['chatForm', 'chatQuickReplies'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !live); });
+                    const note = document.getElementById('chatClosedNote');
+                    if (note) note.classList.toggle('hidden', live);
+                    updateChatSubtitle();
+                }
+            }
         }
 
         // Passenger route card UI state (kept across live re-renders)
