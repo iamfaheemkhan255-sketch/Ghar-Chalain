@@ -4907,12 +4907,22 @@
                         ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'].includes(myBooking.status);
                     // Confirmed + extra-seat action share one row
                     const extraHtml = myBooking.extra_seats_pending
-                        ? `<div class="shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold text-center text-amber-700 bg-amber-50 border border-amber-200 whitespace-nowrap" title="Waiting for Captain"><i class="fas fa-hourglass-half mr-1"></i>+${myBooking.extra_seats_pending} seat pending</div>`
-                        : (canAddSeat ? `<button onclick="requestExtraSeat('${t.id}', '${myBooking.id}')" title="Request one more seat"
-                            class="shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
-                            style="background:#ffffff;border:1px solid #cbd5e1;color:#0f172a !important;">
-                            <i class="fas fa-user-plus" style="color:#0f766e !important;"></i> +1 Seat • PKR ${t.seat_price}
-                        </button>` : '');
+                        ? `<div class="shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold text-center text-amber-700 bg-amber-50 border border-amber-200 whitespace-nowrap" title="Waiting for Captain"><i class="fas fa-hourglass-half mr-1"></i>+${myBooking.extra_seats_pending} seat${myBooking.extra_seats_pending > 1 ? "s" : ""} pending</div>`
+                        : (canAddSeat ? (() => {
+                            // Same dropdown style as the seat selects in Post Ride / Post Route
+                            const maxExtra = Math.min(seatInfo.left, 3);
+                            const chosen = Math.min(extraSeatChoice[t.id] || 1, maxExtra);
+                            return `
+                            <select id="extraSeatSel-${t.id}" onchange="onExtraSeatChoice('${t.id}', this.value)"
+                                class="shrink-0 rounded-xl py-2 px-2.5 text-[11px] font-bold focus:outline-none cursor-pointer">
+                                ${Array.from({ length: maxExtra }, (_, i) => `<option value="${i + 1}" ${i + 1 === chosen ? 'selected' : ''}>+${i + 1} Seat${i > 0 ? 's' : ''}</option>`).join('')}
+                            </select>
+                            <button id="extraSeatAddBtn-${t.id}" onclick="requestExtraSeat('${t.id}', '${myBooking.id}')" title="Request extra seats"
+                                class="shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                                style="background:#ffffff;border:1px solid #cbd5e1;color:#0f172a !important;">
+                                <i class="fas fa-user-plus" style="color:#0f766e !important;"></i> <span>Add • PKR ${t.seat_price * chosen}</span>
+                            </button>`;
+                        })() : '');
                     actionHtml = `
                     <div class="pt-1 flex items-stretch gap-2">
                         <button onclick="switchAppTab('PASSENGER-ACTIVE')"
@@ -5168,7 +5178,7 @@
                             const extraFits = c.extra > 0 && c.extra <= seatInfo.left;
                             const extraRow = c.extra > 0 ? `
                                 <div class="mt-1.5 pt-1.5 border-t border-emerald-800/40 flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-bold text-amber-400"><i class="fas fa-user-plus mr-1"></i>Wants +${c.extra} seat • PKR ${c.extraAmt}</span>
+                                    <span class="text-[10px] font-bold text-amber-400"><i class="fas fa-user-plus mr-1"></i>Wants +${c.extra} seat${c.extra > 1 ? "s" : ""} • PKR ${c.extraAmt}</span>
                                     <span class="flex items-center gap-1 shrink-0">
                                         ${extraFits ? `<button onclick="resolveExtraSeat('${t.id}', '${c.id}', 'accept')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-2 py-0.5 rounded-lg text-[10px] transition active:scale-95 cursor-pointer">Accept</button>`
                                             : `<span class="text-[10px] font-bold text-rose-500">No seats left</span>`}
@@ -7855,19 +7865,33 @@
             }
         }
 
+        // Remembers the "+N Seats" choice per route so live re-renders don't reset it
+        const extraSeatChoice = {};
+
+        function onExtraSeatChoice(tripId, val) {
+            const trip = captainTripsState[tripId];
+            const n = Math.max(1, parseInt(val) || 1);
+            extraSeatChoice[tripId] = n;
+            const lbl = document.querySelector(`#extraSeatAddBtn-${tripId} span`);
+            if (lbl && trip) lbl.innerText = `Add • PKR ${(trip.seat_price || 0) * n}`;
+        }
+
         async function requestExtraSeat(tripId, bookingId) {
             const trip = captainTripsState[tripId];
             if (!trip) return;
+            const sel = document.getElementById(`extraSeatSel-${tripId}`);
+            const n = Math.max(1, parseInt(sel ? sel.value : (extraSeatChoice[tripId] || 1)) || 1);
             try {
                 const resp = await fetch(`/api/captain-trips/${tripId}/bookings/${bookingId}/extra-seats`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ seats: 1, amount: trip.seat_price || 0 })
+                    body: JSON.stringify({ seats: n, amount: (trip.seat_price || 0) * n })
                 });
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) throw new Error(data.detail || 'Could not request extra seat');
                 if (data.trip) captainTripsState[tripId] = data.trip;
-                showToast('Extra seat request sent to Captain!', 'fa-user-plus');
+                delete extraSeatChoice[tripId];
+                showToast(`Request for +${n} seat${n > 1 ? 's' : ''} sent to Captain!`, 'fa-user-plus');
                 renderAll();
             } catch (e) {
                 showToast(e.message || String(e), 'fa-exclamation-circle');
