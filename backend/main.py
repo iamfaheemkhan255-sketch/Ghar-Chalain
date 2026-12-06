@@ -681,7 +681,8 @@ async def websocket_endpoint(websocket: WebSocket):
         "captain_trips": store.get_all_captain_trips(),
         "cities": PAKISTAN_CITIES,
         "simulator_active": store.simulator_active,
-        "captain_locations": store.captain_locations
+        "captain_locations": store.captain_locations,
+        "passenger_locations": store.passenger_locations
     }, websocket)
 
     try:
@@ -816,6 +817,28 @@ async def websocket_endpoint(websocket: WebSocket):
                     "vehicle": vehicle,
                     "updated_at": time.time()
                 })
+
+            # 6b. PASSENGER LIVE PICKUP LOCATION (shared until pickup; cleared with active=false)
+            elif msg_type == "UPDATE_PASSENGER_LOCATION":
+                key = str(data.get("passenger_key") or "").strip()
+                if key:
+                    if data.get("active") is False:
+                        store.passenger_locations.pop(key, None)
+                        await manager.broadcast({"type": "PASSENGER_LOCATION_CLEARED", "passenger_key": key})
+                    else:
+                        loc = {
+                            "passenger_key": key,
+                            "passenger_name": data.get("passenger_name", "Passenger"),
+                            "lat": float(data["lat"]),
+                            "lng": float(data["lng"]),
+                            "booking_ids": data.get("booking_ids") or [],
+                            "ride_id": data.get("ride_id"),
+                            "trip_id": data.get("trip_id"),
+                            "updated_at": time.time(),
+                            "last_updated": time.strftime("%H:%M:%S")
+                        }
+                        store.passenger_locations[key] = loc
+                        await manager.broadcast(dict(loc, type="PASSENGER_LOCATION_UPDATED"))
 
             # 7. TOGGLE SIMULATOR
             elif msg_type == "TOGGLE_SIMULATOR":

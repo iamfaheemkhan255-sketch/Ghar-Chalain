@@ -51,6 +51,8 @@ class MarketplaceStore:
         self.rides: Dict[str, dict] = {}
         self.captain_trips: Dict[str, dict] = {}
         self.captain_locations: Dict[str, dict] = {}
+        # Live passenger pickup locations (shared only while a seat/ride is confirmed, until pickup)
+        self.passenger_locations: Dict[str, dict] = {}
         self.ride_counter: int = 1000
         self.trip_counter: int = 3000
         self.bid_counter: int = 5000

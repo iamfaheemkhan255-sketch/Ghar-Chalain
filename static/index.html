@@ -3482,6 +3482,7 @@
         let ridesState = {};
         let captainTripsState = {};
         let captainLocationsState = {};
+        let passengerLocationsState = {};   // passenger_key -> live pickup location (until pickup)
         const osrmRouteCache = {};
         let captainGPSWatchId = null;
         let captainGPSSentAt = 0;
@@ -3588,6 +3589,7 @@
                 captainTripsState = {};
                 (data.captain_trips || []).forEach(t => captainTripsState[t.id] = t);
                 captainLocationsState = data.captain_locations || {};
+                passengerLocationsState = data.passenger_locations || {};
                 renderAll();
             }
             else if (data.type === 'CAPTAIN_LOCATION_UPDATED') {
@@ -3600,6 +3602,17 @@
                 if (currentRole === 'CAPTAIN' && activeTab === 'CAPTAIN-ACTIVE') {
                     refreshCaptainActiveMap(false);
                 }
+            }
+            else if (data.type === 'PASSENGER_LOCATION_UPDATED') {
+                if (data.passenger_key) passengerLocationsState[data.passenger_key] = data;
+                if (currentRole === 'CAPTAIN' && activeTab === 'CAPTAIN-ACTIVE') {
+                    renderCaptainActiveTab();
+                    refreshCaptainActiveMap(false);
+                }
+            }
+            else if (data.type === 'PASSENGER_LOCATION_CLEARED') {
+                delete passengerLocationsState[data.passenger_key];
+                if (currentRole === 'CAPTAIN' && activeTab === 'CAPTAIN-ACTIVE') refreshCaptainActiveMap(false);
             }
             else if (data.type === 'NEW_RIDE_REQUEST' || data.type === 'RIDE_CREATED') {
                 ridesState[data.ride.id] = data.ride;
@@ -4884,6 +4897,63 @@
             renderCaptainTrips();
             renderCaptainOwnRoutes();
             renderCaptainActiveTab();
+            syncPassengerLocationSharing();
+        }
+
+        // ================= PASSENGER LIVE LOCATION SHARING (confirmed seat/ride → until pickup) =================
+        let passengerGeoWatchId = null;
+        let passengerGeoSentAt = 0;
+        let passengerSharingFor = null;   // { booking_ids, ride_id, trip_id }
+
+        function myPassengerKey() {
+            if (!currentUser) return null;
+            if (currentUser.id) return 'id:' + currentUser.id;
+            const ph = String(currentUser.phone || '').replace(/\D/g, '');
+            return ph ? 'ph:' + ph : null;
+        }
+
+        // What (if anything) I should be sharing my pickup location for right now
+        function getMyPrePickupTarget() {
+            const PRE = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'];
+            const b = getMyActiveBookingRide();
+            if (b && PRE.includes(b.status)) return { booking_ids: b._bookingIds || [b.id], ride_id: null, trip_id: b._tripId };
+            const r = activeRideId && ridesState[activeRideId];
+            if (r && PRE.includes(r.status) && currentUser && isUserRideOwner(r, currentUser)) return { booking_ids: [], ride_id: r.id, trip_id: null };
+            return null;
+        }
+
+        function sendPassengerLocation(lat, lng) {
+            if (!ws || ws.readyState !== WebSocket.OPEN || !passengerSharingFor) return;
+            ws.send(JSON.stringify(Object.assign({
+                type: 'UPDATE_PASSENGER_LOCATION',
+                passenger_key: myPassengerKey(),
+                passenger_name: currentUser ? currentUser.name : 'Passenger',
+                lat, lng
+            }, passengerSharingFor)));
+        }
+
+        function syncPassengerLocationSharing() {
+            const target = getMyPrePickupTarget();
+            if (target && myPassengerKey()) {
+                passengerSharingFor = target;
+                if (passengerGeoWatchId === null && navigator.geolocation) {
+                    passengerGeoSentAt = 0;
+                    passengerGeoWatchId = navigator.geolocation.watchPosition(pos => {
+                        const now = Date.now();
+                        if (now - passengerGeoSentAt < 5000) return;   // every 5 s at most
+                        passengerGeoSentAt = now;
+                        sendPassengerLocation(pos.coords.latitude, pos.coords.longitude);
+                    }, () => { /* location blocked → Captain falls back to the pickup city */ },
+                    { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+                }
+            } else if (passengerGeoWatchId !== null || passengerSharingFor) {
+                // Picked up / cancelled / no ride → stop sharing and clear my pin
+                if (passengerGeoWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(passengerGeoWatchId);
+                passengerGeoWatchId = null;
+                passengerSharingFor = null;
+                const key = myPassengerKey();
+                if (key && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'UPDATE_PASSENGER_LOCATION', passenger_key: key, active: false }));
+            }
         }
 
 
@@ -5738,6 +5808,7 @@
                 passenger_name: b.passenger_name,
                 passenger_phone: b.passenger_phone,
                 passenger_avatar: b.passenger_avatar,
+                passenger_id: b.passenger_id,
                 vehicle_category: isPrivateTrip(trip) ? 'Private Car' : 'Shared Seat',
                 proposed_fare: b.amount,
                 accepted_bid: {
@@ -5828,15 +5899,61 @@
             items = items || getCaptainActiveItems();
             if (!items.length) { selectedCaptainItemId = null; return null; }
             let sel = items.find(i => i.id === selectedCaptainItemId);
+            // Auto-follow the next pickup unless the Captain picked a passenger by hand
+            if (!captainSelectionManual || !sel || ['TRIP_STARTED', 'COMPLETED'].includes(sel.status)) {
+                const plan = getPickupPlan(items);
+                if (plan.stops.length) sel = plan.stops[0].item;
+                captainSelectionManual = false;
+            }
             if (!sel) {
                 // Default to the first passenger who still needs action
                 sel = items.find(i => i.status !== 'COMPLETED') || items[0];
-                selectedCaptainItemId = sel.id;
             }
+            selectedCaptainItemId = sel.id;
             return sel;
         }
 
+        let captainSelectionManual = false;
+
+        // ---- Pickup order: whoever comes first on the way (greedy nearest-next from the Captain's live position) ----
+        function getPassengerLocationFor(item) {
+            const keys = [];
+            if (item.passenger_id) keys.push('id:' + item.passenger_id);
+            const ph = String(item.passenger_phone || '').replace(/\D/g, '');
+            if (ph) keys.push('ph:' + ph);
+            for (const k of keys) {
+                const loc = passengerLocationsState[k];
+                if (loc && typeof loc.lat === 'number') return { lat: loc.lat, lng: loc.lng, isLive: true };
+            }
+            const c = resolveRideCoords(item.origin || item.pickup, 'Lahore');
+            return { lat: c.lat, lng: c.lng, isLive: false };
+        }
+
+        function getPickupPlan(items) {
+            items = items || getCaptainActiveItems();
+            const waiting = items.filter(i => ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'].includes(i.status));
+            const any = items[0];
+            let from = null;
+            if (any) {
+                const live = findCaptainLiveLocation(captainMapRide(any));
+                if (live && typeof live.lat === 'number') from = { lat: live.lat, lng: live.lng };
+                else { const o = resolveRideCoords(any.origin || any.pickup, 'Lahore'); from = { lat: o.lat, lng: o.lng }; }
+            }
+            const pts = waiting.map(item => Object.assign({ item }, getPassengerLocationFor(item)));
+            const stops = [];
+            let cur = from;
+            while (pts.length && cur) {
+                let bi = 0, bd = Infinity;
+                pts.forEach((p, i) => { const d = haversineKm(cur.lat, cur.lng, p.lat, p.lng); if (d < bd) { bd = d; bi = i; } });
+                const p = pts.splice(bi, 1)[0];
+                stops.push(Object.assign(p, { order: stops.length + 1, legKm: bd }));
+                cur = p;
+            }
+            return { from, stops };
+        }
+
         function selectCaptainPassenger(itemId) {
+            captainSelectionManual = true;
             selectedCaptainItemId = itemId;
             renderCaptainActiveTab();
             if (activeTab === 'CAPTAIN-ACTIVE') refreshCaptainActiveMap(true);
@@ -5856,7 +5973,13 @@
             const overlayEl = document.getElementById('captainMapStatusOverlay');
             if (!emptyEl || !contentEl) return;
 
-            const items = getCaptainActiveItems();
+            // Pills follow pickup order (next pickup first), then passengers on trip, then dropped off
+            const rawItems = getCaptainActiveItems();
+            const pickupPlan = getPickupPlan(rawItems);
+            const pickupOrder = {};
+            pickupPlan.stops.forEach(s => { pickupOrder[s.item.id] = s.order; });
+            const stageRank = s => ({ TRIP_STARTED: 1, COMPLETED: 2 }[s] || 0);
+            const items = rawItems.slice().sort((a, b) => (stageRank(a.status) - stageRank(b.status)) || ((pickupOrder[a.id] || 99) - (pickupOrder[b.id] || 99)));
             const sel = getSelectedCaptainItem(items);
 
             if (!sel) {
@@ -5914,7 +6037,7 @@
                         class="shrink-0 flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] font-bold transition active:scale-95 cursor-pointer" style="${style}">
                         <img src="${escHtml(avatar)}" class="w-6 h-6 rounded-full object-cover border border-white">
                         <span class="flex flex-col items-start leading-tight">
-                            <span style="color:${txtColor} !important;">${escHtml(firstName)} • ${i.ride_type === "PRIVATE" ? "Full car" : iSeats + " seat" + (iSeats > 1 ? "s" : "")}</span>
+                            <span style="color:${txtColor} !important;">${pickupOrder[i.id] ? pickupOrder[i.id] + ". " : ""}${escHtml(firstName)} • ${i.ride_type === "PRIVATE" ? "Full car" : iSeats + " seat" + (iSeats > 1 ? "s" : "")}</span>
                             <span class="text-[9px] font-semibold" style="color:${subColor} !important;">${stageShort[i.status] || i.status}</span>
                         </span>
                     </button>`;
@@ -6045,12 +6168,75 @@
 
         function refreshCaptainActiveMap(forceFit = true) {
             const sel = getSelectedCaptainItem();
+            const plan = sel ? getPickupPlan() : { from: null, stops: [] };
             renderLeafletRouteInto('captainActiveRouteMap', captainMapRide(sel), forceFit);
+            renderPickupPlanOnMap('captainActiveRouteMap', plan, sel);
             const modal = document.getElementById('captainTrackMapModal');
             if (modal && modal.style.display === 'flex') {
                 renderLeafletRouteInto('captainActiveRouteMapExpanded', captainMapRide(sel), false);
+                renderPickupPlanOnMap('captainActiveRouteMapExpanded', plan, sel);
             }
             if (sel) updateCaptainMapTelemetry(sel);
+            // "Next pickup" line under the map title
+            const subEl = document.getElementById('capMapSubtitle');
+            if (subEl && plan.stops.length) {
+                const n = plan.stops[0];
+                const road = mapLayerRegistry['captainActiveRouteMap'] && mapLayerRegistry['captainActiveRouteMap'].pickup;
+                const km = (road && road.firstLegKm) ? road.firstLegKm : n.legKm;
+                const kmTxt = km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
+                subEl.innerText = `Next pickup ${n.order}: ${String(n.item.passenger_name || 'Passenger').split(' ')[0]} • ${kmTxt}${n.isLive ? '' : ' (city)'}${plan.stops.length > 1 ? ` • ${plan.stops.length} pickups` : ''}`;
+            }
+        }
+
+        // Numbered passenger pins + one road route: car → pickup 1 → 2 → … → destination
+        function renderPickupPlanOnMap(containerId, plan, sel) {
+            const st = mapLayerRegistry[containerId];
+            if (!st || typeof L === 'undefined') return;
+            if (!st.pickupGroup) st.pickupGroup = L.layerGroup().addTo(st.map);
+            st.pickupGroup.clearLayers();
+            st.useCustomApproach = plan.stops.length > 0;
+            if (st.useCustomApproach && st.approachLine) st.approachLine.setLatLngs([]);
+            if (!plan.stops.length || !plan.from || !sel) { st.pickup = null; return; }
+
+            plan.stops.forEach(s => {
+                const name = escHtml(String(s.item.passenger_name || 'Passenger').split(' ')[0]);
+                const bg = s.order === 1 ? '#f59e0b' : '#64748b';
+                const icon = L.divIcon({
+                    className: '',
+                    html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-11px,-11px);">
+                        <div style="width:22px;height:22px;border-radius:999px;background:${bg};border:2.5px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#ffffff;font-size:11px;font-weight:900;">${s.order}</div>
+                        <span style="background:#ffffff;color:#0f172a;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;">${name}${s.isLive ? ' • live' : ''}</span>
+                    </div>`,
+                    iconSize: [22, 22]
+                });
+                L.marker([s.lat, s.lng], { icon }).addTo(st.pickupGroup);
+            });
+
+            // Road route through all pickups to the destination (refetched when stops move >300 m, max every 15 s)
+            const dest = resolveRideCoords(sel.destination, 'Islamabad');
+            const pts = [plan.from, ...plan.stops, { lat: dest.lat, lng: dest.lng }];
+            const key = pts.map(p => `${p.lat.toFixed(3)},${p.lng.toFixed(3)}`).join(';');
+            if (!st.pickupLine) st.pickupLine = L.polyline([], { color: '#f59e0b', weight: 4, opacity: 0.9 });
+            st.pickupLine.addTo(st.pickupGroup);
+            const pk = st.pickup;
+            if (pk && pk.coords) st.pickupLine.setLatLngs(pk.coords);
+            else st.pickupLine.setLatLngs(pts.map(p => [p.lat, p.lng])).setStyle({ dashArray: '6, 6', opacity: 0.5 });
+            const now = Date.now();
+            if (pk && (pk.key === key || pk.pending || now - pk.fetchedAt < 15000)) return;
+            st.pickup = { key, fetchedAt: now, pending: true, coords: pk ? pk.coords : null, firstLegKm: pk ? pk.firstLegKm : null };
+            const url = `https://router.project-osrm.org/route/v1/driving/${pts.map(p => `${p.lng},${p.lat}`).join(';')}?overview=full&geometries=geojson`;
+            fetch(url)
+                .then(r => r.ok ? r.json() : null)
+                .then(json => {
+                    if (!st.pickup || st.pickup.key !== key) return;
+                    st.pickup.pending = false;
+                    const route = json && json.routes && json.routes[0];
+                    if (!route || !route.geometry) return;
+                    st.pickup.coords = route.geometry.coordinates.map(p => [p[1], p[0]]);
+                    st.pickup.firstLegKm = route.legs && route.legs[0] ? route.legs[0].distance / 1000 : null;
+                    st.pickupLine.setLatLngs(st.pickup.coords).setStyle({ dashArray: null, opacity: 0.9 });
+                })
+                .catch(() => { if (st.pickup) st.pickup.pending = false; });
         }
 
         function openCaptainTrackMapModal() {
@@ -6501,7 +6687,9 @@
             const capName = (ride.accepted_bid && ride.accepted_bid.captain_name) || 'Captain';
             st.carMarker.setTooltipContent(`${capName}${carPos.isLive ? ' • Live GPS' : ''}`);
 
-            if (st.approachLine) {
+            if (st.approachLine && st.useCustomApproach) {
+                st.approachLine.setLatLngs([]);   // Captain map: multi-pickup route replaces the single approach line
+            } else if (st.approachLine) {
                 let target = null;
                 if (carPos.isLive && (ride.status === 'ACCEPTED' || ride.status === 'EN_ROUTE')) target = orig;
                 else if (carPos.isLive && ride.status === 'TRIP_STARTED') target = dest;
@@ -6627,14 +6815,14 @@
                 const remKm = (roadA && roadA.km) ? roadA.km : haversineKm(carPos.lat, carPos.lng, target.lat, target.lng);
                 const remKmTxt = remKm < 1 ? `${Math.round(remKm * 1000)} m` : `${remKm.toFixed(1)} km`;
                 const targetLbl = (ride.status === 'TRIP_STARTED') ? dest.name : 'pickup';
-                if (subMapEl) subMapEl.innerText = `● Live Captain GPS active (${carPos.lastUpdated})`;
+                if (subMapEl) subMapEl.innerText = `● Live Captain GPS (${carPos.lastUpdated})${passengerGeoWatchId !== null ? ' • 📍 Sharing your location' : ''}`;
                 if (distBadge) distBadge.innerText = `● LIVE • ${remKmTxt}`;
                 if (ovEta) ovEta.innerText = `${remKmTxt} to ${targetLbl}`;
             } else {
                 const distKm = ride.distance_km || Math.round(haversineKm(orig.lat, orig.lng, dest.lat, dest.lng));
                 const durMins = ride.estimated_duration_mins || 0;
                 const durStr = durMins >= 60 ? `~${Math.floor(durMins / 60)}h ${durMins % 60}m` : (durMins > 0 ? `~${durMins}m` : ({ ACCEPTED: 'Accepted', EN_ROUTE: 'On the way', ARRIVED_PICKUP: 'Captain arrived', TRIP_STARTED: 'On trip', COMPLETED: 'Completed' }[ride.status] || ride.status));
-                if (subMapEl) subMapEl.innerText = 'Real-time highway route & live GPS tracking';
+                if (subMapEl) subMapEl.innerText = passengerGeoWatchId !== null ? '📍 Sharing your location with Captain until pickup' : 'Real-time highway route & live GPS tracking';
                 if (distBadge) distBadge.innerText = `${distKm} km`;
                 if (ovEta) ovEta.innerText = durStr;
             }
