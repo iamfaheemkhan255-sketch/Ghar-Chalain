@@ -7346,7 +7346,7 @@
             if (c && c.start === start) return c.days;
             if (!officeWeekPending.has(routeId)) {
                 officeWeekPending.add(routeId);
-                fetch(`/api/office/week/${encodeURIComponent(routeId)}?start=${start}`).then(x => { if (!x.ok) throw new Error('week ' + x.status); return x.json(); })
+                fetch(`/api/office/week/${encodeURIComponent(routeId)}?start=${start}`, { signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(8000) : undefined }).then(x => { if (!x.ok) throw new Error('week ' + x.status); return x.json(); })
                     .then(d => { officeWeekCache[routeId] = { start, days: d.days || [] }; })
                     .catch(() => { officeWeekCache[routeId] = { start, days: [] }; })   // failed → show 'unavailable', never retry-loop
                     .finally(() => { officeWeekPending.delete(routeId); if (activeModule === 'OFFICE') officeRenderLists(); });
