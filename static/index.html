@@ -165,6 +165,8 @@
         /* All 4 Intercity left panels (Post Ride, Post Route, Active Ride, Active Routes) share one desktop height */
         @media (min-width: 1024px) {
             .panel-lock { min-height: 450px !important; }
+            /* Active panels: fixed height, inner content scrolls — popups/banners can never stretch them */
+            #activeRideLeftCard.panel-lock, #captainActiveLeftCard.panel-lock { height: 450px !important; }
         }
 
         /* Shiny Luminous Pearl Cards (32px, Glossy Specular Rim) */
@@ -1657,21 +1659,6 @@
                                     <span>WhatsApp</span>
                                 </a>
                             </div>
-                            <!-- Seat cancellation (route bookings) -->
-                            <div id="activeSeatCancelPanel" class="hidden p-2.5 rounded-2xl space-y-2" style="background:#fff1f2;border:1px solid #fecdd3;">
-                                <p id="activeSeatCancelMsg" class="text-[11px] font-bold" style="color:#be123c !important;">Cancel your seats?</p>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button id="activeCancelOneSeatBtn" type="button" onclick="confirmSeatCancel(1)"
-                                        class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer"
-                                        style="background:#ffffff;border:1px solid #fecdd3;color:#be123c !important;">Cancel 1 seat</button>
-                                    <button id="activeCancelAllSeatsBtn" type="button" onclick="confirmSeatCancel(0)"
-                                        class="px-3 py-1.5 rounded-xl text-[11px] font-black transition active:scale-95 cursor-pointer"
-                                        style="background:#e11d48;color:#ffffff !important;">Cancel all seats</button>
-                                    <button type="button" onclick="closeSeatCancelPanel()"
-                                        class="px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-600 transition active:scale-95 cursor-pointer hover:underline">Keep my seats</button>
-                                </div>
-                            </div>
-                            <p id="activeCancelPolicyNote" class="hidden text-center text-[10px] font-mono font-semibold text-slate-500"></p>
                             <div class="flex items-center justify-center gap-4 text-[10px] font-semibold">
                                 <button type="button" onclick="triggerActiveRideSOS()"
                                     class="text-rose-600 hover:underline flex items-center gap-1 cursor-pointer">
@@ -1719,6 +1706,58 @@
                                     <span id="activeMapOverlayRoute" class="truncate">Lahore → Islamabad</span>
                                     <span id="activeMapOverlayEta" class="font-mono text-[10px] shrink-0 ml-2" style="color:#0f766e;">~3h 30m</span>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SEAT CANCELLATION POPUP (overlay, never changes panel size) -->
+                    <div id="seatCancelModal"
+                        class="fixed inset-0 z-50 items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4"
+                        style="display:none;" onclick="closeSeatCancelPanel()">
+                        <div class="w-full sm:max-w-sm rounded-t-[28px] sm:rounded-[24px] p-5 space-y-4 shadow-2xl"
+                            style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);border:1px solid rgba(255,255,255,0.95);"
+                            onclick="event.stopPropagation()">
+                            <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto sm:hidden"></div>
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <h3 class="font-display font-black text-base text-slate-900 flex items-center gap-2">
+                                        <i class="fas fa-user-minus" style="color:#e11d48 !important;"></i> <span id="seatCancelTitle">Cancel seats</span>
+                                    </h3>
+                                    <p id="seatCancelPolicy" class="text-[11px] font-semibold text-slate-500 mt-0.5">Free cancellation until 1:30 PM</p>
+                                </div>
+                                <button type="button" onclick="closeSeatCancelPanel()" class="text-slate-400 hover:text-slate-900 text-base px-1 cursor-pointer">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+
+                            <div id="seatCancelLateWarn" class="hidden px-3 py-2 rounded-xl text-[11px] font-bold" style="background:#fff1f2;border:1px solid #fecdd3;color:#be123c !important;">
+                                ⚠️ Late cancellation — your Captain will be notified.
+                            </div>
+
+                            <!-- Seat stepper (only when holding 2+ seats) -->
+                            <div id="seatCancelStepper" class="flex items-center justify-between px-2 py-2 rounded-2xl"
+                                style="background:#e8edf4;box-shadow:inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;">
+                                <button type="button" onclick="stepSeatCancel(-1)"
+                                    class="w-10 h-10 rounded-xl font-black text-lg transition active:scale-90 cursor-pointer"
+                                    style="background:#ffffff;color:#0f172a;box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;">−</button>
+                                <div class="text-center">
+                                    <div id="seatCancelCount" class="font-display font-black text-xl text-slate-900">1 of 2 seats</div>
+                                    <div class="text-[10px] font-mono font-semibold text-slate-500">to cancel</div>
+                                </div>
+                                <button type="button" onclick="stepSeatCancel(1)"
+                                    class="w-10 h-10 rounded-xl font-black text-lg transition active:scale-90 cursor-pointer"
+                                    style="background:#ffffff;color:#0f172a;box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;">+</button>
+                            </div>
+
+                            <p id="seatCancelFarePreview" class="text-xs font-mono font-bold text-center text-[#0f766e]">Fare after cancel: PKR 500</p>
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button type="button" onclick="closeSeatCancelPanel()"
+                                    class="py-2.5 rounded-[16px] text-xs font-bold transition active:scale-95 cursor-pointer"
+                                    style="background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);color:#0f172a !important;border:1px solid rgba(255,255,255,0.95);box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;">Keep my seats</button>
+                                <button id="seatCancelConfirmBtn" type="button" onclick="confirmSeatCancel()"
+                                    class="py-2.5 rounded-[16px] text-xs font-black transition active:scale-95 cursor-pointer"
+                                    style="background:#e11d48;color:#ffffff !important;box-shadow:0 8px 18px -4px rgba(225,29,72,0.4);">Cancel 1 seat</button>
                             </div>
                         </div>
                     </div>
@@ -4430,32 +4469,63 @@
             return { allowed, late, cutoff };
         }
 
+        let seatCancelCount = 1;
+
         function openSeatCancelPanel() {
             const ride = lastTrackedRideObj;
             const info = getSeatCancelInfo(ride);
-            const panel = document.getElementById('activeSeatCancelPanel');
-            if (!panel || !info) return;
+            const modal = document.getElementById('seatCancelModal');
+            if (!modal || !info) return;
             if (!info.allowed) {
                 showToast("Seats can't be cancelled after the Captain has arrived.", 'fa-info-circle');
                 return;
             }
             const seats = ride.passenger_seats || 1;
-            const msg = document.getElementById('activeSeatCancelMsg');
-            if (msg) {
-                msg.innerText = info.late
-                    ? `⚠️ Late cancellation — your Captain ${ride.status === 'EN_ROUTE' ? 'is already on the way' : 'departs within 1 hour'} and will be notified.`
-                    : `Free cancellation${info.cutoff ? ' until ' + formatClock(info.cutoff) : ''}. Cancel your ${seats > 1 ? seats + ' seats' : 'seat'}?`;
+            seatCancelCount = 1;
+            const title = document.getElementById('seatCancelTitle');
+            if (title) title.innerText = seats > 1 ? 'Cancel seats' : 'Cancel your seat';
+            const policy = document.getElementById('seatCancelPolicy');
+            if (policy) {
+                policy.innerText = info.late
+                    ? (ride.status === 'EN_ROUTE' ? 'Captain is already on the way' : 'Departure is within 1 hour')
+                    : (info.cutoff ? `Free cancellation until ${formatClock(info.cutoff)}` : 'Free cancellation before departure');
             }
-            const oneBtn = document.getElementById('activeCancelOneSeatBtn');
-            if (oneBtn) oneBtn.classList.toggle('hidden', seats < 2);
-            const allBtn = document.getElementById('activeCancelAllSeatsBtn');
-            if (allBtn) allBtn.innerText = seats > 1 ? `Cancel all ${seats} seats` : 'Cancel my seat';
-            panel.classList.remove('hidden');
+            const warn = document.getElementById('seatCancelLateWarn');
+            if (warn) warn.classList.toggle('hidden', !info.late);
+            const stepper = document.getElementById('seatCancelStepper');
+            if (stepper) stepper.classList.toggle('hidden', seats < 2);
+            updateSeatCancelUI();
+            modal.style.display = 'flex';
+        }
+
+        function stepSeatCancel(dir) {
+            const seats = (lastTrackedRideObj && lastTrackedRideObj.passenger_seats) || 1;
+            seatCancelCount = Math.max(1, Math.min(seats, seatCancelCount + dir));
+            updateSeatCancelUI();
+        }
+
+        function updateSeatCancelUI() {
+            const ride = lastTrackedRideObj;
+            if (!ride) return;
+            const seats = ride.passenger_seats || 1;
+            const total = Number(ride.proposed_fare || (ride.accepted_bid && ride.accepted_bid.amount) || 0);
+            const all = seatCancelCount >= seats;
+            const countEl = document.getElementById('seatCancelCount');
+            if (countEl) countEl.innerText = `${seatCancelCount} of ${seats} seats`;
+            const fareEl = document.getElementById('seatCancelFarePreview');
+            if (fareEl) {
+                const after = Math.round(total - (seats ? total / seats : 0) * seatCancelCount);
+                fareEl.innerText = all
+                    ? `Your whole booking (PKR ${total}) will be cancelled`
+                    : `Keep ${seats - seatCancelCount} seat${seats - seatCancelCount > 1 ? 's' : ''} • Fare after cancel: PKR ${after}`;
+            }
+            const btn = document.getElementById('seatCancelConfirmBtn');
+            if (btn) btn.innerText = seats < 2 ? 'Cancel my seat' : (all ? `Cancel all ${seats} seats` : `Cancel ${seatCancelCount} seat${seatCancelCount > 1 ? 's' : ''}`);
         }
 
         function closeSeatCancelPanel() {
-            const panel = document.getElementById('activeSeatCancelPanel');
-            if (panel) panel.classList.add('hidden');
+            const modal = document.getElementById('seatCancelModal');
+            if (modal) modal.style.display = 'none';
         }
 
         async function postSeatCancel(tripId, bookingId, seats, late) {
@@ -4470,25 +4540,29 @@
             return data;
         }
 
-        // count = 1 → cancel one seat; count = 0 → cancel all seats
-        async function confirmSeatCancel(count) {
+        // Cancels `seatCancelCount` seats, spread across the passenger's (merged) bookings
+        async function confirmSeatCancel() {
             const ride = lastTrackedRideObj;
             const info = getSeatCancelInfo(ride);
             if (!ride || !info || !info.allowed) { closeSeatCancelPanel(); return; }
             const trip = captainTripsState[ride._tripId];
             const ids = ride._bookingIds || [ride.id];
-            const bookings = ids.map(id => trip && (trip.bookings || []).find(b => b.id === id)).filter(Boolean);
+            // Smallest bookings first so whole small bookings are dropped before splitting a larger one
+            const bookings = ids.map(id => trip && (trip.bookings || []).find(b => b.id === id)).filter(Boolean)
+                .sort((a, b) => (a.seats || 1) - (b.seats || 1));
+            const totalSeats = bookings.reduce((s, b) => s + (b.seats || 1), 0);
+            let remaining = Math.min(seatCancelCount, totalSeats);
+            const cancelled = remaining;
             try {
-                if (count === 1) {
-                    // Take the seat from the largest booking (reduces it), or cancel a 1-seat booking
-                    const target = bookings.slice().sort((a, b) => (b.seats || 1) - (a.seats || 1))[0];
-                    if (!target) throw new Error('Booking not found');
-                    await postSeatCancel(ride._tripId, target.id, 1, info.late);
-                    showToast('1 seat cancelled. The Captain has been notified.', 'fa-check-circle');
-                } else {
-                    for (const b of bookings) await postSeatCancel(ride._tripId, b.id, null, info.late);
-                    showToast('Your booking has been cancelled. The Captain has been notified.', 'fa-check-circle');
+                for (const b of bookings) {
+                    if (remaining <= 0) break;
+                    const take = Math.min(remaining, b.seats || 1);
+                    await postSeatCancel(ride._tripId, b.id, take >= (b.seats || 1) ? null : take, info.late);
+                    remaining -= take;
                 }
+                showToast(cancelled >= totalSeats
+                    ? 'Your booking has been cancelled. The Captain has been notified.'
+                    : `${cancelled} seat${cancelled > 1 ? 's' : ''} cancelled. The Captain has been notified.`, 'fa-check-circle');
                 closeSeatCancelPanel();
                 renderAll();
             } catch (e) {
@@ -6456,20 +6530,18 @@
             if (cancelBtn) {
                 cancelBtn.classList.toggle('hidden', !canCancel);
                 const lbl = cancelBtn.querySelector('span');
-                if (lbl) lbl.innerText = seatCancel ? ((ride.passenger_seats || 1) > 1 ? 'Cancel Seats' : 'Cancel Seat') : 'Cancel Ride';
-            }
-            if (footerDiv) footerDiv.classList.toggle('hidden', !canCancel);
-            const policyNote = document.getElementById('activeCancelPolicyNote');
-            if (policyNote) {
-                if (seatCancel && seatCancel.allowed) {
-                    policyNote.innerText = seatCancel.late
-                        ? '⚠️ Late cancellation window — Captain will be notified'
-                        : (seatCancel.cutoff ? `Free cancellation until ${formatClock(seatCancel.cutoff)}` : 'Free cancellation before departure');
-                    policyNote.classList.remove('hidden');
-                } else {
-                    policyNote.classList.add('hidden');
+                if (lbl) {
+                    if (seatCancel) {
+                        // Policy lives inside the link text — no extra line, panel size never changes
+                        const base = (ride.passenger_seats || 1) > 1 ? 'Cancel Seats' : 'Cancel Seat';
+                        const when = seatCancel.late ? 'late' : (seatCancel.cutoff ? `free till ${formatClock(seatCancel.cutoff)}` : 'free');
+                        lbl.innerText = `${base} • ${when}`;
+                    } else {
+                        lbl.innerText = 'Cancel Ride';
+                    }
                 }
             }
+            if (footerDiv) footerDiv.classList.toggle('hidden', !canCancel);
             if (!canCancel) closeSeatCancelPanel();
 
             const orig = resolveRideCoords(ride.origin || ride.pickup, 'Lahore');
