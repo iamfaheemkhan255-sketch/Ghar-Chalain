@@ -245,6 +245,19 @@ def init_db():
     );
     """)
 
+    # Table: chat_messages (in-app Captain ↔ Passenger chat, one thread per ride / passenger-on-route)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS chat_messages (
+        id TEXT PRIMARY KEY,
+        thread_id TEXT NOT NULL,
+        sender_role TEXT,
+        sender_name TEXT,
+        sender_key TEXT,
+        text TEXT NOT NULL,
+        created_at REAL
+    );
+    """)
+
     # Safe column migrations for Postgres & SQLite
     if IS_POSTGRES:
         for stmt in [
@@ -525,3 +538,18 @@ def update_user_in_db(user_id: str, updates: dict) -> Optional[dict]:
     db_execute(f"UPDATE users SET {', '.join(fields)} WHERE id = ?", tuple(values))
     return get_user_by_id(user_id)
 
+
+
+def save_chat_message(msg: dict):
+    db_execute("""
+    INSERT INTO chat_messages (id, thread_id, sender_role, sender_name, sender_key, text, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (msg["id"], msg["thread_id"], msg.get("sender_role"), msg.get("sender_name"),
+          msg.get("sender_key"), msg["text"], msg.get("created_at") or time.time()))
+
+
+def load_chat_messages(thread_id: str, limit: int = 200) -> List[dict]:
+    rows = db_fetch_all(
+        "SELECT * FROM chat_messages WHERE thread_id = ? ORDER BY created_at ASC", (thread_id,)
+    )
+    return rows[-limit:]

@@ -25,7 +25,7 @@ from backend.models import (
 from backend.database import (
     hash_password, verify_password, create_user_in_db, update_user_in_db,
     get_user_by_identifier, get_user_by_id, get_user_by_phone, log_audit_event,
-    db_fetch_all, db_execute
+    db_fetch_all, db_execute, save_chat_message, load_chat_messages
 )
 from backend.store import store, safe_created_at, PAKISTAN_CITIES
 from backend.manager import manager
@@ -459,6 +459,13 @@ async def book_captain_trip_seat(trip_id: str, req: CreateTripBookingRequest):
     })
     return {"status": "success", "booking": booking, "trip": store.captain_trips.get(trip_id)}
 
+@app.get("/api/chat/{thread_id:path}")
+async def get_chat_history(thread_id: str):
+    try:
+        return {"thread_id": thread_id, "messages": load_chat_messages(thread_id)}
+    except Exception:
+        return {"thread_id": thread_id, "messages": []}
+
 @app.post("/api/captain-trips/{trip_id}/bookings/{booking_id}/cancel")
 async def cancel_trip_booking_seats_http(trip_id: str, booking_id: str, req: CancelSeatsRequest):
     res = store.cancel_trip_booking_seats(trip_id, booking_id, req.seats, req.late)
@@ -839,6 +846,26 @@ async def websocket_endpoint(websocket: WebSocket):
                         }
                         store.passenger_locations[key] = loc
                         await manager.broadcast(dict(loc, type="PASSENGER_LOCATION_UPDATED"))
+
+            # 6c. IN-APP CHAT (Captain ↔ Passenger) — saved to DB, relayed live
+            elif msg_type == "SEND_CHAT":
+                thread_id = str(data.get("thread_id") or "").strip()[:200]
+                text = str(data.get("text") or "").strip()[:500]
+                if thread_id and text:
+                    msg = {
+                        "id": f"MSG-{uuid.uuid4().hex[:12]}",
+                        "thread_id": thread_id,
+                        "sender_role": data.get("sender_role", "PASSENGER"),
+                        "sender_name": data.get("sender_name", ""),
+                        "sender_key": data.get("sender_key", ""),
+                        "text": text,
+                        "created_at": time.time()
+                    }
+                    try:
+                        save_chat_message(msg)
+                    except Exception as e:
+                        logger.warning(f"Chat save failed: {e}")
+                    await manager.broadcast(dict(msg, type="CHAT_MESSAGE"))
 
             # 7. TOGGLE SIMULATOR
             elif msg_type == "TOGGLE_SIMULATOR":

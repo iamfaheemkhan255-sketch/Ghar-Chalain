@@ -1659,13 +1659,21 @@
 
                         <!-- Row 4: Action Buttons (Matches Broadcast Fare Request Bar) -->
                         <div id="activeRideActions" class="hidden space-y-1.5 pt-0.5 shrink-0">
-                            <div class="grid grid-cols-2 gap-2.5">
+                            <div class="grid grid-cols-3 gap-2">
                                 <a id="activeCallBtn" href="tel:+923001234567"
                                     class="py-2.5 rounded-[16px] text-center text-xs sm:text-sm font-black transition active:scale-95 flex items-center justify-center space-x-2 cursor-pointer"
                                     style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;box-shadow:0 10px 24px -4px rgba(20,50,59,0.34),inset 0 1px 0 rgba(255,255,255,0.25);">
                                     <i class="fas fa-phone-alt" style="color:#ffffff !important;"></i>
-                                    <span style="color:#ffffff !important;">Call Captain</span>
+                                    <span style="color:#ffffff !important;">Call</span>
                                 </a>
+                                <button id="activeChatBtn" type="button" onclick="openChat()"
+                                    class="relative py-2.5 rounded-[16px] text-center text-xs sm:text-sm font-bold transition active:scale-95 flex items-center justify-center space-x-2 cursor-pointer"
+                                    style="background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);color:#0f172a !important;border:1px solid rgba(255,255,255,0.95);box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;">
+                                    <i class="fas fa-comment-dots text-base" style="color:#0f766e !important;"></i>
+                                    <span>Chat</span>
+                                    <span id="activeChatBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black flex items-center justify-center"
+                                        style="background:#e11d48;color:#ffffff !important;">0</span>
+                                </button>
                                 <a id="activeWhatsappBtn" href="#" target="_blank" rel="noopener"
                                     class="py-2.5 rounded-[16px] text-center text-xs sm:text-sm font-bold transition active:scale-95 flex items-center justify-center space-x-2 cursor-pointer"
                                     style="background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);color:#0f172a !important;border:1px solid rgba(255,255,255,0.95);box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;">
@@ -2217,6 +2225,13 @@
                                     style="background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);color:#0f172a !important;border:1px solid rgba(255,255,255,0.95);box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;" title="WhatsApp Passenger">
                                     <i class="fab fa-whatsapp text-sm" style="color:#16a34a !important;"></i>
                                 </a>
+                                <button id="capChatBtn" type="button" onclick="openChat()"
+                                    class="relative px-3.5 py-2.5 rounded-[16px] text-xs font-bold transition active:scale-95 flex items-center justify-center cursor-pointer shrink-0"
+                                    style="background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);color:#0f172a !important;border:1px solid rgba(255,255,255,0.95);box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;" title="Chat with passenger">
+                                    <i class="fas fa-comment-dots text-sm" style="color:#0f766e !important;"></i>
+                                    <span id="capChatBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black flex items-center justify-center"
+                                        style="background:#e11d48;color:#ffffff !important;">0</span>
+                                </button>
                             </div>
                             <div class="flex items-center justify-between text-[10px] font-semibold px-1">
                                 <span id="capGpsStreamStatus" class="font-mono text-slate-500">● Tap On Way to stream live GPS</span>
@@ -3610,6 +3625,9 @@
                     refreshCaptainActiveMap(false);
                 }
             }
+            else if (data.type === 'CHAT_MESSAGE') {
+                onChatMessage(data);
+            }
             else if (data.type === 'PASSENGER_LOCATION_CLEARED') {
                 delete passengerLocationsState[data.passenger_key];
                 if (currentRole === 'CAPTAIN' && activeTab === 'CAPTAIN-ACTIVE') refreshCaptainActiveMap(false);
@@ -4898,6 +4916,7 @@
             renderCaptainOwnRoutes();
             renderCaptainActiveTab();
             syncPassengerLocationSharing();
+            updateChatBadges();
         }
 
         // ================= PASSENGER LIVE LOCATION SHARING (confirmed seat/ride → until pickup) =================
@@ -5117,6 +5136,213 @@
         });
         window.addEventListener('resize', closeActivity);
         setTimeout(() => { renderActivity('CAPTAIN'); renderActivity('PASSENGER'); }, 0);
+        // ================= IN-APP CHAT (Captain ↔ Passenger) =================
+        // One thread per direct ride ("ride:RIDE-1039") or per passenger on a route ("trip:TRIP-3003:id:42").
+        // Open while the ride is active (Accepted → On Trip); read-only after drop-off.
+        const chatThreads = {};    // thread_id -> [messages]
+        const chatUnread = {};     // thread_id -> count
+        let chatOpenThread = null;
+        let chatOpenCtx = null;
+        const CHAT_LIVE = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'];
+
+        function itemPassengerKey(item) {
+            if (item.passenger_id) return 'id:' + item.passenger_id;
+            const ph = String(item.passenger_phone || '').replace(/\D/g, '');
+            return ph ? 'ph:' + ph : 'n:' + String(item.passenger_name || '').trim().toLowerCase();
+        }
+
+        function chatThreadForItem(item) {
+            if (!item) return null;
+            return item._isBooking ? `trip:${item._tripId}:${itemPassengerKey(item)}` : `ride:${item.id}`;
+        }
+
+        // Who am I chatting with right now (selected passenger for Captain, my ride for Passenger)
+        function getChatContext() {
+            if (activeTab === 'CAPTAIN-ACTIVE' || (currentRole === 'CAPTAIN' && activeTab !== 'PASSENGER-ACTIVE')) {
+                const sel = getSelectedCaptainItem();
+                if (!sel) return null;
+                return { thread: chatThreadForItem(sel), title: sel.passenger_name || 'Passenger', status: sel.status, role: 'CAPTAIN' };
+            }
+            const ride = lastTrackedRideObj;
+            if (!ride) return null;
+            const thread = ride._isBooking ? `trip:${ride._tripId}:${myPassengerKey()}` : `ride:${ride.id}`;
+            const cap = (ride.accepted_bid && ride.accepted_bid.captain_name) || 'Captain';
+            return { thread, title: cap, status: ride.status, role: 'PASSENGER' };
+        }
+
+        // Threads that belong to me (to decide which live messages to show/notify)
+        function myChatThreads() {
+            const set = new Set();
+            try {
+                getCaptainActiveItems().forEach(i => { const t = chatThreadForItem(i); if (t) set.add(t); });
+            } catch (e) {}
+            const b = getMyActiveBookingRide();
+            if (b) set.add(`trip:${b._tripId}:${myPassengerKey()}`);
+            Object.values(ridesState).forEach(r => {
+                if (CHAT_LIVE.includes(r.status) && currentUser && isUserRideOwner(r, currentUser)) set.add(`ride:${r.id}`);
+            });
+            return set;
+        }
+
+        function ensureChatModal() {
+            let m = document.getElementById('chatModal');
+            if (m) return m;
+            m = document.createElement('div');
+            m.id = 'chatModal';
+            m.className = 'fixed inset-0 z-[310] items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4';
+            m.style.display = 'none';
+            m.onclick = closeChat;
+            m.innerHTML = `
+                <div class="w-full sm:max-w-md h-[75vh] sm:h-[560px] rounded-t-[28px] sm:rounded-[24px] p-4 flex flex-col gap-3 shadow-2xl"
+                    style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);border:1px solid rgba(255,255,255,0.95);"
+                    onclick="event.stopPropagation()">
+                    <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto sm:hidden"></div>
+                    <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                        <div class="min-w-0">
+                            <h3 id="chatTitle" class="font-display font-black text-base text-slate-900 truncate"><i class="fas fa-comment-dots mr-1" style="color:#0f766e !important;"></i> Chat</h3>
+                            <p id="chatSubtitle" class="text-[10px] font-semibold text-slate-500 truncate">In-app chat • your number stays private</p>
+                        </div>
+                        <button type="button" onclick="closeChat()" class="text-slate-400 hover:text-slate-900 text-base px-1 cursor-pointer"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div id="chatMessages" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1"></div>
+                    <div id="chatQuickReplies" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+                    <form id="chatForm" class="flex items-center gap-2" onsubmit="event.preventDefault(); sendChat();">
+                        <input id="chatInput" type="text" maxlength="500" autocomplete="off" placeholder="Type a message…"
+                            class="flex-1 min-w-0 rounded-xl py-2.5 px-3 text-sm focus:outline-none">
+                        <button type="submit" class="px-4 py-2.5 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer"
+                            style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
+                            <i class="fas fa-paper-plane" style="color:#ffffff !important;"></i>
+                        </button>
+                    </form>
+                    <p id="chatClosedNote" class="hidden text-center text-[11px] font-semibold text-slate-500 py-2">Chat closed — this ride has ended.</p>
+                </div>`;
+            document.body.appendChild(m);
+            return m;
+        }
+
+        async function openChat() {
+            const ctx = getChatContext();
+            if (!ctx || !ctx.thread) { showToast('No active ride to chat about yet.', 'fa-info-circle'); return; }
+            const m = ensureChatModal();
+            chatOpenThread = ctx.thread;
+            chatOpenCtx = ctx;
+            chatUnread[ctx.thread] = 0;
+            updateChatBadges();
+            const live = CHAT_LIVE.includes(ctx.status);
+            document.getElementById('chatTitle').innerHTML = `<i class="fas fa-comment-dots mr-1" style="color:#0f766e !important;"></i> ${escHtml(ctx.title)}`;
+            document.getElementById('chatSubtitle').innerText = live ? 'In-app chat • your number stays private' : 'Ride ended • read-only';
+            document.getElementById('chatForm').classList.toggle('hidden', !live);
+            document.getElementById('chatQuickReplies').classList.toggle('hidden', !live);
+            document.getElementById('chatClosedNote').classList.toggle('hidden', live);
+            const quick = ctx.role === 'CAPTAIN'
+                ? ["I'm on my way", "I've arrived", "5 min away", "Where are you?", "Please come to the main road"]
+                : ["I'm ready", "I'm at the pickup point", "Running 5 min late", "Where are you?", "Please call me"];
+            document.getElementById('chatQuickReplies').innerHTML = quick.map(q =>
+                `<button type="button" onclick="sendChat(${JSON.stringify(q).replace(/"/g, '&quot;')})"
+                    class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition active:scale-95 cursor-pointer"
+                    style="background:#eef2f6;color:#0f172a !important;border:1px solid rgba(255,255,255,0.9);box-shadow:2px 2px 6px #cbd5e1,-2px -2px 6px #ffffff;">${escHtml(q)}</button>`
+            ).join('');
+            m.style.display = 'flex';
+            renderChatMessages();
+            // Load saved history from the server
+            try {
+                const res = await fetch(`/api/chat/${encodeURIComponent(ctx.thread)}`);
+                const data = await res.json();
+                const saved = data.messages || [];
+                const known = new Set((chatThreads[ctx.thread] || []).map(x => x.id));
+                chatThreads[ctx.thread] = saved.concat((chatThreads[ctx.thread] || []).filter(x => !saved.some(s => s.id === x.id)));
+                if (saved.length !== known.size) renderChatMessages();
+            } catch (e) {}
+            if (live) setTimeout(() => { const i = document.getElementById('chatInput'); if (i) i.focus(); }, 80);
+        }
+
+        function closeChat() {
+            const m = document.getElementById('chatModal');
+            if (m) m.style.display = 'none';
+            chatOpenThread = null;
+            chatOpenCtx = null;
+        }
+
+        function renderChatMessages() {
+            const box = document.getElementById('chatMessages');
+            if (!box || !chatOpenThread) return;
+            const msgs = (chatThreads[chatOpenThread] || []).slice().sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
+            const myRole = chatOpenCtx ? chatOpenCtx.role : currentRole;
+            if (!msgs.length) {
+                box.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-8">No messages yet. Say salam 👋 or tap a quick reply.</p>`;
+                return;
+            }
+            box.innerHTML = msgs.map(msg => {
+                const mine = msg.sender_role === myRole;
+                const d = new Date((msg.created_at || 0) * 1000);
+                let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+                const t = `${h}:${String(d.getMinutes()).padStart(2, '0')} ${ap}`;
+                return `<div class="flex ${mine ? 'justify-end' : 'justify-start'}">
+                    <div class="max-w-[80%] px-3 py-2 rounded-2xl ${mine ? 'rounded-br-md' : 'rounded-bl-md'}"
+                        style="${mine ? 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);' : 'background:#eef2f6;border:1px solid rgba(255,255,255,0.9);'}">
+                        <p class="text-[13px] leading-snug break-words" style="color:${mine ? '#ffffff' : '#0f172a'} !important;">${escHtml(msg.text)}</p>
+                        <p class="text-[9px] font-mono mt-0.5 text-right" style="color:${mine ? 'rgba(255,255,255,0.7)' : '#94a3b8'} !important;">${t}</p>
+                    </div>
+                </div>`;
+            }).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function sendChat(preset) {
+            const ctx = chatOpenCtx;
+            if (!ctx || !CHAT_LIVE.includes(ctx.status)) return;
+            const input = document.getElementById('chatInput');
+            const text = String(preset != null ? preset : (input ? input.value : '')).trim();
+            if (!text) return;
+            if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('Connection lost — reconnecting…', 'fa-exclamation-circle'); return; }
+            ws.send(JSON.stringify({
+                type: 'SEND_CHAT',
+                thread_id: ctx.thread,
+                sender_role: ctx.role,
+                sender_name: currentUser ? currentUser.name : '',
+                sender_key: myPassengerKey() || '',
+                text
+            }));
+            if (input && preset == null) input.value = '';
+        }
+
+        function onChatMessage(msg) {
+            if (!msg || !msg.thread_id) return;
+            const mineThreads = myChatThreads();
+            if (!mineThreads.has(msg.thread_id) && msg.thread_id !== chatOpenThread) return;
+            const list = chatThreads[msg.thread_id] = chatThreads[msg.thread_id] || [];
+            if (!list.some(x => x.id === msg.id)) list.push(msg);
+            const fromMe = chatOpenCtx ? msg.sender_role === chatOpenCtx.role && msg.thread_id === chatOpenThread
+                : msg.sender_role === currentRole;
+            if (msg.thread_id === chatOpenThread) {
+                renderChatMessages();
+            } else if (!fromMe) {
+                chatUnread[msg.thread_id] = (chatUnread[msg.thread_id] || 0) + 1;
+                playChimeNewBid();
+                showToast(`💬 ${msg.sender_name || 'New message'}: ${String(msg.text).slice(0, 60)}`, 'fa-comment-dots');
+                pushActivity(msg.sender_role === 'CAPTAIN' ? 'PASSENGER' : 'CAPTAIN', 'info', `Message from ${msg.sender_name || (msg.sender_role === 'CAPTAIN' ? 'Captain' : 'Passenger')}: ${String(msg.text).slice(0, 60)}`);
+            }
+            updateChatBadges();
+        }
+
+        function updateChatBadges() {
+            const set = (id, n) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.toggle('hidden', !n);
+                el.innerText = n > 9 ? '9+' : String(n || 0);
+            };
+            // Captain: unread for the selected passenger
+            let capN = 0;
+            try { const sel = getSelectedCaptainItem(); if (sel) capN = chatUnread[chatThreadForItem(sel)] || 0; } catch (e) {}
+            set('capChatBadge', capN);
+            // Passenger: unread for my current ride
+            let pasN = 0;
+            const ride = lastTrackedRideObj;
+            if (ride) pasN = chatUnread[ride._isBooking ? `trip:${ride._tripId}:${myPassengerKey()}` : `ride:${ride.id}`] || 0;
+            set('activeChatBadge', pasN);
+        }
+
         // Passenger route card UI state (kept across live re-renders)
         const bookSeatChoice = {};   // tripId -> seats chosen for Accept / Counter-Bid
         const counterDraft = {};     // tripId -> counter-bid amount being typed
@@ -5956,6 +6182,7 @@
             captainSelectionManual = true;
             selectedCaptainItemId = itemId;
             renderCaptainActiveTab();
+            updateChatBadges();
             if (activeTab === 'CAPTAIN-ACTIVE') refreshCaptainActiveMap(true);
         }
 
