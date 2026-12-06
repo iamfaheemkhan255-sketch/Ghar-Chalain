@@ -2227,6 +2227,11 @@
                                     style="background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);color:#0f172a !important;border:1px solid rgba(255,255,255,0.95);box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;" title="WhatsApp Passenger">
                                     <i class="fab fa-whatsapp text-sm" style="color:#16a34a !important;"></i>
                                 </a>
+                                <button id="capNavigateBtn" type="button" onclick="navigateToNextStop()"
+                                    class="px-3.5 py-2.5 rounded-[16px] text-xs font-bold transition active:scale-95 flex items-center justify-center cursor-pointer shrink-0"
+                                    style="background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);color:#0f172a !important;border:1px solid rgba(255,255,255,0.95);box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;" title="Navigate in Google Maps">
+                                    <i class="fas fa-diamond-turn-right text-sm" style="color:#2563eb !important;"></i>
+                                </button>
                                 <button id="capChatBtn" type="button" onclick="openChat()"
                                     class="relative px-3.5 py-2.5 rounded-[16px] text-xs font-bold transition active:scale-95 flex items-center justify-center cursor-pointer shrink-0"
                                     style="background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);color:#0f172a !important;border:1px solid rgba(255,255,255,0.95);box-shadow:4px 4px 10px #cbd5e1,-4px -4px 10px #ffffff;" title="Chat with passenger">
@@ -4929,6 +4934,44 @@
         let passengerGeoSentAt = 0;
         let passengerSharingFor = null;   // { booking_ids, ride_id, trip_id }
 
+        let myLastPos = null;   // passenger's own latest GPS fix
+
+        // Passenger's own blue "you are here" dot (with accuracy halo) on their route map
+        function drawMyLocationDot(containerId) {
+            const st = mapLayerRegistry[containerId];
+            if (!st || typeof L === 'undefined') return;
+            if (!myLastPos || passengerGeoWatchId === null) {
+                if (st.myDot) { st.map.removeLayer(st.myDot); st.myDot = null; }
+                if (st.myHalo) { st.map.removeLayer(st.myHalo); st.myHalo = null; }
+                return;
+            }
+            const ll = [myLastPos.lat, myLastPos.lng];
+            if (!st.myHalo) st.myHalo = L.circle(ll, { radius: Math.min(myLastPos.acc || 30, 300), color: '#3b82f6', weight: 1, fillColor: '#3b82f6', fillOpacity: 0.12, interactive: false }).addTo(st.map);
+            else st.myHalo.setLatLng(ll).setRadius(Math.min(myLastPos.acc || 30, 300));
+            if (!st.myDot) st.myDot = L.circleMarker(ll, { radius: 7, color: '#ffffff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).bindTooltip('You', { direction: 'top' }).addTo(st.map);
+            else st.myDot.setLatLng(ll);
+        }
+
+        // Captain: open Google Maps turn-by-turn to the next pickup (or the destination once on trip)
+        function navigateToNextStop() {
+            const sel = getSelectedCaptainItem();
+            if (!sel) { showToast('No active passenger to navigate to.', 'fa-info-circle'); return; }
+            let target, label;
+            if (sel.status === 'TRIP_STARTED') {
+                const d = resolveRideCoords(sel.destination, 'Islamabad');
+                target = d; label = d.name || 'destination';
+            } else {
+                const plan = getPickupPlan();
+                const stop = plan.stops.find(s => s.item.id === sel.id) || plan.stops[0];
+                target = stop ? stop : getPassengerLocationFor(sel);
+                label = (stop ? stop.item : sel).passenger_name || 'pickup';
+            }
+            if (!target) return;
+            const url = `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}&travelmode=driving`;
+            window.open(url, '_blank', 'noopener');
+            showToast(`Opening Google Maps to ${label}…`, 'fa-diamond-turn-right');
+        }
+
         function myPassengerKey() {
             if (!currentUser) return null;
             if (currentUser.id) return 'id:' + currentUser.id;
@@ -4963,6 +5006,9 @@
                 if (passengerGeoWatchId === null && navigator.geolocation) {
                     passengerGeoSentAt = 0;
                     passengerGeoWatchId = navigator.geolocation.watchPosition(pos => {
+                        myLastPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy };
+                        drawMyLocationDot("activeRouteMap");
+                        drawMyLocationDot("activeRouteMapExpanded");
                         const now = Date.now();
                         if (now - passengerGeoSentAt < 5000) return;   // every 5 s at most
                         passengerGeoSentAt = now;
@@ -6343,6 +6389,11 @@
             if (overlayEl) overlayEl.classList.remove('hidden');
 
             const pending = items.filter(i => i.status !== 'COMPLETED');
+            // Stream Captain GPS as soon as any passenger is accepted (not only after "On My Way")
+            if (currentRole === 'CAPTAIN' && pending.length && captainGPSWatchId === null) {
+                const p0 = pending[0];
+                startCaptainGPSWatch(p0._isBooking ? p0._tripId : p0.id);
+            }
             if (navDot) navDot.classList.toggle('hidden', pending.length === 0);
             if (bNavDot && currentRole === 'CAPTAIN') bNavDot.classList.toggle('hidden', pending.length === 0);
 
@@ -6522,7 +6573,8 @@
                 const road = mapLayerRegistry['captainActiveRouteMap'] && mapLayerRegistry['captainActiveRouteMap'].pickup;
                 const km = (road && road.firstLegKm) ? road.firstLegKm : n.legKm;
                 const kmTxt = km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
-                subEl.innerText = `Next pickup ${n.order}: ${String(n.item.passenger_name || 'Passenger').split(' ')[0]} • ${kmTxt}${n.isLive ? '' : ' (city)'}${plan.stops.length > 1 ? ` • ${plan.stops.length} pickups` : ''}`;
+                const minTxt = (road && road.firstLegMin) ? ` • ~${road.firstLegMin} min` : "";
+                subEl.innerText = `Next pickup ${n.order}: ${String(n.item.passenger_name || "Passenger").split(" ")[0]} • ${kmTxt}${minTxt}${n.isLive ? '' : ' (city)'}${plan.stops.length > 1 ? ` • ${plan.stops.length} pickups` : ''}`;
             }
         }
 
@@ -6572,6 +6624,7 @@
                     if (!route || !route.geometry) return;
                     st.pickup.coords = route.geometry.coordinates.map(p => [p[1], p[0]]);
                     st.pickup.firstLegKm = route.legs && route.legs[0] ? route.legs[0].distance / 1000 : null;
+                    st.pickup.firstLegMin = route.legs && route.legs[0] && route.legs[0].duration ? Math.max(1, Math.round(route.legs[0].duration / 60)) : null;
                     st.pickupLine.setLatLngs(st.pickup.coords).setStyle({ dashArray: null, opacity: 0.9 });
                 })
                 .catch(() => { if (st.pickup) st.pickup.pending = false; });
@@ -6871,10 +6924,17 @@
             const pulseRing = isLive
                 ? `<span style="position:absolute;inset:-4px;border-radius:999px;border:2px solid #10b981;animation:livePulseRing 1.6s infinite;"></span>`
                 : '';
+            // .car-heading = small arrow that rotates to the driving direction (updated without rebuilding the icon)
+            const heading = isLive
+                ? `<span class="car-heading" style="position:absolute;inset:-9px;transition:transform 0.8s linear;pointer-events:none;">
+                        <span style="position:absolute;left:50%;top:0;transform:translateX(-50%);width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:8px solid #0f766e;"></span>
+                   </span>`
+                : '';
             return L.divIcon({
                 className: '',
                 html: `<div style="position:relative;width:32px;height:32px;border-radius:999px;background:linear-gradient(135deg,#044e42,#0f766e);border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(4,78,66,0.45);display:flex;align-items:center;justify-content:center;color:#ffffff;font-size:13px;transform:translate(-6px,-6px);">
                     ${pulseRing}
+                    ${heading}
                     <i class="fas fa-car-side" style="color:#ffffff !important;"></i>
                 </div>`,
                 iconSize: [32, 32]
@@ -6913,7 +6973,7 @@
                 mapLayerRegistry[containerId] = st;
                 addRecenterControl(containerId, st);
                 // Manually dragging the map stops "follow car" mode
-                map.on('dragstart', () => { if (st.follow) { st.follow = false; updateRecenterButton(st); } });
+                map.on('dragstart', () => { st.userUnfollowed = true; if (st.follow) { st.follow = false; updateRecenterButton(st); } });
             }
 
             if (!ride) {
@@ -7020,8 +7080,18 @@
             const st = mapLayerRegistry[containerId];
             if (!st || !st.carMarker || !ride) return;
             const carPos = getCaptainMapPosition(ride, orig, dest);
-            st.carMarker.setLatLng([carPos.lat, carPos.lng]);
-            st.carMarker.setIcon(buildCarDivIcon(carPos.isLive));
+            // Rebuild the icon only when live/static changes (keeps heading + glide smooth)
+            if (st.carLive !== carPos.isLive) {
+                st.carMarker.setIcon(buildCarDivIcon(carPos.isLive));
+                st.carLive = carPos.isLive;
+            }
+            glideCarMarker(st, carPos);
+            // Live GPS appears → follow the car automatically (unless the user chose the full route / dragged)
+            if (carPos.isLive && !st.follow && !st.userUnfollowed) {
+                st.follow = true;
+                st.map.setView([carPos.lat, carPos.lng], Math.max(st.map.getZoom(), 14), { animate: true });
+                updateRecenterButton(st);
+            }
             const capName = (ride.accepted_bid && ride.accepted_bid.captain_name) || 'Captain';
             st.carMarker.setTooltipContent(`${capName}${carPos.isLive ? ' • Live GPS' : ''}`);
 
@@ -7040,7 +7110,36 @@
             }
 
             // Follow mode: keep the moving car centred
-            if (st.follow) st.map.panTo([carPos.lat, carPos.lng], { animate: true, duration: 0.8 });
+            if (st.follow) st.map.panTo([carPos.lat, carPos.lng], { animate: true, duration: 1 });
+        }
+
+        // Smoothly slide the car to its new GPS point (~1 s) and turn the heading arrow to the driving direction
+        function glideCarMarker(st, carPos) {
+            const marker = st.carMarker;
+            const from = marker.getLatLng();
+            const to = L.latLng(carPos.lat, carPos.lng);
+            if (st.glideFrame) cancelAnimationFrame(st.glideFrame);
+            const km = haversineKm(from.lat, from.lng, to.lat, to.lng);
+            if (km > 0.005) {
+                // Bearing (0° = north, clockwise)
+                const toRad = x => x * Math.PI / 180;
+                const y = Math.sin(toRad(to.lng - from.lng)) * Math.cos(toRad(to.lat));
+                const x = Math.cos(toRad(from.lat)) * Math.sin(toRad(to.lat)) - Math.sin(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.cos(toRad(to.lng - from.lng));
+                st.carBearing = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+            }
+            const el = marker.getElement && marker.getElement();
+            const hd = el && el.querySelector('.car-heading');
+            if (hd && typeof st.carBearing === 'number') hd.style.transform = `rotate(${st.carBearing}deg)`;
+            // Big jumps (first fix, GPS reset) snap; normal moves glide
+            if (km > 3 || km < 0.002) { marker.setLatLng(to); return; }
+            const start = performance.now(), dur = 1000;
+            const step = (now) => {
+                const t = Math.min(1, (now - start) / dur);
+                const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;   // ease in-out
+                marker.setLatLng([from.lat + (to.lat - from.lat) * e, from.lng + (to.lng - from.lng) * e]);
+                if (t < 1) st.glideFrame = requestAnimationFrame(step);
+            };
+            st.glideFrame = requestAnimationFrame(step);
         }
 
         // ---- Real road route from the car's live GPS to pickup / destination (OSRM), refreshed as it moves ----
@@ -7071,6 +7170,7 @@
                     if (!coords || !coords.length) return;
                     st.approach.coords = coords.map(p => [p[1], p[0]]);
                     st.approach.km = json.routes[0].distance ? json.routes[0].distance / 1000 : null;
+                    st.approach.min = json.routes[0].duration ? Math.max(1, Math.round(json.routes[0].duration / 60)) : null;
                     st.approachLine.setLatLngs(st.approach.coords);
                     st.approachLine.setStyle({ dashArray: null, weight: 4, opacity: 0.9 });
                 })
@@ -7110,10 +7210,12 @@
             if (st.follow) {
                 // Second tap: back to the full route
                 st.follow = false;
+                st.userUnfollowed = true;
                 const line = st.routeLine;
                 if (line) { try { st.map.fitBounds(line.getBounds(), { padding: [34, 34], maxZoom: 11 }); } catch (e) {} }
             } else {
                 st.follow = true;
+                st.userUnfollowed = false;
                 st.map.setView(st.carMarker.getLatLng(), Math.max(st.map.getZoom(), 14), { animate: true });
             }
             updateRecenterButton(st);
@@ -7132,7 +7234,8 @@
             if (!ride) return;
             const orig = resolveRideCoords(ride.origin || ride.pickup, 'Lahore');
             const dest = resolveRideCoords(ride.destination, 'Islamabad');
-            updateSingleMapLiveMarker('activeRouteMap', ride, orig, dest);
+            updateSingleMapLiveMarker("activeRouteMap", ride, orig, dest);
+            drawMyLocationDot("activeRouteMap");
             const modal = document.getElementById('trackMapModal');
             if (modal && modal.style.display === 'flex') {
                 updateSingleMapLiveMarker('activeRouteMapExpanded', ride, orig, dest);
@@ -7155,7 +7258,11 @@
                 const targetLbl = (ride.status === 'TRIP_STARTED') ? dest.name : 'pickup';
                 if (subMapEl) subMapEl.innerText = `● Live Captain GPS (${carPos.lastUpdated})${passengerGeoWatchId !== null ? ' • 📍 Sharing your location' : ''}`;
                 if (distBadge) distBadge.innerText = `● LIVE • ${remKmTxt}`;
-                if (ovEta) ovEta.innerText = `${remKmTxt} to ${targetLbl}`;
+                const etaMin = roadA && roadA.min;
+                if (ovEta) ovEta.innerText = etaMin ? `~${etaMin} min • ${remKmTxt} to ${targetLbl}` : `${remKmTxt} to ${targetLbl}`;
+                const pillEta = document.getElementById("activeRideSubtitle");
+                if (pillEta && etaMin && (ride.status === "ACCEPTED" || ride.status === "EN_ROUTE")) pillEta.innerText = `Captain arriving in ~${etaMin} min • ${remKmTxt} away`;
+                else if (pillEta && etaMin && ride.status === "TRIP_STARTED") pillEta.innerText = `On trip • ~${etaMin} min to ${dest.name}`;
             } else {
                 const distKm = ride.distance_km || Math.round(haversineKm(orig.lat, orig.lng, dest.lat, dest.lng));
                 const durMins = ride.estimated_duration_mins || 0;
@@ -7168,7 +7275,8 @@
         }
 
         function refreshActiveRouteMap(forceFit = true) {
-            renderLeafletRouteInto('activeRouteMap', lastTrackedRideObj, forceFit);
+            renderLeafletRouteInto("activeRouteMap", lastTrackedRideObj, forceFit);
+            drawMyLocationDot("activeRouteMap");
         }
 
         function openTrackMapModal() {
