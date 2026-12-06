@@ -286,6 +286,7 @@ def init_db():
             'ALTER TABLE trip_bookings ADD COLUMN IF NOT EXISTS created_at REAL',
             'ALTER TABLE captain_trips ADD COLUMN IF NOT EXISTS car_image TEXT',
             'ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_json TEXT',
+            'ALTER TABLE reviews ADD COLUMN IF NOT EXISTS tags TEXT',
         ]:
             try:
                 cursor.execute(stmt)
@@ -304,6 +305,11 @@ def init_db():
             cursor.execute("ALTER TABLE users ADD COLUMN phone_verified INTEGER DEFAULT 0")
         if "profile_json" not in user_cols:
             cursor.execute("ALTER TABLE users ADD COLUMN profile_json TEXT")
+
+        cursor.execute("PRAGMA table_info(reviews)")
+        review_cols = [c[1] for c in cursor.fetchall()]
+        if "tags" not in review_cols:
+            cursor.execute("ALTER TABLE reviews ADD COLUMN tags TEXT")
 
         cursor.execute("PRAGMA table_info(bids)")
         bid_cols = [c[1] for c in cursor.fetchall()]
@@ -577,11 +583,11 @@ def load_chat_messages(thread_id: str, limit: int = 200) -> List[dict]:
 # ---------------- REVIEWS ----------------
 def save_review(review: dict):
     db_execute("""
-    INSERT INTO reviews (id, reviewer_id, reviewer_name, reviewer_avatar, reviewer_role, target_id, rating, text, trip_ref, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO reviews (id, reviewer_id, reviewer_name, reviewer_avatar, reviewer_role, target_id, rating, text, trip_ref, created_at, tags)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (review["id"], review.get("reviewer_id"), review.get("reviewer_name"), review.get("reviewer_avatar"),
           review.get("reviewer_role"), review["target_id"], int(review["rating"]), review.get("text") or "",
-          review.get("trip_ref") or "", review.get("created_at") or time.time()))
+          review.get("trip_ref") or "", review.get("created_at") or time.time(), json.dumps(review.get("tags") or [])))
 
 
 def review_exists(reviewer_id: str, target_id: str, trip_ref: str) -> bool:
@@ -601,3 +607,14 @@ def get_review_summary(target_id: str) -> dict:
         return {"avg": None, "count": 0}
     vals = [int(r["rating"]) for r in rows]
     return {"avg": round(sum(vals) / len(vals), 1), "count": len(vals)}
+
+
+def get_review_tag_counts(target_id: str) -> dict:
+    counts = {}
+    for r in db_fetch_all("SELECT tags FROM reviews WHERE target_id = ?", (target_id,)):
+        try:
+            for t in json.loads(r.get("tags") or "[]"):
+                counts[t] = counts.get(t, 0) + 1
+        except Exception:
+            pass
+    return counts

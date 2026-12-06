@@ -1090,6 +1090,14 @@
                                     <span style="color:#ffffff !important;">My Profile</span>
                                 </button>
                             </div>
+                            <div class="pt-1">
+                                <button onclick="openTripHistory()"
+                                    class="w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition active:scale-95 cursor-pointer"
+                                    style="background:#eef2f6;color:#0f172a !important;border:1px solid rgba(255,255,255,0.9);">
+                                    <i class="fas fa-clock-rotate-left" style="color:#0f766e !important;"></i>
+                                    <span>Trip History</span>
+                                </button>
+                            </div>
 
                             <!-- Role Switching Control -->
                             <div class="pt-1">
@@ -3756,6 +3764,11 @@
             }
             else if (data.type === 'NEW_CAPTAIN_TRIP' || data.type === 'CAPTAIN_TRIP_CREATED') {
                 captainTripsState[data.trip.id] = data.trip;
+                if (currentRole === 'PASSENGER' && isFavoriteCaptain(data.trip.phone) && !isMyCaptainTrip(data.trip)) {
+                    playChimeNewBid();
+                    showToast(`⭐ ${data.trip.captain_name} (favourite) posted ${data.trip.origin?.name} ➔ ${data.trip.destination?.name} • ${data.trip.departure_time}`, 'fa-star');
+                    pushActivity('PASSENGER', 'booked', `Favourite Captain ${data.trip.captain_name} posted ${data.trip.origin?.name} ➔ ${data.trip.destination?.name} • PKR ${data.trip.seat_price}`);
+                }
                 if (currentRole === 'PASSENGER') {
                     if (activeTab !== 'PASSENGER-ROUTES') {
                         const dot = document.getElementById('badge-unread-routes');
@@ -4941,6 +4954,7 @@
             renderCaptainActiveTab();
             syncPassengerLocationSharing();
             updateChatBadges();
+            loadMyFavorites();
         }
 
         // ================= PASSENGER LIVE LOCATION SHARING (confirmed seat/ride → until pickup) =================
@@ -5616,7 +5630,10 @@
                 <div class="px-5 pb-5 -mt-10 space-y-4">
                     <div class="flex items-end justify-between gap-3">
                         <img src="${escHtml(p.avatar || DEFAULT_AVATAR)}" class="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-lg">
-                        <span class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full mb-1" style="background:#eef2f6;color:#0f172a !important;">${escHtml(p.role || 'PASSENGER')}</span>
+                        <div class="flex items-center gap-1.5 mb-1">
+                            ${!mine && isCaptain && currentRole === 'PASSENGER' ? `<button onclick="toggleFavoriteCaptain('${escHtml(p.phone_key || '')}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer transition active:scale-95" style="${isFavoriteCaptain(p.phone_key) ? 'background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);color:#fff !important;' : 'background:#fffbeb;color:#b45309 !important;border:1px solid #fde68a;'}"><i class="${isFavoriteCaptain(p.phone_key) ? 'fas' : 'far'} fa-star mr-1"></i>${isFavoriteCaptain(p.phone_key) ? 'Favourite' : 'Add to favourites'}</button>` : ''}
+                            <span class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full" style="background:#eef2f6;color:#0f172a !important;">${escHtml(p.role || 'PASSENGER')}</span>
+                        </div>
                     </div>
                     <div>
                         <h2 class="font-display font-black text-xl text-slate-900">${escHtml(p.name || 'User')}</h2>
@@ -5627,6 +5644,7 @@
                             ${p.city ? `<span class="text-slate-400">• ${escHtml(p.city)}</span>` : ''}
                         </div>
                         ${badges.length ? `<div class="flex flex-wrap gap-1.5 mt-2">${badges.map(([ic, t]) => `<span class="text-[10px] font-bold px-2 py-1 rounded-full" style="background:#d1fae5;color:#047857 !important;"><i class="fas ${ic} mr-1"></i>${t}</span>`).join('')}</div>` : ''}
+                        ${(p.badges || []).length ? `<div class="flex flex-wrap gap-1.5 mt-1.5">${p.badges.map(b => `<span class="text-[10px] font-black px-2.5 py-1 rounded-full" style="background:linear-gradient(135deg,#fef3c7 0%,#fde68a 100%);color:#92400e !important;"><i class="fas ${escHtml(b.icon)} mr-1"></i>${escHtml(b.label)}</span>`).join('')}</div>` : ''}
                         ${p.bio ? `<p class="text-[13px] text-slate-700 mt-2 leading-snug">${escHtml(p.bio)}</p>` : (mine ? `<p class="text-[12px] text-slate-400 mt-2">Add a short bio so people know you better.</p>` : '')}
                         ${(p.languages || []).length ? `<p class="text-[11px] text-slate-500 mt-1"><i class="fas fa-language mr-1"></i>${p.languages.map(escHtml).join(', ')}</p>` : ''}
                     </div>
@@ -5650,6 +5668,7 @@
 
                     <div class="space-y-2">
                         <h3 class="text-xs font-black text-slate-900 uppercase tracking-wide"><i class="fas fa-star mr-1 text-amber-500"></i>Reviews</h3>
+                        ${Object.keys(p.tag_counts || {}).length ? `<div class="flex flex-wrap gap-1.5">${Object.entries(p.tag_counts).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full" style="background:#fffbeb;color:#b45309 !important;border:1px solid #fde68a;">${escHtml(t)} × ${n}</span>`).join('')}</div>` : ''}
                         ${(p.reviews || []).length ? p.reviews.map(r => `
                             <div class="p-3 rounded-2xl space-y-1" style="background:#eef2f6;">
                                 <div class="flex items-center gap-2">
@@ -5830,6 +5849,7 @@
             reviewPrompted.add(key);
             reviewTarget = target;
             reviewStars = 5;
+            reviewTags = new Set();
             let m = document.getElementById('reviewModal');
             if (!m) {
                 m = document.createElement('div');
@@ -5846,6 +5866,7 @@
                     <p class="text-xs text-slate-500">${escHtml(target.name || '')}</p>
                 </div>
                 <div id="reviewStarsRow" class="flex justify-center gap-2 text-2xl"></div>
+                <div id="reviewTagsRow" class="flex flex-wrap justify-center gap-1.5"></div>
                 <textarea id="reviewText" rows="2" maxlength="300" placeholder="Say something (optional)" class="w-full rounded-xl py-2 px-3 text-sm focus:outline-none"></textarea>
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" onclick="closeReview()" class="py-2.5 rounded-[16px] text-xs font-bold cursor-pointer" style="background:#eef2f6;color:#0f172a !important;">Later</button>
@@ -5854,6 +5875,7 @@
             </div>`;
             m.style.display = 'flex';
             renderReviewStars();
+            renderReviewTags();
         }
 
         function renderReviewStars() {
@@ -5878,7 +5900,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         reviewer_id: currentUser.id, target_id: t.id || null, target_phone: t.phone || null,
-                        rating: reviewStars, text: (document.getElementById('reviewText') || {}).value || '', trip_ref: t.trip_ref || ''
+                        rating: reviewStars, text: (document.getElementById('reviewText') || {}).value || '', trip_ref: t.trip_ref || '', tags: Array.from(reviewTags)
                     })
                 });
                 const data = await res.json();
@@ -5889,6 +5911,173 @@
                 showToast(e.message || 'Could not submit review', 'fa-exclamation-circle');
                 closeReview();
             }
+        }
+
+        // ================= REVIEW TAGS, FAVOURITE CAPTAINS, TRIP HISTORY =================
+        const REVIEW_TAGS = {
+            Captain: ['Punctual', 'Safe driver', 'Clean car', 'Polite', 'Smooth drive'],
+            Passenger: ['Punctual', 'Polite', 'Respectful', 'Easy pickup']
+        };
+        let reviewTags = new Set();
+
+        function renderReviewTags() {
+            const row = document.getElementById('reviewTagsRow');
+            if (!row || !reviewTarget) return;
+            const list = REVIEW_TAGS[reviewTarget.role] || REVIEW_TAGS.Captain;
+            row.innerHTML = list.map(t => {
+                const on = reviewTags.has(t);
+                return `<button type="button" onclick="toggleReviewTag('${t}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer transition active:scale-95"
+                    style="${on ? 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;' : 'background:#eef2f6;color:#0f172a !important;'}">${on ? '✓ ' : ''}${t}</button>`;
+            }).join('');
+        }
+
+        function toggleReviewTag(t) {
+            if (reviewTags.has(t)) reviewTags.delete(t); else reviewTags.add(t);
+            renderReviewTags();
+        }
+
+        // ---- Favourite Captains (passenger follows a Captain; notified when they post a route) ----
+        let myFavorites = new Set();
+        let favoritesLoadedFor = null;
+
+        async function loadMyFavorites() {
+            if (!currentUser || !currentUser.id || favoritesLoadedFor === currentUser.id) return;
+            favoritesLoadedFor = currentUser.id;
+            try {
+                const res = await fetch(`/api/favorites/${encodeURIComponent(currentUser.id)}`);
+                const data = await res.json();
+                myFavorites = new Set((data.favorites || []).map(String));
+                renderCaptainTrips();
+            } catch (e) {}
+        }
+
+        function isFavoriteCaptain(phone) {
+            const d = String(phone || '').replace(/\D/g, '');
+            return !!d && myFavorites.has(d);
+        }
+
+        async function toggleFavoriteCaptain(phone) {
+            if (!currentUser || !currentUser.id) { openAuthModal('LOGIN'); return; }
+            try {
+                const res = await fetch('/api/favorites/toggle', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: currentUser.id, captain_phone: phone })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not update favourites');
+                myFavorites = new Set((data.favorites || []).map(String));
+                showToast(data.favorited ? '⭐ Added to favourite Captains — you\'ll be notified when they post a route' : 'Removed from favourites', data.favorited ? 'fa-star' : 'fa-star-half-stroke');
+                if (profileViewing) renderProfileView();
+                renderCaptainTrips();
+            } catch (e) {
+                showToast(e.message || 'Could not update favourites', 'fa-exclamation-circle');
+            }
+        }
+
+        // ---- Trip history with Book again / Post again ----
+        let tripHistoryCache = [];
+
+        async function openTripHistory() {
+            if (!currentUser || !currentUser.id) { openAuthModal('LOGIN'); return; }
+            let m = document.getElementById('historyModal');
+            if (!m) {
+                m = document.createElement('div');
+                m.id = 'historyModal';
+                m.className = 'fixed inset-0 z-[320] items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4';
+                m.onclick = closeTripHistory;
+                document.body.appendChild(m);
+            }
+            m.innerHTML = `<div class="w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-[28px] sm:rounded-[24px] p-4 gap-3 shadow-2xl"
+                style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);" onclick="event.stopPropagation()">
+                <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+                    <h3 class="font-display font-black text-base text-slate-900"><i class="fas fa-clock-rotate-left mr-1.5" style="color:#0f766e !important;"></i>Trip History</h3>
+                    <button onclick="closeTripHistory()" class="text-slate-400 hover:text-slate-900 px-1 cursor-pointer"><i class="fas fa-times"></i></button>
+                </div>
+                <div id="historyList" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
+                    <p class="text-center text-sm text-slate-500 py-8"><i class="fas fa-spinner fa-spin mr-2"></i>Loading…</p>
+                </div>
+            </div>`;
+            m.style.display = 'flex';
+            try {
+                const res = await fetch(`/api/history/${encodeURIComponent(currentUser.id)}`);
+                const data = await res.json();
+                tripHistoryCache = data.history || [];
+                renderTripHistory();
+            } catch (e) {
+                const list = document.getElementById('historyList');
+                if (list) list.innerHTML = `<p class="text-center text-sm text-slate-500 py-8">Could not load history.</p>`;
+            }
+        }
+
+        function closeTripHistory() {
+            const m = document.getElementById('historyModal');
+            if (m) m.style.display = 'none';
+        }
+
+        function renderTripHistory() {
+            const list = document.getElementById('historyList');
+            if (!list) return;
+            if (!tripHistoryCache.length) {
+                list.innerHTML = `<p class="text-center text-sm text-slate-500 py-8">No past trips yet. Completed and cancelled trips will show here.</p>`;
+                return;
+            }
+            list.innerHTML = tripHistoryCache.map((h, i) => {
+                const done = h.status === 'COMPLETED';
+                const asCaptain = h.role === 'CAPTAIN';
+                const who = asCaptain
+                    ? (h.passengers ? `${h.passengers} passenger${h.passengers > 1 ? 's' : ''}` : (h.other_name ? `Passenger: ${escHtml(h.other_name)}` : ''))
+                    : (h.other_name ? `Captain: ${escHtml(h.other_name)}` : '');
+                const action = asCaptain
+                    ? `<button onclick="postRouteAgain(${i})" class="px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer whitespace-nowrap" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;"><i class="fas fa-rotate-right mr-1" style="color:#fff !important;"></i>Post again</button>`
+                    : `<button onclick="bookTripAgain(${i})" class="px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer whitespace-nowrap" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#fff !important;"><i class="fas fa-rotate-right mr-1" style="color:#fff !important;"></i>Book again</button>`;
+                return `<div class="p-3 rounded-2xl flex items-center justify-between gap-3" style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);">
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold text-slate-900 truncate">${escHtml(h.origin || '')} ➔ ${escHtml(h.destination || '')}</p>
+                        <p class="text-[10px] font-mono text-slate-500 truncate">${escHtml(h.when || '')} • ${h.seats || 1} seat${(h.seats || 1) > 1 ? 's' : ''} • PKR ${h.fare || 0}${asCaptain ? ' earned' : ''}</p>
+                        <p class="text-[10px] truncate" style="color:${done ? '#047857' : '#be123c'} !important;"><span class="font-bold">${done ? 'Completed' : 'Cancelled'}</span> • ${asCaptain ? 'as Captain' : 'as Passenger'}${who ? ' • ' + who : ''}</p>
+                    </div>
+                    ${action}
+                </div>`;
+            }).join('');
+        }
+
+        function bookTripAgain(i) {
+            const h = tripHistoryCache[i];
+            if (!h) return;
+            closeTripHistory();
+            // Same Captain driving this corridor right now? → show their route
+            const live = Object.values(captainTripsState).find(t =>
+                t && !isTripFinished(t) && h.other_phone &&
+                String(t.phone || '').replace(/\D/g, '') === String(h.other_phone).replace(/\D/g, '') &&
+                t.origin && t.destination && t.origin.name === h.origin && t.destination.name === h.destination);
+            if (live) {
+                if (currentRole !== 'PASSENGER') { showToast('Switch to Passenger mode to book.', 'fa-info-circle'); return; }
+                switchAppTab('PASSENGER-ROUTES');
+                showToast(`${h.other_name || 'Your Captain'} is driving this route again — book a seat below`, 'fa-route');
+                return;
+            }
+            if (currentRole !== 'PASSENGER') { showToast('Switch to Passenger mode to book this trip again.', 'fa-info-circle'); return; }
+            switchAppTab('PASSENGER-BOOK');
+            setQuickRoute(h.origin, h.destination, h.fare || 0);
+            const offer = document.getElementById('offerAmount');
+            if (offer && h.fare) offer.value = h.fare;
+            showToast(`${h.origin} ➔ ${h.destination} filled in — pick a time and broadcast`, 'fa-rotate-right');
+        }
+
+        function postRouteAgain(i) {
+            const h = tripHistoryCache[i];
+            if (!h) return;
+            closeTripHistory();
+            if (currentRole !== 'CAPTAIN') { showToast('Switch to Captain mode to post this route again.', 'fa-info-circle'); return; }
+            switchAppTab('CAPTAIN-POST');
+            const o = document.getElementById('tripOriginCity'); if (o && h.origin) o.value = h.origin;
+            const d = document.getElementById('tripDestCity'); if (d && h.destination) d.value = h.destination;
+            const rt = document.getElementById('captainRideTypeSelect');
+            if (rt && h.ride_type) { rt.value = h.ride_type; onCaptainRideTypeChange(h.ride_type); }
+            const pr = document.getElementById('tripSeatPrice'); if (pr && h.seat_price) pr.value = h.seat_price;
+            updateCaptainPriceHint();
+            showToast(`${h.origin} ➔ ${h.destination} filled in — pick a time and publish`, 'fa-rotate-right');
         }
 
         // Profile shortcuts from the Active screens
@@ -6056,7 +6245,7 @@
                                 <img src="${escHtml(t.captain_avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80')}"
                                     class="w-10 h-10 rounded-xl object-cover shrink-0 border-2 border-white shadow">
                                 <div class="min-w-0">
-                                    <h5 class="font-display font-bold text-xs sm:text-sm truncate" style="color:#0f172a !important;">${escHtml(t.captain_name)}</h5>
+                                    <h5 class="font-display font-bold text-xs sm:text-sm truncate" style="color:#0f172a !important;">${escHtml(t.captain_name)}${isFavoriteCaptain(t.phone) ? ' <i class="fas fa-star text-[10px]" style="color:#f59e0b !important;" title="Favourite Captain"></i>' : ''}</h5>
                                     <p class="text-[10px] truncate" style="color:#475569 !important;">★ ${(t.rating || 5.0).toFixed(1)} • Verified Captain</p>
                                     <p class="text-[10px] font-semibold truncate" style="color:#0f172a !important;">${escHtml(t.vehicle || 'Registered Vehicle')}${acceptHtml ? ` • <span class="font-black" style="color:#0f766e !important;">PKR ${t.seat_price}</span><span class="font-mono" style="color:#64748b !important;"> / ${isPrivateTrip(t) ? 'full car' : 'seat'}</span>` : ''}</p>
                                 </div>

@@ -237,3 +237,4 @@ class CreateReviewRequest(BaseModel):
     rating: int
     text: Optional[str] = ""
     trip_ref: Optional[str] = ""
+    tags: Optional[List[str]] = None

@@ -27,7 +27,7 @@ from backend.database import (
     hash_password, verify_password, create_user_in_db, update_user_in_db,
     get_user_by_identifier, get_user_by_id, get_user_by_phone, log_audit_event,
     db_fetch_all, db_execute, save_chat_message, load_chat_messages,
-    save_review, review_exists, get_reviews_for, get_review_summary
+    save_review, review_exists, get_reviews_for, get_review_summary, get_review_tag_counts
 )
 from backend.store import store, safe_created_at, PAKISTAN_CITIES
 from backend.manager import manager
@@ -166,6 +166,7 @@ def _public_profile(user: dict) -> dict:
         "city": user.get("city"),
         "avatar": user.get("avatar"),
         "phone_masked": masked,
+        "phone_key": _digits(phone),   # used to match Captain routes for favourites
         "phone_verified": bool(user.get("phone_verified")),
         "email_verified": bool(user.get("email_verified")),
         "member_since": user.get("created_at"),
@@ -181,8 +182,119 @@ def _public_profile(user: dict) -> dict:
         "vehicle_photos": extra.get("vehicle_photos", []),
         "prefs": extra.get("prefs", {}),
         "routes": extra.get("routes", []),
-        "reviews": get_reviews_for(user["id"])
+        "reviews": get_reviews_for(user["id"]),
+        "tag_counts": get_review_tag_counts(user["id"]),
+        "badges": _profile_badges(user, summary)
     }
+
+def _profile_badges(user: dict, summary: dict) -> list:
+    """Badges earned automatically from ratings, review tags and trips."""
+    badges = []
+    tags = get_review_tag_counts(user["id"])
+    stats = _user_trip_stats(user)
+    trips = stats["trips_as_passenger"] + stats["trips_as_captain"]
+    if summary.get("avg") is not None and summary["avg"] >= 4.8 and summary.get("count", 0) >= 3:
+        badges.append({"key": "top_rated", "label": "Top Rated", "icon": "fa-medal"})
+    for n in (100, 50, 10):
+        if trips >= n:
+            badges.append({"key": f"trips_{n}", "label": f"{n}+ Trips", "icon": "fa-car-side"})
+            break
+    for tag, label, icon in (("Punctual", "Always on time", "fa-clock"), ("Polite", "Friendly", "fa-face-smile"),
+                             ("Clean car", "Spotless car", "fa-spray-can-sparkles"), ("Safe driver", "Safe driver", "fa-shield-halved"),
+                             ("Respectful", "Respectful", "fa-handshake")):
+        if tags.get(tag, 0) >= 5:
+            badges.append({"key": tag.lower().replace(" ", "_"), "label": label, "icon": icon})
+    try:
+        created = datetime.fromisoformat(str(user.get("created_at"))[:19])
+        if (datetime.now() - created).days <= 30:
+            badges.append({"key": "new", "label": "New member", "icon": "fa-seedling"})
+    except Exception:
+        pass
+    return badges
+
+
+@app.get("/api/history/{user_id}")
+def get_trip_history(user_id: str):
+    """Past trips as passenger and as Captain (completed or cancelled), newest first."""
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    uid = str(user["id"])
+    phone = _digits(user.get("phone"))
+    name = (user.get("name") or "").strip().lower()
+    items = []
+    for t in store.captain_trips.values():
+        bookings = t.get("bookings", [])
+        # As passenger: my seats on Captain routes
+        for b in bookings:
+            mine = (uid and str(b.get("passenger_id") or "") == uid) or (phone and _digits(b.get("passenger_phone")) == phone)
+            if mine and b.get("status") in ("COMPLETED", "CANCELLED"):
+                items.append({
+                    "role": "PASSENGER", "kind": "route", "ref": b["id"], "trip_id": t["id"],
+                    "origin": (t.get("origin") or {}).get("name"), "destination": (t.get("destination") or {}).get("name"),
+                    "when": t.get("departure_time"), "sort": safe_created_at(b.get("created_at")),
+                    "fare": b.get("amount"), "seats": b.get("seats", 1), "status": b.get("status"),
+                    "other_name": t.get("captain_name"), "other_phone": t.get("phone"), "other_avatar": t.get("captain_avatar")
+                })
+        # As Captain: my routes with at least one completed passenger
+        is_my_route = (phone and _digits(t.get("phone")) == phone) or (name and (t.get("captain_name") or "").strip().lower() == name)
+        done = [b for b in bookings if b.get("status") == "COMPLETED"]
+        if is_my_route and (done or t.get("status") == "COMPLETED"):
+            items.append({
+                "role": "CAPTAIN", "kind": "route", "ref": t["id"], "trip_id": t["id"],
+                "origin": (t.get("origin") or {}).get("name"), "destination": (t.get("destination") or {}).get("name"),
+                "when": t.get("departure_time"), "sort": max([safe_created_at(b.get("created_at")) for b in done] or [0]),
+                "fare": sum(int(b.get("amount") or 0) for b in done), "seats": sum(int(b.get("seats") or 1) for b in done),
+                "passengers": len(done), "status": "COMPLETED", "seat_price": t.get("seat_price"),
+                "ride_type": t.get("ride_type", "SHARED")
+            })
+    for r in store.rides.values():
+        if r.get("status") not in ("COMPLETED", "CANCELLED"):
+            continue
+        ab = r.get("accepted_bid") or {}
+        origin = (r.get("pickup") or r.get("origin") or {}).get("name")
+        dest = (r.get("destination") or {}).get("name")
+        base = {"kind": "ride", "ref": r.get("id"), "origin": origin, "destination": dest,
+                "when": r.get("departure_time"), "sort": safe_created_at(r.get("created_at")), "status": r.get("status"),
+                "fare": ab.get("amount") or r.get("proposed_fare") or r.get("passenger_offer"), "seats": r.get("passenger_seats", 1)}
+        if (uid and str(r.get("passenger_id") or "") == uid) or (phone and _digits(r.get("passenger_phone")) == phone):
+            items.append(dict(base, role="PASSENGER", other_name=ab.get("captain_name"), other_phone=ab.get("phone"), other_avatar=ab.get("captain_avatar")))
+        elif r.get("status") == "COMPLETED" and ((phone and _digits(ab.get("phone")) == phone) or (name and (ab.get("captain_name") or "").strip().lower() == name)):
+            items.append(dict(base, role="CAPTAIN", other_name=r.get("passenger_name"), other_phone=r.get("passenger_phone")))
+    items.sort(key=lambda x: x.get("sort") or 0, reverse=True)
+    return {"status": "success", "history": items[:100]}
+
+
+@app.get("/api/favorites/{user_id}")
+def get_favorites(user_id: str):
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"status": "success", "favorites": _profile_extra(user).get("favorites", [])}
+
+
+@app.post("/api/favorites/toggle")
+def toggle_favorite(payload: dict):
+    """Follow / unfollow a Captain (stored as phone digits on the passenger's profile)."""
+    user = get_user_by_id(str(payload.get("user_id") or ""))
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    cap = _digits(payload.get("captain_phone"))
+    if not cap:
+        raise HTTPException(status_code=400, detail="Captain phone required")
+    if cap == _digits(user.get("phone")):
+        raise HTTPException(status_code=400, detail="You can't favourite yourself")
+    extra = _profile_extra(user)
+    favs = [f for f in extra.get("favorites", []) if f]
+    if cap in favs:
+        favs.remove(cap)
+        on = False
+    else:
+        favs = (favs + [cap])[-50:]
+        on = True
+    extra["favorites"] = favs
+    update_user_in_db(user["id"], {"profile_json": json.dumps(extra)})
+    return {"status": "success", "favorites": favs, "favorited": on}
 
 @app.post("/api/upload/profile-image")
 async def upload_profile_image(file: UploadFile = File(...)):
@@ -281,6 +393,7 @@ def create_review(req: CreateReviewRequest):
         "rating": rating,
         "text": (req.text or "").strip()[:300],
         "trip_ref": trip_ref,
+        "tags": [str(t)[:24] for t in (req.tags or [])][:6],
         "created_at": time.time()
     }
     save_review(review)
