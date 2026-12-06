@@ -4643,10 +4643,10 @@
         }
         function renderCaptainTrips() {
             const container = document.getElementById('captainTripsList');
-            // Keep a route listed until it is full or the trip has started (my own confirmed seat always stays visible)
+            // Keep a route listed only while it still has open seats and the trip hasn't started.
+            // Full routes disappear for everyone — booked passengers track their ride in Active Ride.
             const trips = Object.values(captainTripsState).filter(t => {
                 if (!t || t.status === 'CANCELLED' || t.status === 'COMPLETED') return false;
-                if (getMyBookingOnTrip(t)) return true;
                 const info = getTripSeatInfo(t);
                 return !info.isFull && !info.started;
             });
