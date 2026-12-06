@@ -20,7 +20,7 @@ from backend.manager import manager
 
 router = APIRouter()
 
-LIVE_SUB = ("PENDING", "ACTIVE", "OFFERED")   # OFFERED = Captain invited a passenger from a commute request
+LIVE_SUB = ("PENDING", "ACTIVE", "OFFERED", "EXPIRED")   # OFFERED = Captain invited a passenger from a commute request
 
 
 def init_office_tables():
@@ -105,7 +105,7 @@ def _route_out(r: dict, subs: List[dict]) -> dict:
         stops = json.loads(r.get("stops_json") or "[]")
     except Exception:
         stops = []
-    my_subs = [s for s in subs if s["route_id"] == r["id"]]
+    my_subs = [_billing_view(s) for s in subs if s["route_id"] == r["id"]]
     taken = sum(int(s.get("seats") or 1) for s in my_subs if s["status"] == "ACTIVE")
     return {
         "id": r["id"], "captain_id": r["captain_id"], "captain_name": r.get("captain_name"),
@@ -121,16 +121,18 @@ def _route_out(r: dict, subs: List[dict]) -> dict:
 
 
 def _all_routes() -> List[dict]:
+    _refresh_billing()
     routes = db_fetch_all("SELECT * FROM office_routes WHERE status = ? ORDER BY created_at DESC", ("ACTIVE",))
-    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE status IN (?, ?, ?)", LIVE_SUB)
+    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE status IN (?, ?, ?, ?)", LIVE_SUB)
     return [_route_out(r, subs) for r in routes]
 
 
 def _get_route(route_id: str) -> Optional[dict]:
+    _refresh_billing(route_id)
     r = db_fetch_one("SELECT * FROM office_routes WHERE id = ?", (route_id,))
     if not r:
         return None
-    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE route_id = ? AND status IN (?, ?, ?)", (route_id,) + LIVE_SUB)
+    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE route_id = ? AND status IN (?, ?, ?, ?)", (route_id,) + LIVE_SUB)
     return _route_out(r, subs)
 
 
@@ -185,7 +187,7 @@ async def close_office_route(route_id: str, req: OfficeActor):
     if r["captain_id"] != req.user_id:
         raise HTTPException(status_code=403, detail="Only the Captain can close this route")
     db_execute("UPDATE office_routes SET status = ? WHERE id = ?", ("CLOSED", route_id))
-    db_execute("UPDATE office_subscriptions SET status = ? WHERE route_id = ? AND status IN (?, ?, ?)", ("CANCELLED", route_id) + LIVE_SUB)
+    db_execute("UPDATE office_subscriptions SET status = ? WHERE route_id = ? AND status IN (?, ?, ?, ?)", ("CANCELLED", route_id) + LIVE_SUB)
     await manager.broadcast({"type": "OFFICE_UPDATED", "event": "ROUTE_CLOSED", "route_id": route_id, "route": None})
     return {"status": "success"}
 
@@ -727,3 +729,180 @@ async def set_office_stage(req: OfficeStage):
     extra.update({"passenger_id": s["passenger_id"], "passenger_name": s.get("passenger_name"), "stage": action, "stop": s.get("stop")})
     await _broadcast_daily(req.route_id, req.day, shift, "STAGE_" + action, extra)
     return {"status": "success", "daily": _daily_payload(req.route_id, req.day, shift)}
+
+
+# ================= PHASE C: MONTHLY BILLING, RENEWALS & PAYMENTS =================
+# Each ACTIVE seat has a 30-day period. Auto-renew (default on) rolls it forward; the Captain marks
+# each period as paid (cash / bank / Easypaisa / JazzCash). Payments are recorded for history.
+from datetime import date as _date, timedelta as _timedelta
+
+PERIOD_DAYS = 30
+PAY_METHODS = ("CASH", "BANK", "EASYPAISA", "JAZZCASH")
+
+
+def _billing_migrations():
+    for stmt in (
+        "ALTER TABLE office_subscriptions ADD COLUMN period_start TEXT",
+        "ALTER TABLE office_subscriptions ADD COLUMN period_end TEXT",
+        "ALTER TABLE office_subscriptions ADD COLUMN payment_status TEXT",
+        "ALTER TABLE office_subscriptions ADD COLUMN auto_renew INTEGER DEFAULT 1",
+        "ALTER TABLE office_subscriptions ADD COLUMN paid_at REAL",
+    ):
+        try:
+            db_execute(stmt)
+        except Exception:
+            pass
+    db_execute("""
+    CREATE TABLE IF NOT EXISTS office_payments (
+        id TEXT PRIMARY KEY,
+        sub_id TEXT NOT NULL,
+        route_id TEXT,
+        passenger_id TEXT,
+        passenger_name TEXT,
+        amount INTEGER,
+        period_start TEXT,
+        period_end TEXT,
+        method TEXT,
+        note TEXT,
+        marked_by TEXT,
+        created_at REAL
+    );
+    """)
+
+
+try:
+    _billing_migrations()
+except Exception as e:
+    print(f"[office] billing migrations failed: {e}")
+
+
+def _d(s: Optional[str]) -> Optional[_date]:
+    try:
+        return _date.fromisoformat(str(s)[:10]) if s else None
+    except Exception:
+        return None
+
+
+def _refresh_billing(route_id: Optional[str] = None):
+    """Give every ACTIVE seat a billing period and roll periods forward when they end."""
+    today = _date.today()
+    if route_id:
+        subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE route_id = ? AND status = ?", (route_id, "ACTIVE"))
+    else:
+        subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE status = ?", ("ACTIVE",))
+    for s in subs:
+        start, end = _d(s.get("period_start")), _d(s.get("period_end"))
+        status = s.get("payment_status") or "DUE"
+        changed = False
+        if not start or not end:
+            start = _d(s.get("start_date")) or today
+            end = start + _timedelta(days=PERIOD_DAYS)
+            changed = True
+        new_status_sub = "ACTIVE"
+        while today >= end:
+            if int(s.get("auto_renew") if s.get("auto_renew") is not None else 1):
+                status = "OVERDUE" if status in ("DUE", "OVERDUE") else "DUE"
+                start, end = end, end + _timedelta(days=PERIOD_DAYS)
+                changed = True
+            else:
+                new_status_sub = "EXPIRED"
+                changed = True
+                break
+        if changed:
+            db_execute("UPDATE office_subscriptions SET period_start = ?, period_end = ?, payment_status = ?, status = ? WHERE id = ?",
+                       (start.isoformat(), end.isoformat(), status, new_status_sub, s["id"]))
+
+
+def _billing_view(s: dict) -> dict:
+    out = dict(s)
+    end = _d(s.get("period_end"))
+    out["days_left"] = (end - _date.today()).days if end else None
+    out["payment_status"] = s.get("payment_status") or ("DUE" if s.get("status") == "ACTIVE" else None)
+    out["auto_renew"] = int(s.get("auto_renew") if s.get("auto_renew") is not None else 1)
+    return out
+
+
+class OfficePay(BaseModel):
+    user_id: str
+    method: str = "CASH"
+    amount: Optional[int] = None
+    note: Optional[str] = ""
+
+
+class OfficeToggle(BaseModel):
+    user_id: str
+    on: bool = True
+
+
+def _sub_and_route(sub_id: str):
+    s = db_fetch_one("SELECT * FROM office_subscriptions WHERE id = ?", (sub_id,))
+    if not s:
+        raise HTTPException(status_code=404, detail="Seat not found")
+    r = db_fetch_one("SELECT * FROM office_routes WHERE id = ?", (s["route_id"],))
+    if not r:
+        raise HTTPException(status_code=404, detail="Route not found")
+    return s, r
+
+
+@router.post("/api/office/subscriptions/{sub_id}/pay")
+async def mark_office_paid(sub_id: str, req: OfficePay):
+    """Captain marks the current month as paid (cash / bank / Easypaisa / JazzCash)."""
+    _refresh_billing()
+    s, r = _sub_and_route(sub_id)
+    if r["captain_id"] != req.user_id:
+        raise HTTPException(status_code=403, detail="Only the Captain can mark payments")
+    if s["status"] != "ACTIVE":
+        raise HTTPException(status_code=400, detail="This seat is not active")
+    method = req.method if req.method in PAY_METHODS else "CASH"
+    amount = int(req.amount or s.get("amount") or r.get("monthly_price") or 0)
+    db_execute("""
+    INSERT INTO office_payments (id, sub_id, route_id, passenger_id, passenger_name, amount, period_start, period_end, method, note, marked_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (f"PAY-{uuid.uuid4().hex[:8].upper()}", sub_id, r["id"], s["passenger_id"], s.get("passenger_name"), amount,
+          s.get("period_start"), s.get("period_end"), method, (req.note or "")[:120], req.user_id, time.time()))
+    db_execute("UPDATE office_subscriptions SET payment_status = ?, paid_at = ? WHERE id = ?", ("PAID", time.time(), sub_id))
+    await _broadcast("PAYMENT_MARKED", r["id"], {"subscription_id": sub_id, "passenger_id": s["passenger_id"],
+                                                "passenger_name": s.get("passenger_name"), "captain_id": r["captain_id"],
+                                                "amount": amount, "method": method})
+    return {"status": "success", "route": _get_route(r["id"])}
+
+
+@router.post("/api/office/subscriptions/{sub_id}/renew")
+async def renew_office_seat(sub_id: str, req: OfficeActor):
+    """Renew an expired seat (or one with auto-renew off) for another 30 days."""
+    s, r = _sub_and_route(sub_id)
+    if req.user_id not in (s["passenger_id"], r["captain_id"]):
+        raise HTTPException(status_code=403, detail="Not allowed")
+    if s["status"] not in ("ACTIVE", "EXPIRED"):
+        raise HTTPException(status_code=400, detail="This seat can't be renewed")
+    route = _get_route(r["id"])
+    if s["status"] == "EXPIRED" and route and route["seats_left"] < int(s.get("seats") or 1):
+        raise HTTPException(status_code=400, detail="Sorry, the route is full now")
+    today = _date.today()
+    end = _d(s.get("period_end"))
+    start = end if (end and end > today and s["status"] == "ACTIVE") else today
+    db_execute("UPDATE office_subscriptions SET status = ?, period_start = ?, period_end = ?, payment_status = ?, auto_renew = ? WHERE id = ?",
+               ("ACTIVE", start.isoformat(), (start + _timedelta(days=PERIOD_DAYS)).isoformat(), "DUE", 1, sub_id))
+    await _broadcast("SEAT_RENEWED", r["id"], {"subscription_id": sub_id, "passenger_id": s["passenger_id"],
+                                              "passenger_name": s.get("passenger_name"), "captain_id": r["captain_id"]})
+    return {"status": "success", "route": _get_route(r["id"])}
+
+
+@router.post("/api/office/subscriptions/{sub_id}/autorenew")
+async def toggle_office_autorenew(sub_id: str, req: OfficeToggle):
+    s, r = _sub_and_route(sub_id)
+    if s["passenger_id"] != req.user_id:
+        raise HTTPException(status_code=403, detail="Only the rider can change auto-renew")
+    db_execute("UPDATE office_subscriptions SET auto_renew = ? WHERE id = ?", (1 if req.on else 0, sub_id))
+    await _broadcast("AUTORENEW_CHANGED", r["id"], {"subscription_id": sub_id, "passenger_id": s["passenger_id"],
+                                                   "captain_id": r["captain_id"], "on": bool(req.on)})
+    return {"status": "success", "route": _get_route(r["id"])}
+
+
+@router.get("/api/office/payments/{sub_id}")
+def office_payment_history(sub_id: str, user_id: str):
+    s, r = _sub_and_route(sub_id)
+    if user_id not in (s["passenger_id"], r["captain_id"]):
+        raise HTTPException(status_code=403, detail="Not allowed")
+    rows = db_fetch_all("SELECT * FROM office_payments WHERE sub_id = ? ORDER BY created_at DESC", (sub_id,))
+    return {"status": "success", "payments": rows}

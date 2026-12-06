@@ -1,4 +1,5 @@
-<!DOCTYPE html>
+
+            officeBillingReminders();<!DOCTYPE html>
 <html lang="en" class="light">
 
 <head>
@@ -5248,6 +5249,13 @@
                 if (myKey && thread.endsWith(':' + myKey)) return true;       // my seat on this route
                 return false;
             }
+            if (thread.startsWith('office:')) {
+                // office:{routeId}:id:{passengerId} — Captain of that route, or that passenger
+                const routeId = thread.split(':')[1];
+                const r = (typeof officeRoutes !== 'undefined') && officeRoutes.find(x => x.id === routeId);
+                if (r && currentUser && r.captain_id === currentUser.id) return true;
+                return !!(myKey && thread.endsWith(':' + myKey));
+            }
             if (thread.startsWith('ride:')) {
                 const r = ridesState[thread.slice(5)];
                 if (!r) return false;
@@ -5302,8 +5310,8 @@
             wsSendSafe({ type, thread_id: chatOpenCtx.thread, sender_role: chatOpenCtx.role, sender_name: currentUser ? currentUser.name : '' });
         }
 
-        async function openChat() {
-            const ctx = getChatContext();
+        async function openChat(ctxOverride) {
+            const ctx = (ctxOverride && ctxOverride.thread) ? ctxOverride : getChatContext();
             if (!ctx || !ctx.thread) { showToast('No active ride to chat about yet.', 'fa-info-circle'); return; }
             const m = ensureChatModal();
             chatOpenThread = ctx.thread;
@@ -5460,6 +5468,7 @@
                 showToast(`💬 ${msg.sender_name || 'New message'}: ${String(msg.text).slice(0, 60)}`, 'fa-comment-dots');
                 pushActivity(msg.sender_role === 'CAPTAIN' ? 'PASSENGER' : 'CAPTAIN', 'info', `Message from ${msg.sender_name || (msg.sender_role === 'CAPTAIN' ? 'Captain' : 'Passenger')}: ${String(msg.text).slice(0, 60)}`);
             }
+            if (String(msg.thread_id).startsWith('office:') && activeModule === 'OFFICE') officeRenderLists();
             updateChatBadges();
         }
 
@@ -6480,9 +6489,9 @@
                         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-slate-900 pb-2"><h4 class="text-sm font-bold text-white truncate">${escHtml(r.title)}</h4>${officeSeatBar(r)}</div>
                         <p class="text-[11px] text-slate-700 leading-snug"><i class="fas fa-location-dot mr-1 text-rose-500"></i>${officeStopsChain(r.stops)}</p>
                         ${officeTimeChips(r)}
-                        <div class="space-y-1">${riders.length ? riders.map(s => `<p class="text-[11px] text-slate-700 cursor-pointer hover:underline" onclick="openProfile({ id: '${s.passenger_id}' })"><i class="fas fa-user-check mr-1 text-emerald-600"></i>${escHtml(s.passenger_name || 'Passenger')} <span class="text-slate-400">— ${escHtml(s.stop)} • ${s.seats || 1} seat(s) • ${pkr(s.amount || r.monthly_price)}</span></p>`).join('')
+                        <div class="divide-y divide-slate-200">${riders.length ? riders.map(s => officeCaptainRiderRow(r, s)).join("")
                             : `<p class="text-[11px] text-slate-400">No riders yet.</p>`}</div>
-                        <div class="flex items-center justify-between pt-2 border-t border-slate-900"><span class="text-xs font-black text-emerald-600">${pkr(earn)} / month</span>
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-900"><span>${officeCaptainMoneySummary(r)}</span>
                             <span class="text-[10px] text-slate-400">${riders.length} rider${riders.length === 1 ? "" : "s"}</span></div>
                         ${officeCaptainTodayHtml(r)}
                     </div>`;
@@ -6583,13 +6592,14 @@
                     const active = s.status === 'ACTIVE', offered = s.status === 'OFFERED';
                     return `<div class="p-4 bg-slate-950 border border-teal-900/50 rounded-2xl space-y-2.5 shadow-md">
                         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-slate-900 pb-2"><h4 class="text-sm font-bold text-white truncate">${escHtml(r.title)}</h4>
-                            <span class="text-[10px] px-2 py-0.5 rounded border font-bold" style="${active ? 'background:#d1fae5;color:#047857 !important;border-color:#a7f3d0;' : 'background:#fef3c7;color:#92400e !important;border-color:#fde68a;'}">${active ? 'CONFIRMED' : offered ? 'OFFER' : 'PENDING'}</span></div>
+                            <span class="text-[10px] px-2 py-0.5 rounded border font-bold" style="${active ? 'background:#d1fae5;color:#047857 !important;border-color:#a7f3d0;' : 'background:#fef3c7;color:#92400e !important;border-color:#fde68a;'}">${active ? 'CONFIRMED' : offered ? 'OFFER' : s.status === 'EXPIRED' ? 'EXPIRED' : 'PENDING'}</span></div>
                         ${officeTimeChips(r)}
                         <p class="text-[11px] text-slate-700"><i class="fas fa-location-dot mr-1 text-rose-500"></i>Pickup: <b>${escHtml(s.stop)}</b> • ${shiftLbl[s.shift] || ''} • ${s.seats || 1} seat(s)</p>
                         ${officeProfileBox(r.captain_name || 'Captain', r.captain_avatar, escHtml(r.vehicle || 'Vehicle'), `<span class="font-black" style="color:#0f766e !important;">${pkr(s.amount || r.monthly_price)}</span> / month`, `openProfile({ id: '${r.captain_id}' })`, '')}
                         ${active ? officePassengerTodayHtml(r, s) : ""}
+                        ${active || s.status === "EXPIRED" ? officePassengerBillingHtml(r, s) : ""}
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10px] text-slate-400">${active ? 'Monthly seat' : offered ? 'Captain offered you this seat' : 'Waiting for Captain to approve'}</span>
+                            <span class="text-[10px] text-slate-400">${active ? 'Monthly seat' : offered ? 'Captain offered you this seat' : s.status === 'EXPIRED' ? 'Seat expired — renew above' : 'Waiting for Captain to approve'}</span>
                             ${offered ? `<span class="flex gap-1"><button onclick="officeSubAction('${s.id}','accept')" class="bg-emerald-500 text-black font-extrabold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">Accept</button><button onclick="officeSubAction('${s.id}','decline')" class="bg-slate-200 text-slate-700 font-bold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">Decline</button></span>`
                                 : `<button onclick="officeSubAction('${s.id}','cancel')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer" style="background:#fff1f2;color:#be123c !important;border:1px solid #fecdd3;">${active ? 'Leave route' : 'Cancel'}</button>`}
                         </div>
@@ -6744,6 +6754,15 @@
                 } else if (data.event === 'SUB_CANCELLED' && data.captain_id === uid && data.by !== uid) {
                     showToast(`${data.passenger_name || 'A rider'} left your office route`, 'fa-user-minus');
                     pushActivity('CAPTAIN', 'cancelled', `${data.passenger_name || 'Rider'} left office route ${data.route_id}`);
+                } else if (data.event === 'PAYMENT_MARKED' && data.passenger_id === uid) {
+                    playChimeAccepted();
+                    showToast(`✓ Captain confirmed your payment of ${pkr(data.amount)} (${PAY_METHOD_LBL[data.method] || data.method})`, 'fa-receipt');
+                    pushActivity('PASSENGER', 'accepted', `Office payment ${pkr(data.amount)} confirmed by Captain`);
+                } else if (data.event === 'SEAT_RENEWED' && data.captain_id === uid && data.passenger_id !== uid) {
+                    showToast(`${data.passenger_name || 'A rider'} renewed their seat for another month`, 'fa-rotate-right');
+                    pushActivity('CAPTAIN', 'booked', `${data.passenger_name || 'Rider'} renewed office seat on ${data.route && data.route.title ? data.route.title : data.route_id}`);
+                } else if (data.event === 'AUTORENEW_CHANGED' && data.captain_id === uid && !data.on) {
+                    pushActivity('CAPTAIN', 'info', `A rider turned off auto-renew on ${data.route && data.route.title ? data.route.title : data.route_id} — their seat ends this month`);
                 }
             }
             if (activeModule === 'OFFICE') renderOfficeModule();
@@ -7040,6 +7059,198 @@
                 }
             }
             if (activeModule === 'OFFICE') officeRenderLists();
+        }
+
+        // ================= OFFICE ROUTES — PHASE C: BILLING, RENEWALS, PAYMENTS & CHAT =================
+        const PAY_METHOD_LBL = { CASH: 'Cash', BANK: 'Bank transfer', EASYPAISA: 'Easypaisa', JAZZCASH: 'JazzCash' };
+
+        function officeShortDate(s) {
+            const d = s ? new Date(s + 'T00:00:00') : null;
+            if (!d || isNaN(d.getTime())) return '—';
+            return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${d.getDate()}`;
+        }
+
+        function officePayChip(s) {
+            const st = s.status === 'EXPIRED' ? 'EXPIRED' : (s.payment_status || 'DUE');
+            const map = { PAID: ['✓ Paid', '#d1fae5', '#047857'], DUE: ['Due', '#fef3c7', '#92400e'], OVERDUE: ['Overdue', '#ffe4e6', '#be123c'], EXPIRED: ['Expired', '#e2e8f0', '#475569'] };
+            const [t, bg, fg] = map[st] || map.DUE;
+            return `<span class="text-[9px] font-black px-1.5 py-0.5 rounded" style="background:${bg};color:${fg} !important;">${t}</span>`;
+        }
+
+        function officeChatThread(routeId, passengerId) { return `office:${routeId}:id:${passengerId}`; }
+
+        function officeChatBtn(r, passengerId, title, small) {
+            const n = chatUnread[officeChatThread(r.id, passengerId)] || 0;
+            return `<button onclick="openOfficeChat('${r.id}','${passengerId}', ${JSON.stringify(title || '').replace(/"/g, '&quot;')})" title="Chat" class="relative ${small ? 'px-2 py-0.5 rounded-md text-[10px]' : 'px-3 py-1.5 rounded-xl text-[11px]'} font-bold cursor-pointer" style="background:#eef2f6;color:#0f172a !important;">
+                <i class="fas fa-comment-dots" style="color:#0f766e !important;"></i>${small ? '' : ' Chat'}
+                ${n ? `<span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center" style="background:#e11d48;color:#fff !important;">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
+        }
+
+        function openOfficeChat(routeId, passengerId, title) {
+            openChat({
+                thread: officeChatThread(routeId, passengerId),
+                title: title || 'Chat',
+                status: 'ACCEPTED',   // office chats stay open while the seat exists
+                role: currentRole === 'CAPTAIN' ? 'CAPTAIN' : 'PASSENGER'
+            });
+            setTimeout(() => { if (activeModule === 'OFFICE') officeRenderLists(); }, 300);   // clear unread badge
+        }
+
+        // ---------- Passenger: billing on each seat ----------
+        function officePassengerBillingHtml(r, s) {
+            const amount = Number(s.amount || r.monthly_price * (s.seats || 1));
+            const expired = s.status === 'EXPIRED';
+            const left = s.days_left;
+            const leftTxt = expired ? 'Seat expired' : left == null ? '' : left <= 0 ? 'Renews today' : `${left} day${left === 1 ? '' : 's'} left`;
+            const due = s.payment_status === 'DUE' || s.payment_status === 'OVERDUE';
+            const showRenew = expired || (!s.auto_renew && left != null && left <= 7);
+            return `<div class="pt-2 border-t border-slate-900 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[11px] font-black text-slate-900">This month ${officePayChip(s)}</p>
+                    <span class="text-[10px] font-mono font-bold" style="color:${left != null && left <= 3 && !expired ? '#be123c' : '#475569'} !important;">${leftTxt}</span>
+                </div>
+                <p class="text-[10px] text-slate-600">${officeShortDate(s.period_start)} – ${officeShortDate(s.period_end)} • ${pkr(amount)}${due && !expired ? ' • <b>pay the Captain directly</b> (cash / bank / Easypaisa / JazzCash)' : ''}</p>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    ${showRenew ? `<button onclick="officeRenew('${s.id}')" class="px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer" style="${OFFICE_BTN}"><i class="fas fa-rotate-right mr-1" style="color:#fff !important;"></i>Renew 30 days</button>` : ''}
+                    ${!expired ? `<label class="flex items-center gap-1.5 text-[10px] font-bold text-slate-600 cursor-pointer">
+                        <input type="checkbox" ${s.auto_renew ? 'checked' : ''} onchange="officeAutoRenew('${s.id}', this.checked)" class="accent-teal-700"> Auto-renew monthly</label>` : ''}
+                    <span class="flex-1"></span>
+                    ${officeChatBtn(r, s.passenger_id, r.captain_name || 'Captain', false)}
+                    <button onclick="openOfficePayments('${s.id}', ${JSON.stringify(r.title).replace(/"/g, '&quot;')})" class="px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer" style="background:#eef2f6;color:#0f172a !important;"><i class="fas fa-receipt mr-1" style="color:#0f766e !important;"></i>Payments</button>
+                </div>
+            </div>`;
+        }
+
+        // ---------- Captain: rider row with payment status, Mark paid, chat ----------
+        function officeCaptainRiderRow(r, s) {
+            const amount = Number(s.amount || r.monthly_price * (s.seats || 1));
+            const paid = s.payment_status === 'PAID';
+            return `<div class="flex items-center justify-between gap-2 py-1">
+                <div class="min-w-0"><p class="text-[11px] font-bold text-slate-900 truncate cursor-pointer" onclick="openProfile({ id: '${s.passenger_id}' })"><i class="fas fa-user-check mr-1 text-emerald-600"></i>${escHtml(s.passenger_name || 'Passenger')} ${officePayChip(s)}</p>
+                    <p class="text-[10px] text-slate-500 truncate">${escHtml(s.stop)} • ${s.seats || 1} seat(s) • ${pkr(amount)} • until ${officeShortDate(s.period_end)}${s.auto_renew ? '' : ' • auto-renew off'}</p></div>
+                <span class="flex gap-1 shrink-0">
+                    ${!paid && s.status === 'ACTIVE' ? `<button onclick="openOfficeMarkPaid('${s.id}', ${amount}, ${JSON.stringify(s.passenger_name || '').replace(/"/g, '&quot;')})" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer" style="background:#d1fae5;color:#047857 !important;">Mark paid</button>` : ''}
+                    ${officeChatBtn(r, s.passenger_id, s.passenger_name || 'Passenger', true)}
+                </span>
+            </div>`;
+        }
+
+        function officeCaptainMoneySummary(r) {
+            const riders = r.subscriptions.filter(s => s.status === 'ACTIVE');
+            const amt = s => Number(s.amount || r.monthly_price * (s.seats || 1));
+            const collected = riders.filter(s => s.payment_status === 'PAID').reduce((t, s) => t + amt(s), 0);
+            const due = riders.filter(s => s.payment_status !== 'PAID').reduce((t, s) => t + amt(s), 0);
+            return `<span class="text-xs font-black text-emerald-600">${pkr(collected)} collected</span>${due ? ` <span class="text-[10px] font-bold" style="color:#b45309 !important;">• ${pkr(due)} due</span>` : ''}`;
+        }
+
+        function openOfficeMarkPaid(subId, amount, name) {
+            let m = document.getElementById('officePayModal');
+            if (!m) {
+                m = document.createElement('div');
+                m.id = 'officePayModal';
+                m.className = 'fixed inset-0 z-[320] items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4';
+                m.onclick = () => { m.style.display = 'none'; };
+                document.body.appendChild(m);
+            }
+            m.innerHTML = `<div class="w-full sm:max-w-sm rounded-t-[28px] sm:rounded-[24px] p-5 space-y-3 shadow-2xl" style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);" onclick="event.stopPropagation()">
+                <h3 class="font-display font-black text-base text-slate-900"><i class="fas fa-money-bill-wave mr-1" style="color:#0f766e !important;"></i>Mark ${escHtml(name || 'rider')} as paid</h3>
+                <div><label class="text-[11px] font-bold text-slate-600 block mb-1">Amount received (PKR)</label>
+                    <input id="offPayAmount" type="number" value="${amount}" class="${officeInput()}"></div>
+                <div><label class="text-[11px] font-bold text-slate-600 block mb-1">Method</label>
+                    <select id="offPayMethod" class="${officeInput()}">${Object.entries(PAY_METHOD_LBL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+                <div><label class="text-[11px] font-bold text-slate-600 block mb-1">Note <span class="font-normal text-slate-400">(optional, e.g. transaction ID)</span></label>
+                    <input id="offPayNote" maxlength="120" class="${officeInput()}"></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="document.getElementById('officePayModal').style.display='none'" class="py-2.5 rounded-[16px] text-xs font-bold cursor-pointer" style="background:#eef2f6;color:#0f172a !important;">Cancel</button>
+                    <button type="button" onclick="officeMarkPaid('${subId}')" class="py-2.5 rounded-[16px] text-xs font-black cursor-pointer" style="${OFFICE_BTN}">Confirm paid</button>
+                </div></div>`;
+            m.style.display = 'flex';
+        }
+
+        async function officeMarkPaid(subId) {
+            try {
+                const res = await fetch(`/api/office/subscriptions/${subId}/pay`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: currentUser.id, amount: parseInt(document.getElementById('offPayAmount').value) || null,
+                        method: document.getElementById('offPayMethod').value, note: document.getElementById('offPayNote').value })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not mark paid');
+                document.getElementById('officePayModal').style.display = 'none';
+                showToast('Payment recorded ✓', 'fa-money-bill-wave');
+                await loadOfficeRoutes();
+            } catch (e) { showToast(e.message, 'fa-exclamation-circle'); }
+        }
+
+        async function officeRenew(subId) {
+            try {
+                const res = await fetch(`/api/office/subscriptions/${subId}/renew`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id }) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not renew');
+                showToast('Seat renewed for 30 days', 'fa-rotate-right');
+                await loadOfficeRoutes();
+            } catch (e) { showToast(e.message, 'fa-exclamation-circle'); }
+        }
+
+        async function officeAutoRenew(subId, on) {
+            try {
+                const res = await fetch(`/api/office/subscriptions/${subId}/autorenew`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id, on }) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Could not update');
+                showToast(on ? 'Auto-renew on — your seat renews every month' : 'Auto-renew off — your seat ends at the end of this month', 'fa-rotate');
+                await loadOfficeRoutes();
+            } catch (e) { showToast(e.message, 'fa-exclamation-circle'); }
+        }
+
+        async function openOfficePayments(subId, title) {
+            let m = document.getElementById('officePayHistModal');
+            if (!m) {
+                m = document.createElement('div');
+                m.id = 'officePayHistModal';
+                m.className = 'fixed inset-0 z-[320] items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4';
+                m.onclick = () => { m.style.display = 'none'; };
+                document.body.appendChild(m);
+            }
+            m.innerHTML = `<div class="w-full sm:max-w-sm max-h-[80vh] flex flex-col rounded-t-[28px] sm:rounded-[24px] p-5 gap-3 shadow-2xl" style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);" onclick="event.stopPropagation()">
+                <h3 class="font-display font-black text-base text-slate-900"><i class="fas fa-receipt mr-1" style="color:#0f766e !important;"></i>Payments • ${escHtml(title || '')}</h3>
+                <div id="officePayHistList" class="flex-1 min-h-0 overflow-y-auto space-y-2"><p class="text-sm text-slate-500 text-center py-6"><i class="fas fa-spinner fa-spin mr-1"></i>Loading…</p></div>
+                <button onclick="document.getElementById('officePayHistModal').style.display='none'" class="py-2.5 rounded-[16px] text-xs font-bold cursor-pointer" style="background:#eef2f6;color:#0f172a !important;">Close</button></div>`;
+            m.style.display = 'flex';
+            try {
+                const res = await fetch(`/api/office/payments/${subId}?user_id=${encodeURIComponent(currentUser.id)}`);
+                const data = await res.json();
+                const list = document.getElementById('officePayHistList');
+                const rows = data.payments || [];
+                list.innerHTML = rows.length ? rows.map(p => `<div class="p-2.5 rounded-xl flex items-center justify-between gap-2" style="background:#eef2f6;">
+                    <div class="min-w-0"><p class="text-[12px] font-bold text-slate-900">${pkr(p.amount)} • ${PAY_METHOD_LBL[p.method] || p.method}</p>
+                        <p class="text-[10px] text-slate-500">${officeShortDate(p.period_start)} – ${officeShortDate(p.period_end)}${p.note ? ' • ' + escHtml(p.note) : ''}</p></div>
+                    <span class="text-[9px] font-black px-1.5 py-0.5 rounded" style="background:#d1fae5;color:#047857 !important;">PAID</span></div>`).join('')
+                    : `<p class="text-sm text-slate-500 text-center py-6">No payments recorded yet.</p>`;
+            } catch (e) {}
+        }
+
+        // ---------- Reminders (once per billing period) ----------
+        function officeBillingReminders() {
+            const uid = currentUser && currentUser.id;
+            if (!uid) return;
+            const once = (key, fn) => { try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) {} fn(); };
+            officeRoutes.forEach(r => r.subscriptions.forEach(s => {
+                if (s.status !== 'ACTIVE' && s.status !== 'EXPIRED') return;
+                if (s.passenger_id === uid) {
+                    if (s.status === 'EXPIRED') once(`offRem:exp:${s.id}:${s.period_end}`, () => {
+                        showToast(`🏢 Your seat on "${r.title}" has expired — renew to keep it`, 'fa-calendar-xmark');
+                        pushActivity('PASSENGER', 'declined', `Office seat on ${r.title} expired — tap Renew in My Commute`);
+                    });
+                    else if (s.days_left != null && s.days_left <= 3 && s.payment_status !== 'PAID') once(`offRem:due:${s.id}:${s.period_end}`, () => {
+                        showToast(`🏢 ${pkr(s.amount || r.monthly_price)} due to ${r.captain_name || 'your Captain'} — ${s.days_left <= 0 ? 'today' : s.days_left + ' day(s) left'}`, 'fa-money-bill-wave');
+                        pushActivity('PASSENGER', 'info', `Office route ${r.title}: ${pkr(s.amount || r.monthly_price)} due — ${s.days_left} day(s) left`);
+                    });
+                } else if (r.captain_id === uid && s.payment_status === 'OVERDUE') {
+                    once(`offRem:od:${s.id}:${s.period_end}`, () => {
+                        pushActivity('CAPTAIN', 'late', `${s.passenger_name || 'Rider'} is overdue on ${r.title} (${pkr(s.amount || r.monthly_price)})`);
+                    });
+                }
+            }));
         }
 
         // Profile shortcuts from the Active screens
