@@ -4971,7 +4971,11 @@
                         <!-- Route + departure (replaces the separate ID row so the card doesn't grow) -->
                         <div class="flex items-center justify-between gap-2 border-b border-slate-900 pb-2">
                             <h4 class="text-sm font-bold text-white truncate">${escHtml(t.origin.name)} ➔ ${escHtml(t.destination.name)}</h4>
-                            <span class="text-[10px] font-mono font-bold text-slate-500 shrink-0">${escHtml(t.departure_time || '')}</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                ${seatBarHtml(seatInfo)}
+                                <span class="text-slate-300">•</span>
+                                <span class="text-[10px] font-mono font-bold text-slate-500">${escHtml(t.departure_time || '')}</span>
+                            </div>
                         </div>
                         <!-- Captain profile card (same style as Active Ride) with price on the right -->
                         <div class="p-2.5 rounded-2xl flex items-center justify-between gap-3"
@@ -4990,7 +4994,6 @@
                                 <div class="text-[9px] font-mono font-bold uppercase tracking-wider" style="color:#64748b !important;">${isPrivateTrip(t) ? 'Full Car' : 'Per Seat'}</div>
                             </div>
                         </div>
-                        <div>${seatBarHtml(seatInfo)}</div>
                     </div>
                     ${actionHtml}
                 </div>
