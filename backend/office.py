@@ -200,8 +200,6 @@ async def subscribe_office_route(route_id: str, req: OfficeSubscribe):
     pas = get_user_by_id(req.passenger_id)
     if not pas:
         raise HTTPException(status_code=404, detail="Passenger not found")
-    if pas["id"] == route["captain_id"]:
-        raise HTTPException(status_code=400, detail="You can't join your own route")
     if any(s["passenger_id"] == pas["id"] for s in route["subscriptions"]):
         raise HTTPException(status_code=400, detail="You already have a request or seat on this route")
     seats = max(1, min(int(req.seats or 1), 4))
@@ -403,8 +401,6 @@ async def offer_office_seat(request_id: str, req: OfficeOffer):
         raise HTTPException(status_code=404, detail="Route not found")
     if route["captain_id"] != req.captain_id:
         raise HTTPException(status_code=403, detail="You can only offer seats on your own routes")
-    if q["passenger_id"] == req.captain_id:
-        raise HTTPException(status_code=400, detail="You can't offer a seat to yourself")
     if route["seats_left"] <= 0:
         raise HTTPException(status_code=400, detail="This route is full")
     if any(s["passenger_id"] == q["passenger_id"] for s in route["subscriptions"]):
@@ -484,8 +480,6 @@ async def bid_office_request(request_id: str, req: OfficeBidCreate):
     route = _get_route(req.route_id)
     if not route or route["status"] != "ACTIVE" or route["captain_id"] != req.captain_id:
         raise HTTPException(status_code=403, detail="Pick one of your own active office routes")
-    if q["passenger_id"] == req.captain_id:
-        raise HTTPException(status_code=400, detail="You can't bid on your own request")
     seats = int(q.get("seats") or 1)
     if route["seats_left"] < seats:
         raise HTTPException(status_code=400, detail=f"Your route has only {route['seats_left']} seat(s) left")

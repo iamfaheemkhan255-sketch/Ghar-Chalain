@@ -6451,7 +6451,7 @@
             if (role === 'CAPTAIN' && tab === 'REQUESTS') {
                 const grid = document.getElementById('officeReqGrid');
                 if (!grid) return;
-                const list = officeRequests.filter(q => q.passenger_id !== uid);
+                const list = officeRequests.slice();   // same as Intercity: an account in Captain mode can bid on any request
                 setCount('officeReqCount', list.length, 'Request');
                 if (!list.length) { grid.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 col-span-full">No passenger commute requests right now.</p>`; return; }
                 grid.innerHTML = list.map(q => {
@@ -6546,7 +6546,7 @@
                 if (!scored.length) { grid.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 col-span-full">No office routes match yet. Post a commute request in "Post Commute & Bids" and Captains will bid.</p>`; return; }
                 grid.innerHTML = scored.map(({ r, score, pickup }) => {
                     const mySub = uid && r.subscriptions.find(s => s.passenger_id === uid);
-                    const own = uid && r.captain_id === uid;
+                    const own = false;   // Passenger mode can book any route, incl. your own (same as Intercity)
                     const maxSeats = Math.max(1, Math.min(r.seats_left, 4));
                     const chosen = Math.min(officeSeatChoice[r.id] || 1, maxSeats);
                     const total = r.monthly_price * chosen;
