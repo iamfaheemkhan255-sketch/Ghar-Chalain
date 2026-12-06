@@ -165,6 +165,8 @@
         /* All 4 Intercity left panels (Post Ride, Post Route, Active Ride, Active Routes) share one desktop height */
         @media (min-width: 1024px) {
             .panel-lock { min-height: 450px !important; }
+            /* Keep Leaflet map layers (z 400-1000) and map overlays inside their box so popups/modals always sit on top */
+            .leaflet-container { isolation: isolate; z-index: 0; }
             /* Active panels: fixed height, inner content scrolls — popups/banners can never stretch them */
             #activeRideLeftCard.panel-lock, #captainActiveLeftCard.panel-lock { height: 450px !important; }
         }
@@ -1713,7 +1715,7 @@
                             </div>
 
                             <!-- Map Container -->
-                            <div class="relative flex-1 min-h-[240px] rounded-2xl overflow-hidden border border-slate-200"
+                            <div class="relative isolate z-0 flex-1 min-h-[240px] rounded-2xl overflow-hidden border border-slate-200"
                                 style="background:#e8edf4;box-shadow:inset 3px 3px 8px #cbd5e1, inset -3px -3px 8px #ffffff;">
                                 <div id="activeRouteMap" class="w-full h-full min-h-[240px]" style="z-index:1;"></div>
                                 <div id="activeMapStatusOverlay"
@@ -2261,7 +2263,7 @@
                                     </button>
                                 </div>
                             </div>
-                            <div class="relative flex-1 min-h-[240px] rounded-2xl overflow-hidden border border-slate-200"
+                            <div class="relative isolate z-0 flex-1 min-h-[240px] rounded-2xl overflow-hidden border border-slate-200"
                                 style="background:#e8edf4;box-shadow:inset 3px 3px 8px #cbd5e1, inset -3px -3px 8px #ffffff;">
                                 <div id="captainActiveRouteMap" class="w-full h-full min-h-[240px]" style="z-index:1;"></div>
                                 <div id="captainMapStatusOverlay"
