@@ -6031,7 +6031,8 @@
             const carPos = getCaptainMapPosition(captainMapRide(item), orig, dest);
             if (carPos.isLive) {
                 const target = item.status === 'TRIP_STARTED' ? dest : orig;
-                const remKm = haversineKm(carPos.lat, carPos.lng, target.lat, target.lng);
+                const roadC = mapLayerRegistry["captainActiveRouteMap"] && mapLayerRegistry["captainActiveRouteMap"].approach;
+                const remKm = (roadC && roadC.km) ? roadC.km : haversineKm(carPos.lat, carPos.lng, target.lat, target.lng);
                 const remTxt = remKm < 1 ? `${Math.round(remKm * 1000)} m` : `${remKm.toFixed(1)} km`;
                 if (distBadge) distBadge.innerText = `● LIVE • ${remTxt}`;
                 if (subEl) subEl.innerText = `● Your live GPS (${carPos.lastUpdated}) • ${remTxt} to ${item.status === 'TRIP_STARTED' ? dest.name : 'pickup'}`;
@@ -6384,14 +6385,18 @@
                 const map = L.map(containerId, { zoomControl: true, attributionControl: false });
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
                 const group = L.layerGroup().addTo(map);
-                st = { map, group, routeLine: null, approachLine: null, carMarker: null, rideKey: null };
+                st = { map, group, routeLine: null, approachLine: null, carMarker: null, rideKey: null, follow: false, approach: null };
                 mapLayerRegistry[containerId] = st;
+                addRecenterControl(containerId, st);
+                // Manually dragging the map stops "follow car" mode
+                map.on('dragstart', () => { if (st.follow) { st.follow = false; updateRecenterButton(st); } });
             }
 
             if (!ride) {
                 st.group.clearLayers();
                 st.routeLine = null;
                 st.approachLine = null;
+                st.approach = null;
                 st.carMarker = null;
                 st.rideKey = null;
                 st.map.setView([31.5, 73.0], 6);
@@ -6410,6 +6415,7 @@
             if (st.rideKey !== rideKey || !st.carMarker) {
                 st.group.clearLayers();
                 st.rideKey = rideKey;
+                st.approach = null;
 
                 const initCoords = osrmRouteCache[cacheKey] || [pLatLng, dLatLng];
                 st.routeLine = L.polyline(initCoords, {
@@ -6496,14 +6502,104 @@
             st.carMarker.setTooltipContent(`${capName}${carPos.isLive ? ' • Live GPS' : ''}`);
 
             if (st.approachLine) {
-                if (carPos.isLive && (ride.status === 'ACCEPTED' || ride.status === 'EN_ROUTE')) {
-                    st.approachLine.setLatLngs([[carPos.lat, carPos.lng], [orig.lat, orig.lng]]);
-                } else if (carPos.isLive && ride.status === 'TRIP_STARTED') {
-                    st.approachLine.setLatLngs([[carPos.lat, carPos.lng], [dest.lat, dest.lng]]);
+                let target = null;
+                if (carPos.isLive && (ride.status === 'ACCEPTED' || ride.status === 'EN_ROUTE')) target = orig;
+                else if (carPos.isLive && ride.status === 'TRIP_STARTED') target = dest;
+                if (target) {
+                    updateRoadApproach(st, carPos, target);
                 } else {
                     st.approachLine.setLatLngs([]);
+                    st.approach = null;
                 }
             }
+
+            // Follow mode: keep the moving car centred
+            if (st.follow) st.map.panTo([carPos.lat, carPos.lng], { animate: true, duration: 0.8 });
+        }
+
+        // ---- Real road route from the car's live GPS to pickup / destination (OSRM), refreshed as it moves ----
+        function updateRoadApproach(st, carPos, target) {
+            const ap = st.approach;
+            const targetKey = `${target.lat.toFixed(4)},${target.lng.toFixed(4)}`;
+            const movedKm = ap && ap.from ? haversineKm(ap.from.lat, ap.from.lng, carPos.lat, carPos.lng) : Infinity;
+            const now = Date.now();
+            // Re-fetch when the target changes, or the car moved >300 m (at most every 10 s)
+            const needFetch = !ap || ap.targetKey !== targetKey || (movedKm > 0.3 && now - ap.fetchedAt > 10000);
+            if (!ap || ap.targetKey !== targetKey) {
+                // Until the road route arrives, show a short dashed hint instead of a long straight line
+                st.approachLine.setLatLngs([[carPos.lat, carPos.lng], [target.lat, target.lng]]);
+                st.approachLine.setStyle({ dashArray: '6, 6', weight: 3, opacity: 0.5 });
+            } else if (ap.coords && ap.coords.length) {
+                // Trim the start of the cached road line to the car's current position
+                st.approachLine.setLatLngs([[carPos.lat, carPos.lng], ...ap.coords.slice(nearestIndex(ap.coords, carPos))]);
+            }
+            if (!needFetch || (ap && ap.pending)) return;
+            st.approach = { targetKey, from: { lat: carPos.lat, lng: carPos.lng }, fetchedAt: now, pending: true, coords: ap && ap.targetKey === targetKey ? ap.coords : null };
+            const url = `https://router.project-osrm.org/route/v1/driving/${carPos.lng},${carPos.lat};${target.lng},${target.lat}?overview=full&geometries=geojson`;
+            fetch(url)
+                .then(r => r.ok ? r.json() : null)
+                .then(json => {
+                    const coords = json && json.routes && json.routes[0] && json.routes[0].geometry && json.routes[0].geometry.coordinates;
+                    if (!st.approach || st.approach.targetKey !== targetKey) return;
+                    st.approach.pending = false;
+                    if (!coords || !coords.length) return;
+                    st.approach.coords = coords.map(p => [p[1], p[0]]);
+                    st.approach.km = json.routes[0].distance ? json.routes[0].distance / 1000 : null;
+                    st.approachLine.setLatLngs(st.approach.coords);
+                    st.approachLine.setStyle({ dashArray: null, weight: 4, opacity: 0.9 });
+                })
+                .catch(() => { if (st.approach) st.approach.pending = false; });
+        }
+
+        function nearestIndex(coords, pos) {
+            let best = 0, bestD = Infinity;
+            for (let i = 0; i < coords.length; i++) {
+                const d = (coords[i][0] - pos.lat) ** 2 + (coords[i][1] - pos.lng) ** 2;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            return best;
+        }
+
+        // ---- Recenter / follow-car button on every route map ----
+        function addRecenterControl(containerId, st) {
+            const Ctl = L.Control.extend({
+                options: { position: 'topright' },
+                onAdd: function () {
+                    const btn = L.DomUtil.create('button', '');
+                    btn.type = 'button';
+                    btn.title = 'Recenter on car';
+                    btn.style.cssText = 'width:34px;height:34px;border-radius:10px;border:none;background:#ffffff;box-shadow:0 2px 8px rgba(15,23,42,0.25);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;';
+                    btn.innerHTML = '<i class="fas fa-location-crosshairs" style="color:#0f766e !important;"></i>';
+                    L.DomEvent.disableClickPropagation(btn);
+                    L.DomEvent.on(btn, 'click', () => toggleFollowCar(st));
+                    st.recenterBtn = btn;
+                    return btn;
+                }
+            });
+            st.map.addControl(new Ctl());
+        }
+
+        function toggleFollowCar(st) {
+            if (!st.carMarker) return;
+            if (st.follow) {
+                // Second tap: back to the full route
+                st.follow = false;
+                const line = st.routeLine;
+                if (line) { try { st.map.fitBounds(line.getBounds(), { padding: [34, 34], maxZoom: 11 }); } catch (e) {} }
+            } else {
+                st.follow = true;
+                st.map.setView(st.carMarker.getLatLng(), Math.max(st.map.getZoom(), 14), { animate: true });
+            }
+            updateRecenterButton(st);
+        }
+
+        function updateRecenterButton(st) {
+            const btn = st.recenterBtn;
+            if (!btn) return;
+            btn.style.background = st.follow ? 'linear-gradient(135deg,#044e42 0%,#0f766e 100%)' : '#ffffff';
+            btn.title = st.follow ? 'Following car — tap to see full route' : 'Recenter on car';
+            const ic = btn.querySelector('i');
+            if (ic) ic.style.setProperty('color', st.follow ? '#ffffff' : '#0f766e', 'important');
         }
 
         function updateLiveCaptainMarkerOnMaps(ride) {
@@ -6527,7 +6623,8 @@
 
             if (carPos.isLive) {
                 const target = (ride.status === 'TRIP_STARTED') ? dest : orig;
-                const remKm = haversineKm(carPos.lat, carPos.lng, target.lat, target.lng);
+                const roadA = mapLayerRegistry["activeRouteMap"] && mapLayerRegistry["activeRouteMap"].approach;
+                const remKm = (roadA && roadA.km) ? roadA.km : haversineKm(carPos.lat, carPos.lng, target.lat, target.lng);
                 const remKmTxt = remKm < 1 ? `${Math.round(remKm * 1000)} m` : `${remKm.toFixed(1)} km`;
                 const targetLbl = (ride.status === 'TRIP_STARTED') ? dest.name : 'pickup';
                 if (subMapEl) subMapEl.innerText = `● Live Captain GPS active (${carPos.lastUpdated})`;
