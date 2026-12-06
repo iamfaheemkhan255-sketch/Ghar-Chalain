@@ -7843,48 +7843,104 @@
                 </div>
             </div>`;
 
-            const line = order.map((idx, k) => {
-                const last = k === order.length - 1;
+            // ----- Horizontal metro line: left → right, times above, riders on their stop, names below -----
+            const n = order.length;
+            const colW = 100 / n;
+            const doneUpTo = car ? car.index + car.frac : (status === 'COMPLETED' ? n - 1 : 0);
+            const progressPct = n > 1 ? Math.max(0, Math.min(1, doneUpTo / (n - 1))) : 0;
+            const hcols = order.map((idx, k) => {
                 const here = riders.filter(x => x.stop === r.stops[idx]);
                 const isOffice = idx === r.stops.length - 1;
                 const allDone = here.length && here.every(x => x.attendance === 'SKIP' || ['ONBOARD', 'DROPPED', 'NO_SHOW'].includes(x.stage));
                 const nodeBg = isOffice ? '#0f766e' : allDone ? '#10b981' : '#f59e0b';
-                const bubbles = here.map(x => {
+                const comingHere = here.filter(x => x.attendance === 'COMING');
+                const shown = here.slice(0, 3);
+                const avatars = shown.map((x, j) => {
                     const skip = x.attendance === 'SKIP';
                     const ring = skip ? '#cbd5e1' : ['ONBOARD', 'DROPPED'].includes(x.stage) ? '#10b981' : x.stage === 'NO_SHOW' ? '#e11d48' : x.stage === 'ARRIVED' ? '#0ea5e9' : '#f59e0b';
-                    return `<div class="flex flex-col items-center gap-0.5 shrink-0" style="width:46px;"><button onclick="openProfile({ id: '${x.passenger_id}' })" title="${escHtml(x.passenger_name || '')} • ${skip ? 'Skipping' : STAGE_LBL[x.stage] || x.stage}" class="relative shrink-0 cursor-pointer" style="${skip ? 'opacity:0.4;filter:grayscale(1);' : ''}">
-                        <img src="${escHtml(x.passenger_avatar || DEFAULT_AVATAR)}" class="w-7 h-7 rounded-full object-cover" style="box-shadow:0 0 0 2.5px ${ring};">
-                        ${['ONBOARD', 'DROPPED'].includes(x.stage) ? '<span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full text-[7px] flex items-center justify-center" style="background:#10b981;color:#fff !important;">✓</span>' : ''}</button><span class="text-[9px] font-bold truncate w-full text-center" style="color:${skip ? '#94a3b8' : '#334155'} !important;">${escHtml(String(x.passenger_name || 'Rider').split(' ')[0])}</span></div>`;
-                }).join('');
-                const waiting = here.filter(x => x.attendance === 'COMING' && (x.stage === 'WAITING' || x.stage === 'ARRIVED'));
-                const actions = (status === 'STARTED' && isToday && waiting.length) ? `<div class="flex flex-wrap gap-1 mt-1">
-                    ${waiting.some(x => x.stage === 'WAITING') ? `<button onclick="officeStopAction('${r.id}','${shift}',${idx},'ARRIVED')" class="px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer" style="background:#e0f2fe;color:#0369a1 !important;">Arrived</button>` : ''}
-                    <button onclick="officeStopAction('${r.id}','${shift}',${idx},'ONBOARD')" class="px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer" style="background:#d1fae5;color:#047857 !important;">All on board</button>
-                    <button onclick="officeStopAction('${r.id}','${shift}',${idx},'NO_SHOW')" class="px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer" style="background:#fff1f2;color:#be123c !important;">No-show</button></div>` : '';
-                const carHere = car && car.index === k;
-                return `<div class="relative flex gap-3 ${last ? '' : 'pb-3'}">
-                    <div class="relative flex flex-col items-center shrink-0" style="width:26px;">
-                        <span class="z-10 ${isOffice ? 'w-6 h-6' : 'w-3.5 h-3.5 mt-1'} rounded-full flex items-center justify-center" style="background:${nodeBg};box-shadow:0 0 0 4px ${isOffice ? 'rgba(15,118,110,0.18)' : allDone ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.22)'};">${isOffice ? '<i class="fas fa-building text-[10px]" style="color:#fff !important;"></i>' : ''}</span>
-                        ${!last ? `<span class="absolute top-5 bottom-0 w-1 rounded-full" style="left:11px;background:linear-gradient(#5eead4,#99f6e4);"></span>` : ''}
-                        ${carHere ? `<span class="absolute z-20 w-7 h-7 rounded-full flex items-center justify-center" style="left:-1px;top:calc(${Math.round(car.frac * 100)}% + 8px);background:linear-gradient(135deg,#044e42,#0f766e);border:2px solid #fff;box-shadow:0 4px 12px rgba(4,78,66,0.45);"><i class="fas fa-car-side text-[10px]" style="color:#fff !important;"></i></span>` : ''}
+                    return `<img src="${escHtml(x.passenger_avatar || DEFAULT_AVATAR)}" title="${escHtml(x.passenger_name || '')} • ${skip ? 'Skipping' : STAGE_LBL[x.stage] || x.stage}" onclick="openProfile({ id: '${x.passenger_id}' })"
+                        class="w-7 h-7 rounded-full object-cover cursor-pointer ${j ? '-ml-2' : ''}" style="box-shadow:0 0 0 2.5px ${ring};${skip ? 'opacity:0.4;filter:grayscale(1);' : ''}">`;
+                }).join('') + (here.length > 3 ? `<span class="-ml-2 w-7 h-7 rounded-full flex items-center justify-center text-[9px] font-black" style="background:#e2e8f0;color:#334155 !important;">+${here.length - 3}</span>` : '');
+                const sub = isOffice ? (shift === 'MORNING' ? 'drop-off' : 'pickup point')
+                    : comingHere.length ? `${comingHere.length} rider${comingHere.length > 1 ? 's' : ''}` : here.length ? 'skipping' : 'no riders';
+                return `<div class="flex flex-col items-center text-center px-1 min-w-0">
+                    <span class="text-[10px] font-mono font-bold h-4" style="color:#64748b !important;">${times[k]}</span>
+                    <div class="h-8 flex items-center justify-center">${avatars}</div>
+                    <div class="h-7 flex items-center justify-center relative z-10">
+                        <span class="${isOffice ? 'w-7 h-7' : 'w-4 h-4'} rounded-full flex items-center justify-center" style="background:${nodeBg};box-shadow:0 0 0 4px ${isOffice ? 'rgba(15,118,110,0.18)' : allDone ? 'rgba(16,185,129,0.22)' : 'rgba(245,158,11,0.24)'};border:2px solid #fff;">${isOffice ? '<i class="fas fa-building text-[11px]" style="color:#fff !important;"></i>' : ''}</span>
                     </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-baseline justify-between gap-2"><p class="text-[13px] font-black text-slate-900 truncate">${escHtml(r.stops[idx])}</p>
-                            <span class="text-[10px] font-mono font-bold shrink-0" style="color:#64748b !important;">${times[k]}</span></div>
-                        ${here.length ? `<div class="flex flex-wrap gap-1.5 mt-1">${bubbles}</div>` : `<p class="text-[10px] text-slate-400">${isOffice ? (shift === 'MORNING' ? 'Drop-off' : 'Pickup point') : 'No riders at this stop'}</p>`}
-                        ${here.filter(x => x.attendance === 'COMING' && (x.stage === 'WAITING' || x.stage === 'ARRIVED') && officeRiderLive(x.passenger_id)).map(x => `<p class="text-[10px] font-bold" style="color:#0369a1 !important;"><i class="fas fa-satellite-dish mr-1"></i>${escHtml(String(x.passenger_name || 'Rider').split(' ')[0])} • ${officeDistTxt(officeRiderDistance(r, x))}</p>`).join('')}
-                        ${actions}
-                    </div>
+                    <p class="text-[11px] font-black text-slate-900 leading-tight mt-1 w-full" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escHtml(r.stops[idx])}</p>
+                    <p class="text-[9px] font-bold mt-0.5" style="color:${comingHere.length && !isOffice ? '#b45309' : '#94a3b8'} !important;">${sub}</p>
                 </div>`;
             }).join('');
+            // Line sits at the dot row: 16px time + 32px avatars + 14px (half of 28px dot row) = 62px from top
+            const hline = `<div class="overflow-x-auto no-scrollbar shrink-0 pt-1">
+                <div class="relative" style="min-width:${Math.max(n * 112, 240)}px;">
+                    <div class="absolute h-1.5 rounded-full" style="top:59px;left:${colW / 2}%;right:${colW / 2}%;background:#ccfbf1;"></div>
+                    <div class="absolute h-1.5 rounded-full transition-all duration-700" style="top:59px;left:${colW / 2}%;width:calc(${(100 - colW) * progressPct}%);background:linear-gradient(90deg,#10b981,#0f766e);"></div>
+                    ${car ? `<span class="absolute z-20 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-1000" style="top:46px;left:calc(${colW / 2 + (100 - colW) * progressPct}% - 16px);background:linear-gradient(135deg,#044e42,#0f766e);border:2.5px solid #fff;box-shadow:0 4px 12px rgba(4,78,66,0.45);"><i class="fas fa-car-side text-[11px]" style="color:#fff !important;"></i></span>` : ''}
+                    <div class="relative grid" style="grid-template-columns:repeat(${n}, minmax(0, 1fr));">${hcols}</div>
+                </div>
+            </div>`;
+
+            // ----- "Up next" full profile + who comes after -----
+            const comingAll = riders.filter(x => x.attendance === 'COMING');
+            const pendingAll = comingAll.filter(x => x.stage === 'WAITING' || x.stage === 'ARRIVED');
+            let upnext;
+            if (!pendingAll.length || status === 'COMPLETED') {
+                upnext = officeUpNextHtml(r, d, order, shift, status);   // empty / all picked up / done states
+            } else {
+                const x = pendingAll[0];
+                const k = comingAll.indexOf(x) + 1;
+                const tx = times[order.indexOf(r.stops.indexOf(x.stop))] || '';
+                const km = officeRiderDistance(r, x), liveLoc = officeRiderLive(x.passenger_id);
+                const phone = formatPhoneForDial(x.passenger_phone);
+                const ib = (inner, attr, title) => `<${attr.href ? 'a' : 'button'} ${attr.href ? `href="${attr.href}"` : `type="button" onclick="${attr.onclick}"`} title="${title}" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition active:scale-90" style="background:#fff;border:1px solid #e2e8f0;box-shadow:0 2px 6px rgba(15,23,42,0.08);">${inner}</${attr.href ? 'a' : 'button'}>`;
+                const stageBtns = (status === 'STARTED' && isToday) ? `<div class="flex gap-1.5 mt-2">
+                    ${x.stage === 'WAITING' ? `<button onclick="officeTripAction('${r.id}','${shift}','ARRIVED','${x.sub_id}')" class="flex-1 py-1.5 rounded-xl text-[11px] font-black cursor-pointer" style="background:#e0f2fe;color:#0369a1 !important;"><i class="fas fa-map-pin mr-1"></i>Arrived</button>` : ''}
+                    <button onclick="officeTripAction('${r.id}','${shift}','ONBOARD','${x.sub_id}')" class="flex-1 py-1.5 rounded-xl text-[11px] font-black cursor-pointer" style="background:#d1fae5;color:#047857 !important;"><i class="fas fa-user-check mr-1"></i>On board</button>
+                    <button onclick="officeTripAction('${r.id}','${shift}','NO_SHOW','${x.sub_id}')" class="px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer" style="background:#fff1f2;color:#be123c !important;">No-show</button>
+                </div>` : '';
+                const after = riders.filter(y => y !== x && (y.attendance === 'SKIP' || y.stage === 'WAITING' || y.stage === 'ARRIVED'));
+                const thenRow = after.length ? `<div class="flex items-center gap-2 overflow-x-auto no-scrollbar mt-2 pt-2 border-t" style="border-color:#ccfbf1;">
+                    <span class="text-[10px] font-black uppercase shrink-0" style="color:#0f766e !important;">Then:</span>
+                    ${after.map(y => {
+                        const skip = y.attendance === 'SKIP';
+                        const ty = times[order.indexOf(r.stops.indexOf(y.stop))] || '';
+                        return `<span class="flex items-center gap-1.5 shrink-0 pl-0.5 pr-2 py-0.5 rounded-full" style="background:#fff;${skip ? 'opacity:0.55;' : ''}">
+                            <img src="${escHtml(y.passenger_avatar || DEFAULT_AVATAR)}" class="w-5 h-5 rounded-full object-cover">
+                            <span class="text-[10px] font-bold" style="color:#0f172a !important;">${escHtml(String(y.passenger_name || 'Rider').split(' ')[0])}</span>
+                            <span class="text-[9px]" style="color:#64748b !important;">• ${skip ? 'skipping' : escHtml(y.stop) + ' ' + ty}</span></span>`;
+                    }).join('')}
+                </div>` : '';
+                upnext = `<div class="p-3 rounded-2xl shrink-0" style="background:linear-gradient(135deg,#f0fdfa 0%,#ecfeff 100%);border:1px solid #99f6e4;">
+                    <p class="text-[10px] font-mono font-black uppercase tracking-widest mb-2" style="color:#0f766e !important;">Up next • Pickup ${k} of ${comingAll.length}${x.stage === 'ARRIVED' ? ' • Arrived at stop' : ''}</p>
+                    <div class="flex items-center gap-3">
+                        <img src="${escHtml(x.passenger_avatar || DEFAULT_AVATAR)}" onclick="openProfile({ id: '${x.passenger_id}' })" class="w-12 h-12 rounded-2xl object-cover shrink-0 cursor-pointer" style="box-shadow:0 0 0 3px ${x.stage === 'ARRIVED' ? '#0ea5e9' : '#f59e0b'};">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-black text-slate-900 truncate cursor-pointer" onclick="openProfile({ id: '${x.passenger_id}' })">${escHtml(x.passenger_name || 'Passenger')}</p>
+                            <p class="text-[11px] truncate" style="color:#475569 !important;"><i class="fas fa-location-dot mr-1" style="color:#e11d48 !important;"></i>${escHtml(x.stop)} • ${tx} • ${x.seats} seat${x.seats > 1 ? 's' : ''}</p>
+                            <p class="text-[10px] font-bold truncate" style="color:${liveLoc ? (km != null && km < 0.08 ? '#047857' : '#0369a1') : '#94a3b8'} !important;"><i class="fas fa-satellite-dish mr-1"></i>${liveLoc ? officeDistTxt(km) + ' (live)' : 'Live location from 30 min before pickup'}</p>
+                        </div>
+                        <div class="text-right shrink-0 hidden sm:block"><p class="text-[8px] font-bold uppercase text-slate-400 leading-none">Pass code</p><p class="font-mono text-base font-black tracking-widest text-slate-900">${officePassCode(x.sub_id)}</p></div>
+                        <div class="flex gap-1.5 shrink-0">
+                            ${ib('<i class="fas fa-phone-alt text-[12px]" style="color:#0f766e !important;"></i>', { href: `tel:${phone}` }, 'Call')}
+                            ${ib('<i class="fas fa-comment-dots text-[13px]" style="color:#0f766e !important;"></i>', { onclick: `openOfficeChat('${r.id}','${x.passenger_id}', ${JSON.stringify(x.passenger_name || '').replace(/"/g, '&quot;')})` }, 'Chat')}
+                            ${ib('<i class="fas fa-diamond-turn-right text-[13px]" style="color:#2563eb !important;"></i>', { onclick: `officeNavigateTo(${JSON.stringify(x.stop).replace(/"/g, '&quot;')}, '${r.id}', '${x.passenger_id}')` }, 'Navigate')}
+                        </div>
+                    </div>
+                    ${stageBtns}
+                    ${thenRow}
+                </div>`;
+            }
 
             const footer = status === 'NOT_STARTED' && isToday ? officeSlider(r.id, shift, 'START', `Slide to start ${shift === 'MORNING' ? 'morning' : 'evening'} trip`)
                 : status === 'STARTED' ? officeSlider(r.id, shift, 'COMPLETE', 'Slide to complete trip')
                 : status === 'COMPLETED' ? `<div class="h-12 rounded-2xl flex items-center justify-center text-sm font-black" style="background:#d1fae5;color:#047857 !important;">✓ Trip completed</div>`
                 : `<div class="h-12 rounded-2xl flex items-center justify-center text-xs font-bold" style="background:#eef2f6;color:#64748b !important;"><i class="fas fa-lock mr-1.5"></i>Starts ${officeDayLabel(day)} at ${fmt12(baseTime)}</div>`;
 
-            left.innerHTML = `${chips}${header}${officeUpNextHtml(r, d, order, shift, status)}
-                <div class="flex-1 min-h-0 overflow-y-auto pr-1 pt-1">${line}</div>
+            left.innerHTML = `${chips}${header}${hline}
+                <div class="flex-1 min-h-0 overflow-y-auto pr-1">${upnext}</div>
                 <div class="flex items-center gap-2 shrink-0 pt-1">
                     <div class="flex-1">${footer}</div>
                     <button onclick="officeNavigateNext('${r.id}','${shift}')" title="Navigate" class="h-12 w-12 rounded-2xl flex items-center justify-center cursor-pointer shrink-0" style="background:#eef2f6;"><i class="fas fa-diamond-turn-right" style="color:#2563eb !important;"></i></button>
