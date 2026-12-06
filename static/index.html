@@ -4891,7 +4891,7 @@
             if (!trip) return;
             const total = (trip.seat_price || 0) * n;
             const lbl = document.getElementById(`acceptLbl-${tripId}`);
-            if (lbl) lbl.innerText = `Accept • ${total}`;
+            if (lbl) lbl.innerText = `Accept • PKR ${total}`;
             // Suggest a counter-bid for the new seat count unless the passenger typed one
             if (counterDraft[tripId] == null) {
                 const inp = document.getElementById(`passengerBidInput-${tripId}`);
@@ -4930,19 +4930,19 @@
                 if (!myBooking && !myTripBid) {
                     const seatPicker = privTrip
                         ? `<select id="seatCountInput-${t.id}" class="hidden"><option value="4" selected>4</option></select>
-                           <span class="text-[10px] font-mono font-bold px-2 py-1 rounded-lg" style="background:#ffffff;color:#0f172a !important;">Full Car</span>`
+                           <span class="text-[11px] font-mono font-bold px-2.5 py-2 rounded-xl" style="background:#ffffff;color:#0f172a !important;">Full Car</span>`
                         : `<select id="seatCountInput-${t.id}" onchange="onBookSeatChoice('${t.id}', this.value)"
-                                class="rounded-lg py-1 px-2 text-[10px] font-bold focus:outline-none cursor-pointer" title="How many seats">
+                                class="rounded-xl py-2 px-2.5 text-[11px] font-bold focus:outline-none cursor-pointer" title="How many seats">
                                 ${Array.from({ length: maxBookSeats }, (_, i) => `<option value="${i + 1}" ${i + 1 === chosenSeats ? 'selected' : ''}>${i + 1} Seat${i > 0 ? 's' : ''}</option>`).join('')}
                            </select>`;
                     acceptHtml = `
-                    <div class="flex items-center justify-end gap-1.5 mt-1">
+                    <div class="flex items-center justify-end gap-2">
                         ${seatPicker}
                         <button onclick="submitPassengerDirectBooking('${t.id}', ${t.seat_price})"
-                            class="py-1 px-2.5 rounded-lg text-[10px] font-extrabold transition active:scale-95 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                            class="py-2.5 px-4 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-md"
                             style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
                             <i class="fas fa-check" style="color:#ffffff !important;"></i>
-                            <span id="acceptLbl-${t.id}" style="color:#ffffff !important;">Accept • ${bookTotal}</span>
+                            <span id="acceptLbl-${t.id}" style="color:#ffffff !important;">Accept • PKR ${bookTotal}</span>
                         </button>
                     </div>`;
                 }
@@ -5033,16 +5033,11 @@
                                 <div class="min-w-0">
                                     <h5 class="font-display font-bold text-xs sm:text-sm truncate" style="color:#0f172a !important;">${escHtml(t.captain_name)}</h5>
                                     <p class="text-[10px] truncate" style="color:#475569 !important;">★ ${(t.rating || 5.0).toFixed(1)} • Verified Captain</p>
-                                    <p class="text-[10px] font-semibold truncate" style="color:#0f172a !important;">${escHtml(t.vehicle || 'Registered Vehicle')}</p>
+                                    <p class="text-[10px] font-semibold truncate" style="color:#0f172a !important;">${escHtml(t.vehicle || 'Registered Vehicle')}${acceptHtml ? ` • <span class="font-black" style="color:#0f766e !important;">PKR ${t.seat_price}</span><span class="font-mono" style="color:#64748b !important;"> / ${isPrivateTrip(t) ? 'full car' : 'seat'}</span>` : ''}</p>
                                 </div>
                             </div>
                             <div class="text-right shrink-0">
-                                ${acceptHtml ? `
-                                <div class="flex items-baseline justify-end gap-1">
-                                    <span class="font-display text-base font-black" style="color:#0f172a !important;">PKR ${t.seat_price}</span>
-                                    <span class="text-[9px] font-mono font-bold uppercase tracking-wider" style="color:#64748b !important;">/ ${isPrivateTrip(t) ? 'Full Car' : 'Seat'}</span>
-                                </div>
-                                ${acceptHtml}` : `
+                                ${acceptHtml ? acceptHtml : `
                                 <div class="font-display text-base font-black" style="color:#0f172a !important;">PKR ${t.seat_price}</div>
                                 <div class="text-[9px] font-mono font-bold uppercase tracking-wider" style="color:#64748b !important;">${isPrivateTrip(t) ? 'Full Car' : 'Per Seat'}</div>`}
                             </div>
