@@ -356,6 +356,10 @@ class MarketplaceStore:
         booking = next((b for b in trip.get("bookings", []) if b["id"] == booking_id), None)
         if not booking:
             return None
+        if booking.get("status") != "PENDING":
+            return {"error": f"Booking is already {booking.get('status')}"}
+        if booking.get("seats", 1) > trip.get("available_seats", 0):
+            return {"error": f"Not enough seats left on this route ({trip.get('available_seats', 0)} available)"}
         booking["status"] = "ACCEPTED"
         update_trip_booking_status(booking_id, "ACCEPTED")
         # Decrement available seats
@@ -373,6 +377,18 @@ class MarketplaceStore:
             return None
         booking["status"] = "DECLINED"
         update_trip_booking_status(booking_id, "DECLINED")
+        return {"booking": booking, "trip": trip}
+
+    def update_trip_booking_stage(self, trip_id: str, booking_id: str, status: str) -> Optional[dict]:
+        if trip_id not in self.captain_trips:
+            return None
+        trip = self.captain_trips[trip_id]
+        booking = next((b for b in trip.get("bookings", []) if b["id"] == booking_id), None)
+        if not booking:
+            return None
+        booking["status"] = status
+        update_trip_booking_status(booking_id, status)
+        save_captain_trip(trip)
         return {"booking": booking, "trip": trip}
 
     def update_captain_location(self, captain_id: str, captain_name: str, lat: float, lng: float, vehicle: str, ride_id: Optional[str] = None):

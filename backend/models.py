@@ -154,7 +154,7 @@ class CreateCaptainTripRequest(BaseModel):
     car_image: Optional[str] = None
     rating: Optional[float] = 4.9
     departure_time: str = "Today @ 5:00 PM"
-    available_seats: int = 3
+    available_seats: int = 4
     seat_price: int = 1000
     notes: Optional[str] = None
 

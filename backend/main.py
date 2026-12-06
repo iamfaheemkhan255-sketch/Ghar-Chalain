@@ -422,7 +422,9 @@ async def accept_trip_booking(trip_id: str, booking_id: str):
     res = store.accept_trip_booking(trip_id, booking_id)
     if not res:
         raise HTTPException(status_code=404, detail="Booking or route not found")
-    
+    if res.get("error"):
+        raise HTTPException(status_code=400, detail=res["error"])
+
     log_audit_event("TRIP_BOOKING_ACCEPTED", None, trip_id, f"Booking {booking_id} accepted")
     
     await manager.broadcast({
@@ -442,6 +444,24 @@ async def decline_trip_booking(trip_id: str, booking_id: str):
     await manager.broadcast({
         "type": "TRIP_BOOKING_DECLINED",
         "trip_id": trip_id,
+        "trip": res["trip"],
+        "booking": res["booking"]
+    })
+    return {"status": "success", "booking": res["booking"], "trip": res["trip"]}
+
+@app.post("/api/captain-trips/{trip_id}/bookings/{booking_id}/status")
+async def update_trip_booking_stage_http(trip_id: str, booking_id: str, req: UpdateRideStatusRequest):
+    allowed = {"ACCEPTED", "EN_ROUTE", "ARRIVED_PICKUP", "TRIP_STARTED", "COMPLETED"}
+    if req.status not in allowed:
+        raise HTTPException(status_code=400, detail=f"Invalid booking status: {req.status}")
+    res = store.update_trip_booking_stage(trip_id, booking_id, req.status)
+    if not res:
+        raise HTTPException(status_code=404, detail="Booking or route not found")
+    await manager.broadcast({
+        "type": "TRIP_BOOKING_STATUS_UPDATED",
+        "trip_id": trip_id,
+        "booking_id": booking_id,
+        "status": req.status,
         "trip": res["trip"],
         "booking": res["booking"]
     })
@@ -628,7 +648,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     vehicle=data.get("vehicle", "Vehicle"),
                     car_image=data.get("car_image"),
                     departure_time=data.get("departure_time", "Scheduled"),
-                    available_seats=int(data.get("available_seats", 3)),
+                    available_seats=int(data.get("available_seats", 4)),
                     seat_price=int(data["seat_price"]),
                     notes=data.get("notes", "")
                 )
