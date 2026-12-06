@@ -170,6 +170,8 @@
             /* Active panels: fixed height, inner content scrolls — popups/banners can never stretch them */
             #activeRideLeftCard.panel-lock, #captainActiveLeftCard.panel-lock { height: 450px !important; }
         }
+        /* Place suggestions: hover / keyboard highlight without re-rendering (re-rendering broke clicks) */
+        .place-ac-row:hover, .place-ac-row.is-active { background: #f0fdfa; }
         /* Office "slide to start" control: transparent range with a white round knob */
         .office-slide { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; }
         .office-slide::-webkit-slider-runnable-track { height: 100%; background: transparent; }
@@ -7723,9 +7725,9 @@
                 box.innerHTML = `<div class="px-3 py-2.5 text-[12px] text-slate-500">No places found. Try a nearby landmark or road.</div>`;
                 return;
             }
-            box.innerHTML = placeAcItems.map((x, i) => `<button type="button" onclick="placeAcPick(${i})"
-                class="w-full flex items-start gap-2.5 px-3 py-2 text-left cursor-pointer" style="${i === placeAcIndex ? 'background:#f0fdfa;' : ''}"
-                onmouseenter="placeAcIndex=${i}; placeAcRender();">
+            box.innerHTML = placeAcItems.map((x, i) => `<button type="button" data-ac-i="${i}" onclick="placeAcPick(${i})"
+                class="place-ac-row w-full flex items-start gap-2.5 px-3 py-2 text-left cursor-pointer ${i === placeAcIndex ? "is-active" : ""}"
+                >
                 <i class="fas ${placeAcIcon(x.type)} text-[12px] mt-0.5 shrink-0" style="color:#0f766e !important;"></i>
                 <span class="min-w-0"><span class="block text-[13px] font-bold truncate" style="color:#0f172a !important;">${escHtml(x.label)}</span>
                     <span class="block text-[10px] truncate" style="color:#64748b !important;">${escHtml(x.sub)}</span></span>
