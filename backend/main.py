@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from backend.models import (
     CreateRideRequest, CreateCaptainTripRequest, SignupRequest, LoginRequest, LoginCheckRequest,
     CreateBidRequest, AcceptBidRequest, UpdateRideStatusRequest, SendOtpRequest, VerifyOtpRequest,
-    AdminLoginRequest, SwitchRoleRequest, CreateTripBookingRequest, ExtraSeatsRequest
+    AdminLoginRequest, SwitchRoleRequest, CreateTripBookingRequest, ExtraSeatsRequest, CancelSeatsRequest
 )
 from backend.database import (
     hash_password, verify_password, create_user_in_db, update_user_in_db,
@@ -425,6 +425,21 @@ async def book_captain_trip_seat(trip_id: str, req: CreateTripBookingRequest):
         "booking": booking
     })
     return {"status": "success", "booking": booking, "trip": store.captain_trips.get(trip_id)}
+
+@app.post("/api/captain-trips/{trip_id}/bookings/{booking_id}/cancel")
+async def cancel_trip_booking_seats_http(trip_id: str, booking_id: str, req: CancelSeatsRequest):
+    res = store.cancel_trip_booking_seats(trip_id, booking_id, req.seats, req.late)
+    if not res:
+        raise HTTPException(status_code=404, detail="Booking or route not found")
+    if res.get("error"):
+        raise HTTPException(status_code=400, detail=res["error"])
+    log_audit_event("TRIP_BOOKING_CANCELLED", res["booking"].get("passenger_id"), trip_id,
+                    f"{res['cancelled_seats']} seat(s) cancelled on {booking_id}{' (late)' if res['late'] else ''}")
+    await manager.broadcast({"type": "TRIP_BOOKING_UPDATED", "event": "SEATS_CANCELLED",
+                             "trip_id": trip_id, "booking_id": booking_id, "trip": res["trip"], "booking": res["booking"],
+                             "cancelled_seats": res["cancelled_seats"], "late": res["late"]})
+    return {"status": "success", "booking": res["booking"], "trip": res["trip"],
+            "cancelled_seats": res["cancelled_seats"], "late": res["late"]}
 
 @app.post("/api/captain-trips/{trip_id}/bookings/{booking_id}/extra-seats")
 async def request_extra_seats_http(trip_id: str, booking_id: str, req: ExtraSeatsRequest):

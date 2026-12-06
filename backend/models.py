@@ -215,3 +215,7 @@ class Ride(BaseModel):
 class ExtraSeatsRequest(BaseModel):
     seats: int = 1
     amount: int = 0
+
+class CancelSeatsRequest(BaseModel):
+    seats: Optional[int] = None   # None / 0 = cancel the whole booking
+    late: bool = False

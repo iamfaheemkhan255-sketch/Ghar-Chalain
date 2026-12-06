@@ -435,6 +435,38 @@ class MarketplaceStore:
         booking.pop("extra_amount_pending", None)
         return {"booking": booking, "trip": trip}
 
+    def cancel_trip_booking_seats(self, trip_id: str, booking_id: str, seats: Optional[int], late: bool) -> Optional[dict]:
+        """Passenger cancels some or all seats. Allowed until the Captain arrives at pickup."""
+        trip, booking = self._get_trip_booking(trip_id, booking_id)
+        if not booking:
+            return None
+        if booking.get("status") not in ("ACCEPTED", "EN_ROUTE"):
+            return {"error": "Seats can't be cancelled after the Captain has arrived or the trip has started"}
+        booked = int(booking.get("seats", 1))
+        n = booked if not seats or seats >= booked else max(1, int(seats))
+        is_late = bool(late) or booking.get("status") == "EN_ROUTE"
+        if n >= booked:
+            booking["status"] = "CANCELLED"
+        else:
+            # Partial cancel: keep the booking, reduce seats and fare proportionally
+            per_seat = int(booking.get("amount", 0)) / booked if booked else 0
+            booking["seats"] = booked - n
+            booking["amount"] = int(round(int(booking.get("amount", 0)) - per_seat * n))
+        booking.pop("extra_seats_pending", None)
+        booking.pop("extra_amount_pending", None)
+        trip["available_seats"] = int(trip.get("available_seats", 0)) + n
+        trip.setdefault("cancellations", []).append({
+            "booking_id": booking_id,
+            "passenger_name": booking.get("passenger_name"),
+            "seats": n,
+            "late": is_late,
+            "time": time.strftime("%H:%M")
+        })
+        update_captain_trip_seats(trip_id, trip["available_seats"])
+        save_trip_booking(booking)
+        save_captain_trip(trip)
+        return {"booking": booking, "trip": trip, "cancelled_seats": n, "late": is_late}
+
     def update_captain_location(self, captain_id: str, captain_name: str, lat: float, lng: float, vehicle: str, ride_id: Optional[str] = None):
         loc = {
             "captain_id": captain_id,

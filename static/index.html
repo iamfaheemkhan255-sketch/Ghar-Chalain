@@ -1657,6 +1657,21 @@
                                     <span>WhatsApp</span>
                                 </a>
                             </div>
+                            <!-- Seat cancellation (route bookings) -->
+                            <div id="activeSeatCancelPanel" class="hidden p-2.5 rounded-2xl space-y-2" style="background:#fff1f2;border:1px solid #fecdd3;">
+                                <p id="activeSeatCancelMsg" class="text-[11px] font-bold" style="color:#be123c !important;">Cancel your seats?</p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button id="activeCancelOneSeatBtn" type="button" onclick="confirmSeatCancel(1)"
+                                        class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer"
+                                        style="background:#ffffff;border:1px solid #fecdd3;color:#be123c !important;">Cancel 1 seat</button>
+                                    <button id="activeCancelAllSeatsBtn" type="button" onclick="confirmSeatCancel(0)"
+                                        class="px-3 py-1.5 rounded-xl text-[11px] font-black transition active:scale-95 cursor-pointer"
+                                        style="background:#e11d48;color:#ffffff !important;">Cancel all seats</button>
+                                    <button type="button" onclick="closeSeatCancelPanel()"
+                                        class="px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-600 transition active:scale-95 cursor-pointer hover:underline">Keep my seats</button>
+                                </div>
+                            </div>
+                            <p id="activeCancelPolicyNote" class="hidden text-center text-[10px] font-mono font-semibold text-slate-500"></p>
                             <div class="flex items-center justify-center gap-4 text-[10px] font-semibold">
                                 <button type="button" onclick="triggerActiveRideSOS()"
                                     class="text-rose-600 hover:underline flex items-center gap-1 cursor-pointer">
@@ -3752,6 +3767,9 @@
                     showToast(`Extra seat confirmed! You now have ${b.seats} seats.`, 'fa-check-circle');
                 } else if (data.event === 'EXTRA_SEATS_DECLINED' && isMyBooking && currentRole === 'PASSENGER') {
                     showToast('Captain declined the extra seat request.', 'fa-times-circle');
+                } else if (data.event === 'SEATS_CANCELLED' && currentRole === 'CAPTAIN' && isMyCaptainTrip(data.trip)) {
+                    playChimeNewBid();
+                    showToast(`${b.passenger_name || 'Passenger'} cancelled ${data.cancelled_seats} seat(s)${data.late ? ' • LATE cancellation' : ''}. Seat is open again.`, 'fa-user-minus');
                 }
                 renderAll();
             }
@@ -4349,8 +4367,124 @@
         }
 
         function cancelActiveRideFromModal() {
+            // Route seat bookings use the seat-cancel panel (cancel 1 seat / all seats)
+            if (lastTrackedRideObj && lastTrackedRideObj._isBooking) {
+                openSeatCancelPanel();
+                return;
+            }
             if (activeRideId) {
                 cancelRide(activeRideId);
+            }
+        }
+
+        // ---- Passenger seat cancellation (free until 1 hour before departure, allowed until Captain arrives) ----
+        const FREE_CANCEL_MINUTES = 60;
+
+        // Parses "Today @ 2:00 PM", "Tomorrow @ 5:00 PM", "Dec 9 @ 5:00 PM"
+        function parseDepartureTime(str) {
+            const m = String(str || '').match(/^\s*(.*?)\s*@\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+            if (!m) return null;
+            const now = new Date();
+            const d = new Date(now);
+            const dayPart = m[1].trim().toLowerCase();
+            if (dayPart === 'tomorrow' || dayPart === 'tmrw') {
+                d.setDate(now.getDate() + 1);
+            } else if (dayPart && dayPart !== 'today') {
+                const md = dayPart.match(/^([a-z]{3})\w*\s+(\d{1,2})$/i);
+                if (!md) return null;
+                const monIdx = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(md[1].toLowerCase());
+                if (monIdx < 0) return null;
+                d.setMonth(monIdx, parseInt(md[2], 10));
+                if (d.getTime() < now.getTime() - 180 * 24 * 3600 * 1000) d.setFullYear(d.getFullYear() + 1);
+            }
+            let h = parseInt(m[2], 10) % 12;
+            if (m[4].toUpperCase() === 'PM') h += 12;
+            d.setHours(h, parseInt(m[3], 10), 0, 0);
+            return d;
+        }
+
+        function formatClock(d) {
+            let h = d.getHours();
+            const ap = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            const today = new Date();
+            const sameDay = d.toDateString() === today.toDateString();
+            const prefix = sameDay ? '' : `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${d.getDate()}, `;
+            return `${prefix}${h}:${String(d.getMinutes()).padStart(2, '0')} ${ap}`;
+        }
+
+        function getSeatCancelInfo(ride) {
+            if (!ride || !ride._isBooking) return null;
+            const allowed = ['ACCEPTED', 'EN_ROUTE'].includes(ride.status);
+            const dep = parseDepartureTime(ride.departure_time);
+            const cutoff = dep ? new Date(dep.getTime() - FREE_CANCEL_MINUTES * 60 * 1000) : null;
+            const late = ride.status === 'EN_ROUTE' || (cutoff ? Date.now() > cutoff.getTime() : false);
+            return { allowed, late, cutoff };
+        }
+
+        function openSeatCancelPanel() {
+            const ride = lastTrackedRideObj;
+            const info = getSeatCancelInfo(ride);
+            const panel = document.getElementById('activeSeatCancelPanel');
+            if (!panel || !info) return;
+            if (!info.allowed) {
+                showToast("Seats can't be cancelled after the Captain has arrived.", 'fa-info-circle');
+                return;
+            }
+            const seats = ride.passenger_seats || 1;
+            const msg = document.getElementById('activeSeatCancelMsg');
+            if (msg) {
+                msg.innerText = info.late
+                    ? `⚠️ Late cancellation — your Captain ${ride.status === 'EN_ROUTE' ? 'is already on the way' : 'departs within 1 hour'} and will be notified.`
+                    : `Free cancellation${info.cutoff ? ' until ' + formatClock(info.cutoff) : ''}. Cancel your ${seats > 1 ? seats + ' seats' : 'seat'}?`;
+            }
+            const oneBtn = document.getElementById('activeCancelOneSeatBtn');
+            if (oneBtn) oneBtn.classList.toggle('hidden', seats < 2);
+            const allBtn = document.getElementById('activeCancelAllSeatsBtn');
+            if (allBtn) allBtn.innerText = seats > 1 ? `Cancel all ${seats} seats` : 'Cancel my seat';
+            panel.classList.remove('hidden');
+        }
+
+        function closeSeatCancelPanel() {
+            const panel = document.getElementById('activeSeatCancelPanel');
+            if (panel) panel.classList.add('hidden');
+        }
+
+        async function postSeatCancel(tripId, bookingId, seats, late) {
+            const resp = await fetch(`/api/captain-trips/${tripId}/bookings/${bookingId}/cancel`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ seats: seats || null, late: !!late })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.detail || 'Could not cancel seats');
+            if (data.trip) captainTripsState[tripId] = data.trip;
+            return data;
+        }
+
+        // count = 1 → cancel one seat; count = 0 → cancel all seats
+        async function confirmSeatCancel(count) {
+            const ride = lastTrackedRideObj;
+            const info = getSeatCancelInfo(ride);
+            if (!ride || !info || !info.allowed) { closeSeatCancelPanel(); return; }
+            const trip = captainTripsState[ride._tripId];
+            const ids = ride._bookingIds || [ride.id];
+            const bookings = ids.map(id => trip && (trip.bookings || []).find(b => b.id === id)).filter(Boolean);
+            try {
+                if (count === 1) {
+                    // Take the seat from the largest booking (reduces it), or cancel a 1-seat booking
+                    const target = bookings.slice().sort((a, b) => (b.seats || 1) - (a.seats || 1))[0];
+                    if (!target) throw new Error('Booking not found');
+                    await postSeatCancel(ride._tripId, target.id, 1, info.late);
+                    showToast('1 seat cancelled. The Captain has been notified.', 'fa-check-circle');
+                } else {
+                    for (const b of bookings) await postSeatCancel(ride._tripId, b.id, null, info.late);
+                    showToast('Your booking has been cancelled. The Captain has been notified.', 'fa-check-circle');
+                }
+                closeSeatCancelPanel();
+                renderAll();
+            } catch (e) {
+                showToast(e.message || String(e), 'fa-exclamation-circle');
             }
         }
 
@@ -4995,6 +5129,13 @@
                     </div>
                     ${bidsHtml}
                     ${acceptedHtml}
+                    ${(t.cancellations || []).length ? `
+                    <div class="mt-2 pt-1.5 border-t border-slate-800 space-y-0.5">
+                        ${(t.cancellations || []).slice(-3).reverse().map(c => `
+                            <p class="text-[10px] font-semibold" style="color:${c.late ? '#be123c' : '#64748b'} !important;">
+                                <i class="fas fa-user-minus mr-1"></i>${escHtml(c.passenger_name || 'Passenger')} cancelled ${c.seats} seat${c.seats > 1 ? 's' : ''} at ${escHtml(c.time || '')}${c.late ? ' • LATE' : ''}
+                            </p>`).join('')}
+                    </div>` : ''}
                     ${idleHtml}
                 </div>
                 `;
@@ -6291,9 +6432,26 @@
             // Hide cancel once trip has started or arrived
             const cancelBtn = document.getElementById('activeCancelRideBtn');
             const footerDiv = document.getElementById('activeFooterDivider');
-            const canCancel = !ride._isBooking && ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'].includes(ride.status);
-            if (cancelBtn) cancelBtn.classList.toggle('hidden', !canCancel);
+            const seatCancel = getSeatCancelInfo(ride);
+            const canCancel = seatCancel ? seatCancel.allowed : ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'].includes(ride.status);
+            if (cancelBtn) {
+                cancelBtn.classList.toggle('hidden', !canCancel);
+                const lbl = cancelBtn.querySelector('span');
+                if (lbl) lbl.innerText = seatCancel ? ((ride.passenger_seats || 1) > 1 ? 'Cancel Seats' : 'Cancel Seat') : 'Cancel Ride';
+            }
             if (footerDiv) footerDiv.classList.toggle('hidden', !canCancel);
+            const policyNote = document.getElementById('activeCancelPolicyNote');
+            if (policyNote) {
+                if (seatCancel && seatCancel.allowed) {
+                    policyNote.innerText = seatCancel.late
+                        ? '⚠️ Late cancellation window — Captain will be notified'
+                        : (seatCancel.cutoff ? `Free cancellation until ${formatClock(seatCancel.cutoff)}` : 'Free cancellation before departure');
+                    policyNote.classList.remove('hidden');
+                } else {
+                    policyNote.classList.add('hidden');
+                }
+            }
+            if (!canCancel) closeSeatCancelPanel();
 
             const orig = resolveRideCoords(ride.origin || ride.pickup, 'Lahore');
             const dest = resolveRideCoords(ride.destination, 'Islamabad');
