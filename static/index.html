@@ -7631,6 +7631,7 @@
             box.className = 'hidden fixed z-[400] rounded-2xl overflow-hidden shadow-2xl';
             box.style.cssText = 'background:#ffffff;border:1px solid #e2e8f0;box-shadow:0 16px 36px -6px rgba(15,23,42,0.25);';
             box.addEventListener('mousedown', e => e.preventDefault());   // keep focus in the input while clicking
+            box.style.overscrollBehavior = 'contain';   // scrolling the list never scrolls the page
             document.body.appendChild(box);
             return box;
         }
@@ -7644,9 +7645,21 @@
         function placeAcPosition(input) {
             const box = ensurePlaceAcBox();
             const r = input.getBoundingClientRect();
+            // Keep the list inside the panel the field sits in (scrolls instead of overflowing)
+            const panel = input.closest('.panel-lock, .glass-card-glow, .glass-card, .glass-card-amber');
+            const pr = panel ? panel.getBoundingClientRect() : { top: 8, bottom: window.innerHeight - 8 };
+            const bottomLimit = Math.min(pr.bottom - 10, window.innerHeight - 10);
+            const topLimit = Math.max(pr.top + 10, 10);
+            const below = bottomLimit - r.bottom - 6;
+            const above = r.top - 6 - topLimit;
+            const openUp = below < 150 && above > below;
+            const maxH = Math.max(120, Math.min(openUp ? above : below, 320));
+            box.style.maxHeight = `${Math.round(maxH)}px`;
+            box.style.overflowY = 'auto';
             box.style.left = `${Math.round(r.left)}px`;
-            box.style.top = `${Math.round(r.bottom + 6)}px`;
             box.style.width = `${Math.round(Math.max(r.width, 260))}px`;
+            if (openUp) { box.style.top = ''; box.style.bottom = `${Math.round(window.innerHeight - r.top + 6)}px`; }
+            else { box.style.bottom = ''; box.style.top = `${Math.round(r.bottom + 6)}px`; }
         }
 
         // oninput on any field with data-place-ac
@@ -7716,7 +7729,7 @@
                 <i class="fas ${placeAcIcon(x.type)} text-[12px] mt-0.5 shrink-0" style="color:#0f766e !important;"></i>
                 <span class="min-w-0"><span class="block text-[13px] font-bold truncate" style="color:#0f172a !important;">${escHtml(x.label)}</span>
                     <span class="block text-[10px] truncate" style="color:#64748b !important;">${escHtml(x.sub)}</span></span>
-            </button>`).join('') + `<div class="px-3 py-1 text-[9px] text-right" style="color:#94a3b8 !important;background:#f8fafc;">© OpenStreetMap</div>`;
+            </button>`).join('') + `<div class="sticky bottom-0 px-3 py-1 text-[9px] text-right" style="color:#94a3b8 !important;background:#f8fafc;">© OpenStreetMap</div>`;
         }
 
         function placeAcKey(e) {
