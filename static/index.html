@@ -168,7 +168,7 @@
             /* Keep Leaflet map layers (z 400-1000) and map overlays inside their box so popups/modals always sit on top */
             .leaflet-container { isolation: isolate; z-index: 0; }
             /* Active panels: fixed height, inner content scrolls — popups/banners can never stretch them */
-            #activeRideLeftCard.panel-lock, #captainActiveLeftCard.panel-lock { height: 450px !important; }
+            #activeRideLeftCard.panel-lock, #captainActiveLeftCard.panel-lock, #officeActiveLeftCard.panel-lock { height: 450px !important; }
         }
         /* Place suggestions: hover / keyboard highlight without re-rendering (re-rendering broke clicks) */
         .place-ac-row:hover, .place-ac-row.is-active { background: #f0fdfa; }
@@ -221,7 +221,8 @@
         /* Inset Segmented Nav Containers */
         #desktopServiceNav,
         #subnav-PASSENGER,
-        #subnav-CAPTAIN {
+        #subnav-CAPTAIN,
+        .office-subnav {
             background: #e8edf4 !important;
             border: none !important;
             border-radius: 20px !important;
@@ -246,6 +247,7 @@
         }
 
         /* Active Subnav Tab Pill (Crisp Deep Teal Bottom Accent, Black Text) */
+        .office-nav-tab.is-active,
         .nav-tab.bg-amber-100,
         .nav-tab.bg-emerald-500\/20,
         .nav-tab.bg-amber-500\/20 {
@@ -258,6 +260,7 @@
             font-weight: 800 !important;
         }
 
+        .office-nav-tab.is-active *,
         .nav-tab.bg-amber-100 *,
         .nav-tab.bg-emerald-500\/20 *,
         .nav-tab.bg-amber-500\/20 * {
@@ -271,6 +274,7 @@
             box-shadow: 0 8px 20px -4px rgba(20, 50, 59, 0.14), inset 0 1px 0 #ffffff !important;
         }
 
+        .office-nav-tab,
         .svc-tab-btn,
         .nav-tab {
             color: #475569 !important;
@@ -2377,7 +2381,7 @@
             </div>
 
             <!-- SERVICE MODULE 3: OFFICE & FIXED PICK & DROP - FUTURE EXTENSIBLE PREVIEW -->
-            <div id="module-OFFICE" class="space-y-4 hidden animate-fade-in">
+            <div id="module-OFFICE" class="space-y-2.5 hidden animate-fade-in">
                 <!-- Same layout system as Intercity: Captain = 7+5 form + list cards, Passenger = routes grid card -->
                 <div id="officeContent">
                     <div class="glass-card p-6"><p class="text-center text-sm text-slate-500 py-10"><i class="fas fa-spinner fa-spin mr-2"></i>Loading office routes…</p></div>
@@ -3613,6 +3617,7 @@
                 if (data.ride_id) captainLocationsState[`ride:${data.ride_id}`] = data;
                 if (data.captain_name) captainLocationsState[`name:${String(data.captain_name).trim().toLowerCase()}`] = data;
                 if (officeMapState) refreshOfficeMapCar();   // office live map open
+                if (officeEmbed && officeEmbed.routeId && activeModule === 'OFFICE') { const er = officeRoutes.find(x => x.id === officeEmbed.routeId); if (er) officeEmbedCar(er, (officeEmbed.key || '').split('|')[2] || null); }
                 if (lastTrackedRideObj && activeTab === 'PASSENGER-ACTIVE') {
                     updateLiveCaptainMarkerOnMaps(lastTrackedRideObj);
                 }
@@ -6157,6 +6162,7 @@
             officeRenderLists(role, tab);
         }
 
+        // Same structure & styling as the Intercity sub-navigation (inset container, white active pill with teal underline)
         function officeSubnav(role, tab) {
             const tabs = role === 'CAPTAIN'
                 ? [['POST', 'fa-plus-circle', 'Post Office Route'], ['REQUESTS', 'fa-users-viewfinder', 'Commute Requests'], ['ACTIVE', 'fa-route', 'Active Office Routes']]
@@ -6167,25 +6173,24 @@
                 if (role === 'PASSENGER' && t === 'POST') return officeRequests.some(q => q.passenger_id === uid && (q.bids || []).length);
                 return false;
             };
-            return `<div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl" style="background:#eef2f6;box-shadow:inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;">
-                    ${tabs.map(([k, ic, label]) => `<button type="button" onclick="switchOfficeTab('${k}')" class="relative px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-                        style="${tab === k ? OFFICE_BTN + 'box-shadow:0 6px 14px -4px rgba(20,50,59,0.35);' : 'color:#475569 !important;'}">
-                        <i class="fas ${ic}" style="color:${tab === k ? '#fff' : '#475569'} !important;"></i><span style="color:${tab === k ? '#fff' : '#475569'} !important;">${label}</span>
-                        ${dot(k) ? '<span class="w-2 h-2 rounded-full animate-pulse" style="background:#f59e0b;"></span>' : ''}</button>`).join('')}
+            const ch = role === 'CAPTAIN' ? 'OFFICE_CAPTAIN' : 'OFFICE_PASSENGER';
+            const n = (activityStore[ch] || {}).unread || 0;
+            return `<div class="flex items-center justify-between border-b border-slate-200 pb-2 gap-2 overflow-x-auto scrollbar-none mb-2.5">
+                <div class="office-subnav flex items-center space-x-2 shrink-0">
+                    ${tabs.map(([k, ic, label]) => `<button type="button" onclick="switchOfficeTab('${k}')"
+                        class="office-nav-tab ${tab === k ? 'is-active' : ''} px-3.5 py-1.5 rounded-xl text-xs ${tab === k ? 'font-bold' : 'font-semibold'} transition flex items-center space-x-1.5 border border-transparent whitespace-nowrap relative cursor-pointer">
+                        <i class="fas ${ic} text-xs"></i><span>${label}</span>
+                        ${dot(k) ? '<span class="w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white animate-pulse"></span>' : ''}</button>`).join('')}
                 </div>
-                <span class="flex items-center gap-3 text-xs text-slate-400">
-                    <span class="hidden lg:inline"><i class="fas fa-calendar-check text-emerald-500 mr-1"></i>Monthly seats</span><span class="hidden lg:inline">•</span><span class="hidden lg:inline"><i class="fas fa-shield-halved mr-1"></i>Verified Captains</span>
-                    ${(() => {
-                        // Office Routes has its own 🔔 — only office bookings, bids, payments, daily ride & office chat
-                        const ch = role === 'CAPTAIN' ? 'OFFICE_CAPTAIN' : 'OFFICE_PASSENGER';
-                        const n = (activityStore[ch] || {}).unread || 0;
-                        return `<button id="officeActivityBellBtn" type="button" onclick="toggleActivity(event, '${ch}')" title="Office activity" class="relative w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer" style="${OFFICE_PILL}">
-                            <i class="fas fa-bell" style="color:#475569 !important;"></i>
-                            <span id="officeActivityBadge" class="${n ? '' : 'hidden'} absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center" style="background:#e11d48;color:#ffffff !important;">${n > 9 ? '9+' : n}</span>
-                        </button>`;
-                    })()}
-                </span>
+                <div class="flex items-center space-x-3 text-xs text-slate-400 shrink-0">
+                    <span class="hidden lg:flex items-center gap-1.5"><i class="fas fa-calendar-check text-emerald-400"></i> Monthly seats</span>
+                    <span class="hidden lg:inline">•</span>
+                    <span class="hidden lg:flex items-center gap-1.5"><i class="fas fa-shield-alt"></i> Verified Captains</span>
+                    <button id="officeActivityBellBtn" type="button" onclick="toggleActivity(event, '${ch}')" title="Office activity" class="relative w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer" style="${OFFICE_PILL}">
+                        <i class="fas fa-bell" style="color:#475569 !important;"></i>
+                        <span id="officeActivityBadge" class="${n ? '' : 'hidden'} absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center" style="background:#e11d48;color:#ffffff !important;">${n > 9 ? '9+' : n}</span>
+                    </button>
+                </div>
             </div>`;
         }
 
@@ -6193,11 +6198,11 @@
             if (role === 'CAPTAIN') {
                 if (tab === 'POST') return officeCaptainPostShell();
                 if (tab === 'REQUESTS') return officeListCard('Commute Requests', 'fa-users-viewfinder', 'Passengers looking for a monthly office ride — accept their offer or counter-bid', 'officeReqGrid', 'officeReqCount', 'REQUESTS');
-                return '<div id="officeLineBox"></div>';   // Route Line view
+                return officeActiveShell('CAPTAIN');   // Route Line + live map (Intercity Active frame)
             }
             if (tab === 'POST') return officePassengerPostShell();
             if (tab === 'ROUTES') return officeListCard('Captain Office Routes', 'fa-car-side', 'Scheduled monthly office routes — accept the price or counter-bid', 'officeRouteGrid', 'officeRouteCount', 'ROUTES');
-            return '<div id="officePassBox"></div>';   // Boarding Pass view
+            return officeActiveShell('PASSENGER');   // Boarding Pass + live map (Intercity Active frame)
         }
 
         // Same card as Intercity "Captain Scheduled Intercity Routes" / "Live Passenger Trip Requests"
@@ -6517,8 +6522,7 @@
             }
 
             if (role === 'CAPTAIN' && tab === 'ACTIVE') {
-                const box = document.getElementById('officeLineBox');
-                if (box) box.innerHTML = officeCaptainLineView(myRoutes);
+                officeCaptainActiveRender(myRoutes);
                 return;
             }
 
@@ -6619,11 +6623,9 @@
             }
 
             if (role === 'PASSENGER' && tab === 'ACTIVE') {
-                const box = document.getElementById('officePassBox');
-                if (!box) return;
                 const mine = [];
                 officeRoutes.forEach(r => r.subscriptions.forEach(s => { if (uid && s.passenger_id === uid) mine.push({ r, s }); }));
-                box.innerHTML = officePassengerPassView(mine);
+                officePassengerActiveRender(mine);
             }
         }
 
@@ -7330,9 +7332,10 @@
             if (c && c.start === start) return c.days;
             if (!officeWeekPending.has(routeId)) {
                 officeWeekPending.add(routeId);
-                fetch(`/api/office/week/${encodeURIComponent(routeId)}?start=${start}`).then(x => x.json())
+                fetch(`/api/office/week/${encodeURIComponent(routeId)}?start=${start}`).then(x => { if (!x.ok) throw new Error('week ' + x.status); return x.json(); })
                     .then(d => { officeWeekCache[routeId] = { start, days: d.days || [] }; })
-                    .catch(() => {}).finally(() => { officeWeekPending.delete(routeId); if (activeModule === 'OFFICE') officeRenderLists(); });
+                    .catch(() => { officeWeekCache[routeId] = { start, days: [] }; })   // failed → show 'unavailable', never retry-loop
+                    .finally(() => { officeWeekPending.delete(routeId); if (activeModule === 'OFFICE') officeRenderLists(); });
             }
             return null;
         }
@@ -7407,146 +7410,6 @@
             </div>`;
         }
 
-        // ---------- CAPTAIN: Route Line ----------
-        function officeCaptainLineView(myRoutes) {
-            if (!myRoutes.length) return `<div class="glass-card p-8 text-center space-y-2"><i class="fas fa-route text-3xl" style="color:#0f766e !important;"></i>
-                <p class="text-sm font-bold text-slate-700">No office routes yet</p><p class="text-xs text-slate-500">Publish one in "Post Office Route" and riders will appear here on the line.</p></div>`;
-            if (!officeLineRoute || !myRoutes.some(r => r.id === officeLineRoute)) officeLineRoute = myRoutes[0].id;
-            const r = myRoutes.find(x => x.id === officeLineRoute);
-            const chips = myRoutes.length > 1 ? `<div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">${myRoutes.map(x => `<button onclick="officeLineRoute='${x.id}'; officeRenderLists();" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold cursor-pointer" style="${x.id === r.id ? OFFICE_BTN : OFFICE_PILL}">${escHtml(x.title)}</button>`).join('')}</div>` : '';
-            const next = officeNextRide(r);
-            const shift = officeShiftSel[r.id] || (next ? next.shift : officeCurrentShift());
-            const day = next && next.shift === shift ? next.day : (next ? next.day : officeToday());
-            const d = getOfficeDaily(r.id, shift, day);
-            const isToday = day === officeToday();
-            const status = d ? d.trip_status : 'NOT_STARTED';
-            const order = r.stops.map((_, i) => i);
-            if (shift === 'EVENING') order.reverse();
-            const baseTime = shift === 'MORNING' ? r.morning_time : r.evening_time;
-            const times = officeStopTimes(r, order, baseTime);
-            const car = status === 'STARTED' ? officeCarOnLine(r, order) : null;
-            const riders = d ? d.riders : [];
-            const coming = riders.filter(x => x.attendance === 'COMING');
-            const atStop = idx => riders.filter(x => x.stop === r.stops[idx]);
-
-            const statusPill = status === 'STARTED' ? ['● LIVE • ON TRIP', '#e0f2fe', '#0369a1'] : status === 'COMPLETED' ? ['✓ DONE', '#d1fae5', '#047857'] : ['SCHEDULED', '#eef2f6', '#475569'];
-            const header = `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <p class="text-[10px] font-mono font-black uppercase tracking-widest" style="color:#0f766e !important;">${status === 'STARTED' ? 'Trip in progress' : 'Next ride'}</p>
-                    <h2 class="font-display font-black text-lg sm:text-xl text-slate-900">${officeDayLabel(day)} • ${fmt12(baseTime)}</h2>
-                    <p class="text-[11px] text-slate-500">${escHtml(r.title)} • ${coming.length} coming${riders.length - coming.length ? ` • ${riders.length - coming.length} skipping` : ''}</p>
-                </div>
-                <div class="flex items-center gap-2 flex-wrap">
-                    ${next && status === 'NOT_STARTED' ? `<span class="px-3 py-1.5 rounded-xl text-xs font-black" style="background:#fffbeb;color:#b45309 !important;border:1px solid #fde68a;"><i class="fas fa-stopwatch mr-1"></i>starts in <span data-office-at="${next.at.getTime()}">${officeCountdown(next.at)}</span></span>` : ''}
-                    <span class="px-2.5 py-1 rounded-lg text-[10px] font-black" style="background:${statusPill[1]};color:${statusPill[2]} !important;">${statusPill[0]}</span>
-                    <div class="inline-flex p-1 rounded-xl" style="background:#eef2f6;">${['MORNING', 'EVENING'].map(sh => `<button onclick="officeShiftSel['${r.id}']='${sh}'; officeRenderLists();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer" style="${sh === shift ? OFFICE_BTN : 'color:#475569 !important;'}"><i class="fas ${sh === 'MORNING' ? 'fa-sun' : 'fa-moon'} mr-1" style="color:${sh === shift ? '#fff' : '#475569'} !important;"></i>${sh === 'MORNING' ? 'Morning' : 'Evening'}</button>`).join('')}</div>
-                </div>
-            </div>`;
-
-            // Vertical metro line
-            const line = order.map((idx, k) => {
-                const last = k === order.length - 1;
-                const stopName = r.stops[idx];
-                const here = atStop(idx);
-                const isOffice = idx === r.stops.length - 1;
-                const allDone = here.length && here.every(x => x.attendance === 'SKIP' || ['ONBOARD', 'DROPPED', 'NO_SHOW'].includes(x.stage));
-                const nodeBg = isOffice ? '#0f766e' : allDone ? '#10b981' : '#f59e0b';
-                const bubbles = here.map(x => {
-                    const skip = x.attendance === 'SKIP';
-                    const ring = skip ? '#cbd5e1' : x.stage === 'ONBOARD' || x.stage === 'DROPPED' ? '#10b981' : x.stage === 'NO_SHOW' ? '#e11d48' : x.stage === 'ARRIVED' ? '#0ea5e9' : '#f59e0b';
-                    return `<button onclick="openProfile({ id: '${x.passenger_id}' })" title="${escHtml(x.passenger_name || '')} • ${skip ? 'Skipping' : STAGE_LBL[x.stage] || x.stage}" class="relative shrink-0 cursor-pointer" style="${skip ? 'opacity:0.4;filter:grayscale(1);' : ''}">
-                        <img src="${escHtml(x.passenger_avatar || DEFAULT_AVATAR)}" class="w-8 h-8 rounded-full object-cover" style="box-shadow:0 0 0 2.5px ${ring};">
-                        ${x.stage === 'ONBOARD' || x.stage === 'DROPPED' ? '<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full text-[8px] flex items-center justify-center" style="background:#10b981;color:#fff !important;">✓</span>' : ''}
-                        ${skip ? '<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full text-[8px] flex items-center justify-center" style="background:#94a3b8;color:#fff !important;">✕</span>' : ''}
-                    </button>`;
-                }).join('');
-                const waiting = here.filter(x => x.attendance === 'COMING' && (x.stage === 'WAITING' || x.stage === 'ARRIVED'));
-                const actions = (status === 'STARTED' && isToday && waiting.length) ? `<div class="flex flex-wrap gap-1 mt-1.5">
-                    ${waiting.some(x => x.stage === 'WAITING') ? `<button onclick="officeStopAction('${r.id}','${shift}',${idx},'ARRIVED')" class="px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer" style="background:#e0f2fe;color:#0369a1 !important;"><i class="fas fa-map-pin mr-1"></i>Arrived</button>` : ''}
-                    <button onclick="officeStopAction('${r.id}','${shift}',${idx},'ONBOARD')" class="px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer" style="background:#d1fae5;color:#047857 !important;"><i class="fas fa-user-check mr-1"></i>All on board</button>
-                    <button onclick="officeStopAction('${r.id}','${shift}',${idx},'NO_SHOW')" class="px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer" style="background:#fff1f2;color:#be123c !important;">No-show</button>
-                </div>` : '';
-                const carHere = car && car.index === k;
-                return `<div class="relative flex gap-3 ${last ? '' : 'pb-5'}">
-                    <div class="relative flex flex-col items-center shrink-0" style="width:28px;">
-                        <span class="z-10 ${isOffice ? 'w-7 h-7' : 'w-4 h-4 mt-1.5'} rounded-full flex items-center justify-center" style="background:${nodeBg};box-shadow:0 0 0 4px ${isOffice ? 'rgba(15,118,110,0.18)' : allDone ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.22)'};">${isOffice ? '<i class="fas fa-building text-[11px]" style="color:#fff !important;"></i>' : ''}</span>
-                        ${!last ? `<span class="absolute top-6 bottom-0 w-1 rounded-full" style="left:12px;background:linear-gradient(#5eead4,#99f6e4);"></span>` : ''}
-                        ${carHere ? `<span class="absolute z-20 w-8 h-8 rounded-full flex items-center justify-center" style="left:-2px;top:calc(${Math.round(car.frac * 100)}% + 10px);background:linear-gradient(135deg,#044e42,#0f766e);border:2.5px solid #fff;box-shadow:0 4px 12px rgba(4,78,66,0.45);transition:top 1s;"><i class="fas fa-car-side text-[11px]" style="color:#fff !important;"></i></span>` : ''}
-                    </div>
-                    <div class="flex-1 min-w-0 ${isOffice ? 'pt-1' : ''}">
-                        <div class="flex items-baseline justify-between gap-2">
-                            <p class="text-sm font-black text-slate-900 truncate">${escHtml(stopName)}</p>
-                            <span class="text-[11px] font-mono font-bold shrink-0" style="color:#64748b !important;">${times[k]}</span>
-                        </div>
-                        ${carHere && car.km != null ? `<p class="text-[10px] font-bold" style="color:#0369a1 !important;">🚗 ${car.km < 1 ? Math.round(car.km * 1000) + ' m' : car.km.toFixed(1) + ' km'} to ${escHtml(r.stops[order[k + 1]] || stopName)}</p>` : ''}
-                        ${here.length ? `<div class="flex flex-wrap gap-1.5 mt-1.5">${bubbles}</div>` : (isOffice ? `<p class="text-[10px] text-slate-400">${shift === 'MORNING' ? 'Drop-off' : 'Pickup point'}</p>` : `<p class="text-[10px] text-slate-400">No riders at this stop</p>`)}
-                        ${actions}
-                    </div>
-                </div>`;
-            }).join('');
-
-            // Week strip
-            const week = officeWeek(r.id);
-            const weekHtml = week ? `<div class="grid grid-cols-7 gap-1">${week.map(w => {
-                const n = w[shift] || 0, max = r.seats || 4;
-                const isNext = next && w.day === next.day;
-                return `<div class="rounded-xl py-1.5 text-center" style="background:${!w.runs ? 'transparent' : isNext ? 'linear-gradient(135deg,#14323B,#0f766e)' : '#eef2f6'};${!w.runs ? 'border:1px dashed #cbd5e1;' : ''}">
-                    <div class="text-[9px] font-bold" style="color:${isNext ? '#99f6e4' : '#64748b'} !important;">${officeWeekday(w.day)}</div>
-                    <div class="text-sm font-black" style="color:${isNext ? '#fff' : w.runs ? '#0f172a' : '#cbd5e1'} !important;">${w.runs ? n : '–'}</div>
-                    ${w.runs ? `<div class="mx-auto mt-0.5 h-1 rounded-full" style="width:70%;background:#cbd5e1;"><div class="h-1 rounded-full" style="width:${Math.min(100, Math.round(100 * n / max))}%;background:#10b981;"></div></div>` : ''}
-                </div>`;
-            }).join('')}</div>` : `<p class="text-[11px] text-slate-400"><i class="fas fa-spinner fa-spin mr-1"></i>Loading week…</p>`;
-
-            // Money ring
-            const subs = r.subscriptions.filter(s => s.status === 'ACTIVE');
-            const amt = s => Number(s.amount || r.monthly_price * (s.seats || 1));
-            const total = subs.reduce((t, s) => t + amt(s), 0);
-            const got = subs.filter(s => s.payment_status === 'PAID').reduce((t, s) => t + amt(s), 0);
-            const pct = total ? got / total : 0;
-            const C = 2 * Math.PI * 26;
-            const dueList = subs.filter(s => s.payment_status !== 'PAID');
-            const money = `<div class="flex items-center gap-3">
-                <svg width="64" height="64" viewBox="0 0 64 64" class="shrink-0"><circle cx="32" cy="32" r="26" fill="none" stroke="#e2e8f0" stroke-width="7"/>
-                    <circle cx="32" cy="32" r="26" fill="none" stroke="#10b981" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>
-                    <text x="32" y="36" text-anchor="middle" font-size="13" font-weight="900" fill="#0f172a">${Math.round(pct * 100)}%</text></svg>
-                <div class="min-w-0"><p class="text-sm font-black text-slate-900">${pkr(got)} <span class="text-[11px] font-bold text-slate-400">of ${pkr(total)}</span></p>
-                    <p class="text-[10px] text-slate-500">collected this month • ${subs.length} rider${subs.length === 1 ? '' : 's'}</p></div>
-            </div>
-            ${dueList.length ? `<div class="space-y-1">${dueList.map(s => `<div class="flex items-center justify-between gap-2 text-[11px]">
-                <span class="truncate font-bold text-slate-800">${escHtml(s.passenger_name || 'Rider')} ${officePayChip(s)}</span>
-                <span class="flex gap-1 shrink-0"><button onclick="openOfficeMarkPaid('${s.id}', ${amt(s)}, ${JSON.stringify(s.passenger_name || '').replace(/"/g, '&quot;')})" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer" style="background:#d1fae5;color:#047857 !important;">Mark paid</button>${officeChatBtn(r, s.passenger_id, s.passenger_name || 'Rider', true)}</span>
-            </div>`).join('')}</div>` : (subs.length ? '<p class="text-[11px] font-bold" style="color:#047857 !important;">✓ Everyone has paid</p>' : '')}`;
-
-            const footer = status === 'NOT_STARTED' && isToday
-                ? officeSlider(r.id, shift, 'START', `Slide to start ${shift === 'MORNING' ? 'morning' : 'evening'} trip`)
-                : status === 'STARTED'
-                    ? officeSlider(r.id, shift, 'COMPLETE', 'Slide to complete trip')
-                    : status === 'COMPLETED'
-                        ? `<div class="h-12 rounded-2xl flex items-center justify-center text-sm font-black" style="background:#d1fae5;color:#047857 !important;">✓ ${shift === 'MORNING' ? 'Morning' : 'Evening'} trip completed</div>`
-                        : `<div class="h-12 rounded-2xl flex items-center justify-center text-xs font-bold" style="background:#eef2f6;color:#64748b !important;"><i class="fas fa-lock mr-1.5"></i>Starts ${officeDayLabel(day)} at ${fmt12(baseTime)}</div>`;
-
-            return `${chips}
-            <div class="glass-card p-4 sm:p-6 space-y-4">
-                ${header}
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                    <div class="lg:col-span-7 p-4 rounded-2xl" style="background:#f8fafc;border:1px solid #e2e8f0;">${line}</div>
-                    <div class="lg:col-span-5 space-y-3">
-                        <div class="p-3 rounded-2xl space-y-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
-                            <p class="text-[11px] font-black text-slate-900 uppercase tracking-wide"><i class="fas fa-calendar-week mr-1" style="color:#0f766e !important;"></i>This week • ${shift === 'MORNING' ? 'Morning' : 'Evening'}</p>${weekHtml}
-                        </div>
-                        <div class="p-3 rounded-2xl space-y-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
-                            <p class="text-[11px] font-black text-slate-900 uppercase tracking-wide"><i class="fas fa-wallet mr-1" style="color:#0f766e !important;"></i>Payments</p>${money}
-                        </div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2">
-                    <div class="flex-1">${footer}</div>
-                    <button onclick="openOfficeMap('${r.id}','${shift}')" title="Live map" class="h-12 w-12 rounded-2xl flex items-center justify-center cursor-pointer shrink-0" style="background:#eef2f6;"><i class="fas fa-map-location-dot" style="color:#0f766e !important;"></i></button>
-                    <button onclick="officeNavigateNext('${r.id}','${shift}')" title="Navigate" class="h-12 w-12 rounded-2xl flex items-center justify-center cursor-pointer shrink-0" style="background:#eef2f6;"><i class="fas fa-diamond-turn-right" style="color:#2563eb !important;"></i></button>
-                </div>
-            </div>`;
-        }
-
         // Stop-level action: apply to every coming rider at that stop
         async function officeStopAction(routeId, shift, stopIdx, action) {
             const r = officeRoutes.find(x => x.id === routeId);
@@ -7561,85 +7424,6 @@
             let h = 0;
             for (const ch of String(subId)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
             return String(1000 + (h % 9000));
-        }
-
-        function officePassengerPassView(mine) {
-            if (!mine.length) return `<div class="glass-card p-8 text-center space-y-2"><i class="fas fa-ticket text-3xl" style="color:#0f766e !important;"></i>
-                <p class="text-sm font-bold text-slate-700">No office pass yet</p><p class="text-xs text-slate-500">Book a seat in "Captain Office Routes" or broadcast a commute request — your monthly pass will appear here.</p></div>`;
-            return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">${mine.map(({ r, s }) => officePassCard(r, s)).join('')}</div>`;
-        }
-
-        function officePassCard(r, s) {
-            const active = s.status === 'ACTIVE', offered = s.status === 'OFFERED', expired = s.status === 'EXPIRED';
-            const next = active ? officeNextRide(r, s.shift) : null;
-            const d = next ? getOfficeDaily(r.id, next.shift, next.day) : null;
-            const me = d ? (d.riders.find(x => x.sub_id === s.id) || { attendance: 'COMING', stage: 'WAITING' }) : null;
-            const status = d ? d.trip_status : 'NOT_STARTED';
-            const order = r.stops.map((_, i) => i);
-            if (next && next.shift === 'EVENING') order.reverse();
-            const myK = order.indexOf(r.stops.indexOf(s.stop));
-            const car = status === 'STARTED' ? officeCarOnLine(r, order) : null;
-            // Status line under the mini line
-            let live;
-            if (!active) live = offered ? '🎁 The Captain offered you this seat' : expired ? 'Pass expired — renew to ride again' : '⏳ Waiting for the Captain to approve';
-            else if (!next) live = 'No upcoming rides this week';
-            else if (me && me.attendance === 'SKIP') live = `<span style="color:#be123c !important;">You're skipping ${officeDayLabel(next.day).toLowerCase()}'s ${next.shift.toLowerCase()} ride</span>`;
-            else if (me && me.stage === 'ARRIVED') live = '<b style="color:#0f766e !important;">🔔 Your Captain is at your stop!</b>';
-            else if (me && me.stage === 'ONBOARD') live = '🚗 On board — enjoy the ride';
-            else if (me && me.stage === 'DROPPED') live = '✓ Dropped off';
-            else if (status === 'STARTED') {
-                const away = car ? Math.max(0, myK - car.index - (car.frac > 0.5 ? 1 : 0)) : null;
-                live = `<b style="color:#0369a1 !important;">Captain is on the way${away != null ? ` • ${away === 0 ? 'next stop is yours' : away + ' stop' + (away > 1 ? 's' : '') + ' away'}` : ''}</b>`;
-            } else live = `Starts in <b data-office-at="${next.at.getTime()}">${officeCountdown(next.at)}</b>`;
-
-            // Mini line with the car
-            const mini = order.map((idx, k) => {
-                const last = k === order.length - 1, mine = idx === r.stops.indexOf(s.stop);
-                const carHere = car && car.index === k;
-                return `${k ? `<span class="relative flex-1 h-1 rounded-full" style="background:${car && k <= car.index ? '#10b981' : '#99f6e4'};">${car && car.index === k - 1 ? `<span class="absolute -top-3 w-6 h-6 rounded-full flex items-center justify-center" style="left:calc(${Math.round(car.frac * 100)}% - 12px);background:#0f766e;border:2px solid #fff;"><i class="fas fa-car-side text-[9px]" style="color:#fff !important;"></i></span>` : ''}</span>` : ''}
-                    <span class="shrink-0 rounded-full ${last ? 'w-5 h-5 flex items-center justify-center' : 'w-3 h-3'}" style="background:${last ? '#0f766e' : mine ? '#2563eb' : '#f59e0b'};${mine ? 'box-shadow:0 0 0 4px rgba(37,99,235,0.25);' : ''}">${last ? '<i class="fas fa-building text-[8px]" style="color:#fff !important;"></i>' : ''}</span>`;
-            }).join('');
-
-            const ribbon = active ? '' : `<div class="absolute top-4 -right-10 rotate-45 px-10 py-1 text-[10px] font-black" style="background:${offered ? '#2563eb' : expired ? '#64748b' : '#f59e0b'};color:#fff !important;">${offered ? 'OFFER' : expired ? 'EXPIRED' : 'PENDING'}</div>`;
-            const canToggle = active && next && status === 'NOT_STARTED';
-            const coming = !me || me.attendance === 'COMING';
-            return `<div class="relative overflow-hidden rounded-[28px] shadow-xl" style="background:#ffffff;border:1px solid #e2e8f0;">
-                ${ribbon}
-                <div class="p-5 space-y-3" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);">
-                    <div class="flex items-center justify-between"><span class="text-[10px] font-mono font-black tracking-widest" style="color:#99f6e4 !important;">GHAR CHALAIN • OFFICE PASS</span>
-                        <span class="text-[10px] font-mono font-bold" style="color:#99f6e4 !important;">${r.id}</span></div>
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="min-w-0"><p class="text-[10px] font-bold uppercase" style="color:#99f6e4 !important;">${next && next.shift === 'EVENING' ? 'From' : 'Pickup'}</p><p class="font-display text-lg font-black truncate" style="color:#fff !important;">${escHtml(next && next.shift === 'EVENING' ? r.stops[r.stops.length - 1] : s.stop)}</p></div>
-                        <i class="fas fa-arrow-right-long text-xl shrink-0" style="color:#5eead4 !important;"></i>
-                        <div class="min-w-0 text-right"><p class="text-[10px] font-bold uppercase" style="color:#99f6e4 !important;">${next && next.shift === 'EVENING' ? 'Drop-off' : 'Office'}</p><p class="font-display text-lg font-black truncate" style="color:#fff !important;">${escHtml(next && next.shift === 'EVENING' ? s.stop : r.stops[r.stops.length - 1])}</p></div>
-                    </div>
-                    <div class="grid grid-cols-3 gap-2">
-                        ${[[next ? officeDayLabel(next.day) : '—', 'Next ride'], [next ? fmt12(next.time) : '—', 'Time'], [`${s.seats || 1} seat${(s.seats || 1) > 1 ? 's' : ''}`, 'Seats']].map(([v, l]) => `<div><p class="text-[9px] font-bold uppercase" style="color:#99f6e4 !important;">${l}</p><p class="text-xs font-black truncate" style="color:#fff !important;">${v}</p></div>`).join('')}
-                    </div>
-                </div>
-                <!-- perforation -->
-                <div class="relative h-0"><span class="absolute -left-3 -top-3 w-6 h-6 rounded-full" style="background:#eef2f6;"></span><span class="absolute -right-3 -top-3 w-6 h-6 rounded-full" style="background:#eef2f6;"></span>
-                    <div class="mx-5 border-t-2 border-dashed" style="border-color:#cbd5e1;"></div></div>
-                <div class="p-5 pt-4 space-y-3">
-                    <div class="flex items-center gap-0 px-1 pt-2">${mini}</div>
-                    <p class="text-[12px] text-slate-700">${live}</p>
-                    ${canToggle ? `<div class="grid grid-cols-2 gap-2">
-                        <button onclick="officeSetAttendance('${r.id}','${s.id}','${next.shift}','COMING','${next.day}')" class="py-2 rounded-xl text-xs font-black cursor-pointer" style="${coming ? OFFICE_BTN : OFFICE_PILL}"><i class="fas fa-check mr-1" style="color:${coming ? '#fff' : '#0f766e'} !important;"></i>Coming</button>
-                        <button onclick="officeSetAttendance('${r.id}','${s.id}','${next.shift}','SKIP','${next.day}')" class="py-2 rounded-xl text-xs font-black cursor-pointer" style="${!coming ? 'background:#e11d48;color:#fff !important;' : OFFICE_PILL}"><i class="fas fa-calendar-xmark mr-1" style="color:${!coming ? '#fff' : '#be123c'} !important;"></i>Skip ${next ? officeDayLabel(next.day).toLowerCase() : ''}</button>
-                    </div>` : ''}
-                    ${status === 'STARTED' && coming ? `<button onclick="openOfficeMap('${r.id}','${next.shift}','${s.id}')" class="w-full py-2 rounded-xl text-xs font-black cursor-pointer" style="${OFFICE_BTN}"><i class="fas fa-location-crosshairs mr-1" style="color:#fff !important;"></i>Track live on map</button>` : ''}
-                    ${offered ? `<div class="grid grid-cols-2 gap-2"><button onclick="officeSubAction('${s.id}','accept')" class="py-2 rounded-xl text-xs font-black cursor-pointer" style="${OFFICE_BTN}">Accept offer</button><button onclick="officeSubAction('${s.id}','decline')" class="py-2 rounded-xl text-xs font-bold cursor-pointer" style="${OFFICE_PILL}">Decline</button></div>` : ''}
-                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                        <div class="flex items-center gap-2 min-w-0 cursor-pointer" onclick="openProfile({ id: '${r.captain_id}' })">
-                            <img src="${escHtml(r.captain_avatar || DEFAULT_AVATAR)}" class="w-9 h-9 rounded-xl object-cover shrink-0">
-                            <div class="min-w-0"><p class="text-[12px] font-black text-slate-900 truncate">${escHtml(r.captain_name || 'Captain')}</p><p class="text-[10px] text-slate-500 truncate">${escHtml(r.vehicle || 'Vehicle')}</p></div>
-                        </div>
-                        <div class="text-right shrink-0"><p class="text-[9px] font-bold uppercase text-slate-400">Pass code</p><p class="font-mono text-lg font-black tracking-[0.2em] text-slate-900">${active ? officePassCode(s.id) : '••••'}</p></div>
-                    </div>
-                    ${active || expired ? officePassengerBillingHtml(r, s) : (!offered ? `<button onclick="officeSubAction('${s.id}','cancel')" class="w-full py-2 rounded-xl text-[11px] font-bold cursor-pointer" style="background:#fff1f2;color:#be123c !important;border:1px solid #fecdd3;">Cancel request</button>` : '')}
-                    ${active ? `<button onclick="officeSubAction('${s.id}','cancel')" class="w-full text-[10px] font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Leave this route</button>` : ''}
-                </div>
-            </div>`;
         }
 
         // ================= PLACE AUTOCOMPLETE (real locations + coordinates) =================
@@ -7891,6 +7675,308 @@
                 if (first) first.focus();
                 showToast('Filled in from your search — set your monthly offer and tap Broadcast', 'fa-paper-plane');
             }, 60);
+        }
+
+        // ================= OFFICE ACTIVE TABS — same 7 + 5 frame as Intercity "Active Ride" (450px) with a live map =================
+        let officePassSel = null;      // selected pass (sub id) on My Commute
+        let officeEmbed = null;        // { el, map, layer, car, key, pts, routeId, follow }
+
+        function officeActiveShell(role) {
+            const mapTitle = role === 'CAPTAIN' ? 'Live Route Map' : 'Live Route Track';
+            const mapSub = role === 'CAPTAIN' ? 'Your stops, road route & live GPS' : 'Your stop, the route & your Captain live';
+            return `<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                <div id="officeActiveLeftCard" class="lg:col-span-7 glass-card-glow panel-lock p-4 sm:p-5 flex flex-col gap-2 lg:overflow-hidden"></div>
+                <div class="lg:col-span-5 lg:relative">
+                    <div class="lg:absolute lg:inset-0 glass-card-glow p-4 sm:p-5 flex flex-col space-y-3 overflow-hidden min-h-[380px] max-h-[560px] lg:max-h-none lg:min-h-0">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0 gap-2">
+                            <div class="min-w-0"><h3 class="font-display font-bold text-sm text-slate-900 flex items-center gap-2"><i class="fas fa-location-crosshairs text-emerald-600"></i> ${mapTitle}</h3>
+                                <p id="officeEmbedSub" class="text-[11px] text-slate-400 truncate">${mapSub}</p></div>
+                            <button type="button" onclick="officeEmbedFull()" title="Expand map" class="text-slate-400 hover:text-slate-900 transition text-sm px-2 py-1 rounded-lg hover:bg-slate-200/70 cursor-pointer"><i class="fas fa-expand-alt"></i></button>
+                        </div>
+                        <div class="relative isolate z-0 flex-1 min-h-[200px] rounded-2xl overflow-hidden border border-slate-200" style="background:#e8edf4;">
+                            <div id="officeEmbedMap" class="w-full h-full min-h-[200px]"></div>
+                        </div>
+                        <div id="officeActiveSide" class="shrink-0 space-y-2 max-h-[46%] overflow-y-auto pr-0.5"></div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        // ---------- Embedded live map (persists across list re-renders) ----------
+        function officeEmbedEnsure() {
+            const el = document.getElementById('officeEmbedMap');
+            if (!el || typeof L === 'undefined') return null;
+            if (officeEmbed && officeEmbed.el === el) return officeEmbed;
+            if (officeEmbed && officeEmbed.map) { try { officeEmbed.map.remove(); } catch (e) {} }
+            const map = L.map(el, { zoomControl: true, attributionControl: false }).setView([31.52, 74.35], 11);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+            officeEmbed = { el, map, layer: L.layerGroup().addTo(map), car: null, key: null, pts: [], routeId: null, follow: false, userMoved: false };
+            map.on('dragstart', () => { officeEmbed.userMoved = true; officeEmbed.follow = false; });
+            setTimeout(() => map.invalidateSize(true), 150);
+            return officeEmbed;
+        }
+
+        async function officeEmbedDraw(r, shift, subId, live) {
+            const st = officeEmbedEnsure();
+            if (!st) return;
+            if (!r) { st.layer.clearLayers(); st.key = null; st.car = null; return; }
+            const key = `${r.id}|${shift}|${subId || ''}|${r.stops.join('>')}`;
+            st.routeId = r.id;
+            if (st.key !== key) {
+                st.key = key; st.layer.clearLayers(); st.car = null; st.userMoved = false;
+                const pts = [];
+                for (const s of r.stops) { const p = await geocodeOfficeStop(s, r.city); pts.push(p ? Object.assign({ name: s }, p) : null); }
+                if (st.key !== key) return;
+                st.pts = pts;
+                const mySub = subId && r.subscriptions.find(x => x.id === subId);
+                pts.forEach((p, i) => {
+                    if (!p) return;
+                    const isOffice = i === r.stops.length - 1;
+                    const mine = mySub && mySub.stop === p.name;
+                    const bg = mine ? '#2563eb' : isOffice ? '#0f766e' : '#f59e0b';
+                    L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', iconSize: [22, 22], html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-11px,-11px);">
+                        <div style="width:22px;height:22px;border-radius:999px;background:${bg};border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:900;">${isOffice ? '<i class="fas fa-building" style="color:#fff !important;"></i>' : i + 1}</div>
+                        <span style="background:#fff;color:#0f172a;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;">${escHtml(p.name)}${mine ? ' • You' : ''}</span></div>` }) }).addTo(st.layer);
+                });
+                const ordered = (shift === 'EVENING' ? pts.slice().reverse() : pts).filter(Boolean);
+                if (ordered.length >= 2) {
+                    const line = L.polyline(ordered.map(p => [p.lat, p.lng]), { color: '#0f766e', weight: 4, opacity: 0.5, dashArray: '6, 6' }).addTo(st.layer);
+                    st.map.fitBounds(line.getBounds(), { padding: [30, 30], maxZoom: 14 });
+                    fetch(`https://router.project-osrm.org/route/v1/driving/${ordered.map(p => `${p.lng},${p.lat}`).join(';')}?overview=full&geometries=geojson`)
+                        .then(x => x.ok ? x.json() : null).then(j => {
+                            const c = j && j.routes && j.routes[0] && j.routes[0].geometry.coordinates;
+                            if (c && st.key === key) line.setLatLngs(c.map(p => [p[1], p[0]])).setStyle({ dashArray: null, opacity: 0.9 });
+                        }).catch(() => {});
+                } else if (ordered.length === 1) st.map.setView([ordered[0].lat, ordered[0].lng], 13);
+                const missing = r.stops.length - ordered.length;
+                const sub = document.getElementById('officeEmbedSub');
+                if (sub && missing) sub.innerText = `${missing} stop(s) not found on the map — use place suggestions for exact points`;
+                setTimeout(() => st.map.invalidateSize(true), 120);
+            }
+            setTimeout(() => { try { st.map.invalidateSize(); } catch (e) {} }, 100);   // re-measure if the tab was hidden
+            st.follow = !!live && !st.userMoved;
+            officeEmbedCar(r, subId);
+        }
+
+        function officeEmbedCar(r, subId) {
+            const st = officeEmbed;
+            if (!st || !st.map || !r || st.routeId !== r.id) return;
+            const loc = captainLocationsState[`ride:${r.id}`] || captainLocationsState[`name:${String(r.captain_name || '').trim().toLowerCase()}`];
+            const sub = document.getElementById('officeEmbedSub');
+            if (!loc || typeof loc.lat !== 'number') return;
+            if (!st.car) st.car = L.marker([loc.lat, loc.lng], { icon: buildCarDivIcon(true) }).bindTooltip(r.captain_name || 'Captain', { direction: 'top' }).addTo(st.map);
+            else st.car.setLatLng([loc.lat, loc.lng]);
+            if (st.follow) st.map.panTo([loc.lat, loc.lng], { animate: true, duration: 1 });
+            const mySub = subId && r.subscriptions.find(x => x.id === subId);
+            const target = mySub ? (st.pts || []).find(p => p && p.name === mySub.stop) : null;
+            if (sub && target) {
+                const km = haversineKm(loc.lat, loc.lng, target.lat, target.lng);
+                sub.innerText = `● Captain ${km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km'} from your stop • ~${Math.max(1, Math.round(km / 0.45))} min`;
+            } else if (sub) sub.innerText = `● Live GPS • updated ${loc.last_updated || 'now'}`;
+        }
+
+        function officeEmbedFull() {
+            const st = officeEmbed;
+            if (!st || !st.routeId) return;
+            const parts = (st.key || '').split('|');
+            openOfficeMap(st.routeId, parts[1] || 'MORNING', parts[2] || null);
+        }
+
+        // ---------- CAPTAIN: Route Line (left) + map, week & payments (right) ----------
+        function officeCaptainActiveRender(myRoutes) {
+            const left = document.getElementById('officeActiveLeftCard');
+            const side = document.getElementById('officeActiveSide');
+            if (!left || !side) return;
+            if (!myRoutes.length) {
+                left.innerHTML = `<div class="flex-1 rounded-2xl flex flex-col items-center justify-center text-center space-y-2 p-6" style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
+                    <i class="fas fa-route text-2xl" style="color:#0f766e !important;"></i><p class="text-sm font-bold text-slate-900">No office routes yet</p>
+                    <p class="text-xs text-slate-500">Publish one in "Post Office Route" — riders will appear here on the route line.</p>
+                    <button onclick="switchOfficeTab('POST')" class="px-4 py-2 rounded-xl text-xs font-black cursor-pointer" style="${OFFICE_BTN}">Post Office Route</button></div>`;
+                side.innerHTML = '';
+                officeEmbedDraw(null);
+                return;
+            }
+            if (!officeLineRoute || !myRoutes.some(r => r.id === officeLineRoute)) officeLineRoute = myRoutes[0].id;
+            const r = myRoutes.find(x => x.id === officeLineRoute);
+            const next = officeNextRide(r);
+            const shift = officeShiftSel[r.id] || (next ? next.shift : officeCurrentShift());
+            const day = next ? next.day : officeToday();
+            const d = getOfficeDaily(r.id, shift, day);
+            const isToday = day === officeToday();
+            const status = d ? d.trip_status : 'NOT_STARTED';
+            const order = r.stops.map((_, i) => i);
+            if (shift === 'EVENING') order.reverse();
+            const baseTime = shift === 'MORNING' ? r.morning_time : r.evening_time;
+            const times = officeStopTimes(r, order, baseTime);
+            const car = status === 'STARTED' ? officeCarOnLine(r, order) : null;
+            const riders = d ? d.riders : [];
+            const coming = riders.filter(x => x.attendance === 'COMING');
+            const statusPill = status === 'STARTED' ? ['● LIVE', '#e0f2fe', '#0369a1'] : status === 'COMPLETED' ? ['✓ DONE', '#d1fae5', '#047857'] : ['SCHEDULED', '#eef2f6', '#475569'];
+
+            const chips = myRoutes.length > 1 ? `<div class="flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">${myRoutes.map(x => `<button onclick="officeLineRoute='${x.id}'; officeRenderLists();" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer" style="${x.id === r.id ? OFFICE_BTN : OFFICE_PILL}">${escHtml(x.title)}</button>`).join('')}</div>` : '';
+            const header = `<div class="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-2 shrink-0">
+                <div class="min-w-0">
+                    <p class="text-[10px] font-mono font-black uppercase tracking-widest" style="color:#0f766e !important;">${status === 'STARTED' ? 'Trip in progress' : 'Next ride'}</p>
+                    <h2 class="font-display font-black text-base sm:text-lg text-slate-900 truncate">${officeDayLabel(day)} • ${fmt12(baseTime)}</h2>
+                    <p class="text-[11px] text-slate-400 truncate">${escHtml(r.title)} • ${coming.length} coming${riders.length - coming.length ? ` • ${riders.length - coming.length} skipping` : ''}</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                    <div class="flex items-center gap-1.5">
+                        ${next && status === 'NOT_STARTED' ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-black" style="background:#fffbeb;color:#b45309 !important;border:1px solid #fde68a;"><i class="fas fa-stopwatch mr-1"></i><span data-office-at="${next.at.getTime()}">${officeCountdown(next.at)}</span></span>` : ''}
+                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-black" style="background:${statusPill[1]};color:${statusPill[2]} !important;">${statusPill[0]}</span>
+                    </div>
+                    <div class="inline-flex p-0.5 rounded-lg" style="background:#eef2f6;">${['MORNING', 'EVENING'].map(sh => `<button onclick="officeShiftSel['${r.id}']='${sh}'; officeRenderLists();" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer" style="${sh === shift ? OFFICE_BTN : 'color:#475569 !important;'}"><i class="fas ${sh === 'MORNING' ? 'fa-sun' : 'fa-moon'} mr-1" style="color:${sh === shift ? '#fff' : '#475569'} !important;"></i>${sh === 'MORNING' ? 'AM' : 'PM'}</button>`).join('')}</div>
+                </div>
+            </div>`;
+
+            const line = order.map((idx, k) => {
+                const last = k === order.length - 1;
+                const here = riders.filter(x => x.stop === r.stops[idx]);
+                const isOffice = idx === r.stops.length - 1;
+                const allDone = here.length && here.every(x => x.attendance === 'SKIP' || ['ONBOARD', 'DROPPED', 'NO_SHOW'].includes(x.stage));
+                const nodeBg = isOffice ? '#0f766e' : allDone ? '#10b981' : '#f59e0b';
+                const bubbles = here.map(x => {
+                    const skip = x.attendance === 'SKIP';
+                    const ring = skip ? '#cbd5e1' : ['ONBOARD', 'DROPPED'].includes(x.stage) ? '#10b981' : x.stage === 'NO_SHOW' ? '#e11d48' : x.stage === 'ARRIVED' ? '#0ea5e9' : '#f59e0b';
+                    return `<button onclick="openProfile({ id: '${x.passenger_id}' })" title="${escHtml(x.passenger_name || '')} • ${skip ? 'Skipping' : STAGE_LBL[x.stage] || x.stage}" class="relative shrink-0 cursor-pointer" style="${skip ? 'opacity:0.4;filter:grayscale(1);' : ''}">
+                        <img src="${escHtml(x.passenger_avatar || DEFAULT_AVATAR)}" class="w-7 h-7 rounded-full object-cover" style="box-shadow:0 0 0 2.5px ${ring};">
+                        ${['ONBOARD', 'DROPPED'].includes(x.stage) ? '<span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full text-[7px] flex items-center justify-center" style="background:#10b981;color:#fff !important;">✓</span>' : ''}</button>`;
+                }).join('');
+                const waiting = here.filter(x => x.attendance === 'COMING' && (x.stage === 'WAITING' || x.stage === 'ARRIVED'));
+                const actions = (status === 'STARTED' && isToday && waiting.length) ? `<div class="flex flex-wrap gap-1 mt-1">
+                    ${waiting.some(x => x.stage === 'WAITING') ? `<button onclick="officeStopAction('${r.id}','${shift}',${idx},'ARRIVED')" class="px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer" style="background:#e0f2fe;color:#0369a1 !important;">Arrived</button>` : ''}
+                    <button onclick="officeStopAction('${r.id}','${shift}',${idx},'ONBOARD')" class="px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer" style="background:#d1fae5;color:#047857 !important;">All on board</button>
+                    <button onclick="officeStopAction('${r.id}','${shift}',${idx},'NO_SHOW')" class="px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer" style="background:#fff1f2;color:#be123c !important;">No-show</button></div>` : '';
+                const carHere = car && car.index === k;
+                return `<div class="relative flex gap-3 ${last ? '' : 'pb-4'}">
+                    <div class="relative flex flex-col items-center shrink-0" style="width:26px;">
+                        <span class="z-10 ${isOffice ? 'w-6 h-6' : 'w-3.5 h-3.5 mt-1'} rounded-full flex items-center justify-center" style="background:${nodeBg};box-shadow:0 0 0 4px ${isOffice ? 'rgba(15,118,110,0.18)' : allDone ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.22)'};">${isOffice ? '<i class="fas fa-building text-[10px]" style="color:#fff !important;"></i>' : ''}</span>
+                        ${!last ? `<span class="absolute top-5 bottom-0 w-1 rounded-full" style="left:11px;background:linear-gradient(#5eead4,#99f6e4);"></span>` : ''}
+                        ${carHere ? `<span class="absolute z-20 w-7 h-7 rounded-full flex items-center justify-center" style="left:-1px;top:calc(${Math.round(car.frac * 100)}% + 8px);background:linear-gradient(135deg,#044e42,#0f766e);border:2px solid #fff;box-shadow:0 4px 12px rgba(4,78,66,0.45);"><i class="fas fa-car-side text-[10px]" style="color:#fff !important;"></i></span>` : ''}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-baseline justify-between gap-2"><p class="text-[13px] font-black text-slate-900 truncate">${escHtml(r.stops[idx])}</p>
+                            <span class="text-[10px] font-mono font-bold shrink-0" style="color:#64748b !important;">${times[k]}</span></div>
+                        ${here.length ? `<div class="flex flex-wrap gap-1.5 mt-1">${bubbles}</div>` : `<p class="text-[10px] text-slate-400">${isOffice ? (shift === 'MORNING' ? 'Drop-off' : 'Pickup point') : 'No riders at this stop'}</p>`}
+                        ${actions}
+                    </div>
+                </div>`;
+            }).join('');
+
+            const footer = status === 'NOT_STARTED' && isToday ? officeSlider(r.id, shift, 'START', `Slide to start ${shift === 'MORNING' ? 'morning' : 'evening'} trip`)
+                : status === 'STARTED' ? officeSlider(r.id, shift, 'COMPLETE', 'Slide to complete trip')
+                : status === 'COMPLETED' ? `<div class="h-12 rounded-2xl flex items-center justify-center text-sm font-black" style="background:#d1fae5;color:#047857 !important;">✓ Trip completed</div>`
+                : `<div class="h-12 rounded-2xl flex items-center justify-center text-xs font-bold" style="background:#eef2f6;color:#64748b !important;"><i class="fas fa-lock mr-1.5"></i>Starts ${officeDayLabel(day)} at ${fmt12(baseTime)}</div>`;
+
+            left.innerHTML = `${chips}${header}
+                <div class="flex-1 min-h-0 overflow-y-auto pr-1 pt-1">${line}</div>
+                <div class="flex items-center gap-2 shrink-0 pt-1">
+                    <div class="flex-1">${footer}</div>
+                    <button onclick="officeNavigateNext('${r.id}','${shift}')" title="Navigate" class="h-12 w-12 rounded-2xl flex items-center justify-center cursor-pointer shrink-0" style="background:#eef2f6;"><i class="fas fa-diamond-turn-right" style="color:#2563eb !important;"></i></button>
+                </div>`;
+
+            // Right side under the map: week strip + payments
+            const week = officeWeek(r.id);
+            const weekHtml = week ? (week.length ? `<div class="grid grid-cols-7 gap-1">${week.map(w => {
+                const n = w[shift] || 0, isNext = next && w.day === next.day;
+                return `<div class="rounded-lg py-1 text-center" style="background:${!w.runs ? 'transparent' : isNext ? 'linear-gradient(135deg,#14323B,#0f766e)' : '#eef2f6'};${!w.runs ? 'border:1px dashed #cbd5e1;' : ''}">
+                    <div class="text-[8px] font-bold" style="color:${isNext ? '#99f6e4' : '#64748b'} !important;">${officeWeekday(w.day)}</div>
+                    <div class="text-xs font-black" style="color:${isNext ? '#fff' : w.runs ? '#0f172a' : '#cbd5e1'} !important;">${w.runs ? n : '–'}</div></div>`;
+            }).join('')}</div>` : `<p class="text-[10px] text-slate-400">Week view unavailable right now.</p>`) : `<p class="text-[10px] text-slate-400"><i class="fas fa-spinner fa-spin mr-1"></i>Loading week…</p>`;
+            const subs = r.subscriptions.filter(s => s.status === 'ACTIVE');
+            const amt = s => Number(s.amount || r.monthly_price * (s.seats || 1));
+            const total = subs.reduce((t, s) => t + amt(s), 0);
+            const got = subs.filter(s => s.payment_status === 'PAID').reduce((t, s) => t + amt(s), 0);
+            const due = subs.filter(s => s.payment_status !== 'PAID');
+            side.innerHTML = `<div class="space-y-1"><p class="text-[10px] font-black text-slate-900 uppercase tracking-wide"><i class="fas fa-calendar-week mr-1" style="color:#0f766e !important;"></i>This week • ${shift === 'MORNING' ? 'Morning' : 'Evening'}</p>${weekHtml}</div>
+                <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-200">
+                    <p class="text-[11px] font-black text-slate-900"><i class="fas fa-wallet mr-1" style="color:#0f766e !important;"></i>${pkr(got)} <span class="text-[10px] font-bold text-slate-400">of ${pkr(total)} collected</span></p>
+                    <span class="text-[10px] font-bold" style="color:${due.length ? '#b45309' : '#047857'} !important;">${due.length ? due.length + ' due' : '✓ all paid'}</span>
+                </div>
+                ${due.map(s => `<div class="flex items-center justify-between gap-2 text-[11px]"><span class="truncate font-bold text-slate-800">${escHtml(s.passenger_name || 'Rider')} ${officePayChip(s)}</span>
+                    <span class="flex gap-1 shrink-0"><button onclick="openOfficeMarkPaid('${s.id}', ${amt(s)}, ${JSON.stringify(s.passenger_name || '').replace(/"/g, '&quot;')})" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer" style="background:#d1fae5;color:#047857 !important;">Mark paid</button>${officeChatBtn(r, s.passenger_id, s.passenger_name || 'Rider', true)}</span></div>`).join('')}`;
+            officeEmbedDraw(r, shift, null, status === 'STARTED');
+        }
+
+        // ---------- PASSENGER: Boarding Pass (left) + live map (right) ----------
+        function officePassengerActiveRender(mine) {
+            const left = document.getElementById('officeActiveLeftCard');
+            const side = document.getElementById('officeActiveSide');
+            if (!left || !side) return;
+            if (!mine.length) {
+                left.innerHTML = `<div class="flex-1 rounded-2xl flex flex-col items-center justify-center text-center space-y-2 p-6" style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
+                    <i class="fas fa-ticket text-2xl" style="color:#0f766e !important;"></i><p class="text-sm font-bold text-slate-900">No office pass yet</p>
+                    <p class="text-xs text-slate-500">Book a seat in "Captain Office Routes" or broadcast a commute request — your pass will appear here.</p>
+                    <button onclick="switchOfficeTab('ROUTES')" class="px-4 py-2 rounded-xl text-xs font-black cursor-pointer" style="${OFFICE_BTN}">Find office routes</button></div>`;
+                side.innerHTML = '';
+                officeEmbedDraw(null);
+                return;
+            }
+            if (!officePassSel || !mine.some(m => m.s.id === officePassSel)) officePassSel = (mine.find(m => m.s.status === 'ACTIVE') || mine[0]).s.id;
+            const { r, s } = mine.find(m => m.s.id === officePassSel);
+            const active = s.status === 'ACTIVE', offered = s.status === 'OFFERED', expired = s.status === 'EXPIRED';
+            const next = active ? officeNextRide(r, s.shift) : null;
+            const d = next ? getOfficeDaily(r.id, next.shift, next.day) : null;
+            const me = d ? (d.riders.find(x => x.sub_id === s.id) || { attendance: 'COMING', stage: 'WAITING' }) : null;
+            const status = d ? d.trip_status : 'NOT_STARTED';
+            const evening = next && next.shift === 'EVENING';
+            const order = r.stops.map((_, i) => i);
+            if (evening) order.reverse();
+            const myK = order.indexOf(r.stops.indexOf(s.stop));
+            const car = status === 'STARTED' ? officeCarOnLine(r, order) : null;
+            let live;
+            if (!active) live = offered ? '🎁 The Captain offered you this seat' : expired ? 'Pass expired — renew to ride again' : '⏳ Waiting for the Captain to approve';
+            else if (!next) live = 'No upcoming rides this week';
+            else if (me && me.attendance === 'SKIP') live = `<span style="color:#be123c !important;">You're skipping ${officeDayLabel(next.day).toLowerCase()}'s ${next.shift.toLowerCase()} ride</span>`;
+            else if (me && me.stage === 'ARRIVED') live = '<b style="color:#0f766e !important;">🔔 Your Captain is at your stop!</b>';
+            else if (me && me.stage === 'ONBOARD') live = '🚗 On board — enjoy the ride';
+            else if (me && me.stage === 'DROPPED') live = '✓ Dropped off';
+            else if (status === 'STARTED') {
+                const away = car ? Math.max(0, myK - car.index - (car.frac > 0.5 ? 1 : 0)) : null;
+                live = `<b style="color:#0369a1 !important;">Captain is on the way${away != null ? ` • ${away === 0 ? 'next stop is yours' : away + ' stop' + (away > 1 ? 's' : '') + ' away'}` : ''}</b>`;
+            } else live = `Starts in <b data-office-at="${next.at.getTime()}">${officeCountdown(next.at)}</b>`;
+            const mini = order.map((idx, k) => {
+                const last = k === order.length - 1, isMine = idx === r.stops.indexOf(s.stop);
+                return `${k ? `<span class="relative flex-1 h-1 rounded-full" style="background:${car && k <= car.index ? '#10b981' : '#99f6e4'};">${car && car.index === k - 1 ? `<span class="absolute -top-2.5 w-5 h-5 rounded-full flex items-center justify-center" style="left:calc(${Math.round(car.frac * 100)}% - 10px);background:#0f766e;border:2px solid #fff;"><i class="fas fa-car-side text-[8px]" style="color:#fff !important;"></i></span>` : ''}</span>` : ''}
+                    <span class="shrink-0 rounded-full ${last ? 'w-4 h-4 flex items-center justify-center' : 'w-3 h-3'}" style="background:${last ? '#0f766e' : isMine ? '#2563eb' : '#f59e0b'};${isMine ? 'box-shadow:0 0 0 4px rgba(37,99,235,0.25);' : ''}">${last ? '<i class="fas fa-building text-[7px]" style="color:#fff !important;"></i>' : ''}</span>`;
+            }).join('');
+            const coming = !me || me.attendance === 'COMING';
+            const canToggle = active && next && status === 'NOT_STARTED';
+            const passChips = mine.length > 1 ? `<div class="flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">${mine.map(m => `<button onclick="officePassSel='${m.s.id}'; officeRenderLists();" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer" style="${m.s.id === s.id ? OFFICE_BTN : OFFICE_PILL}">${escHtml(m.r.title)}</button>`).join('')}</div>` : '';
+            left.innerHTML = `${passChips}
+                <div class="relative overflow-hidden rounded-[22px] p-4 shrink-0" style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);">
+                    ${!active ? `<div class="absolute top-3 -right-9 rotate-45 px-9 py-0.5 text-[9px] font-black" style="background:${offered ? '#2563eb' : expired ? '#64748b' : '#f59e0b'};color:#fff !important;">${offered ? 'OFFER' : expired ? 'EXPIRED' : 'PENDING'}</div>` : ''}
+                    <div class="flex items-center justify-between"><span class="text-[9px] font-mono font-black tracking-widest" style="color:#99f6e4 !important;">GHAR CHALAIN • OFFICE PASS</span>
+                        <span class="text-[9px] font-mono font-bold" style="color:#99f6e4 !important;">${r.id}</span></div>
+                    <div class="flex items-center justify-between gap-2 mt-1.5">
+                        <div class="min-w-0"><p class="text-[9px] font-bold uppercase" style="color:#99f6e4 !important;">${evening ? 'From' : 'Pickup'}</p><p class="font-display text-base font-black truncate" style="color:#fff !important;">${escHtml(evening ? r.stops[r.stops.length - 1] : s.stop)}</p></div>
+                        <i class="fas fa-arrow-right-long text-lg shrink-0" style="color:#5eead4 !important;"></i>
+                        <div class="min-w-0 text-right"><p class="text-[9px] font-bold uppercase" style="color:#99f6e4 !important;">${evening ? 'Drop-off' : 'Office'}</p><p class="font-display text-base font-black truncate" style="color:#fff !important;">${escHtml(evening ? s.stop : r.stops[r.stops.length - 1])}</p></div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2 mt-2">
+                        ${[[next ? officeDayLabel(next.day) : '—', 'Next ride'], [next ? fmt12(next.time) : '—', 'Time'], [`${s.seats || 1}`, 'Seats'], [active ? officePassCode(s.id) : '••••', 'Pass code']].map(([v, l]) => `<div class="min-w-0"><p class="text-[8px] font-bold uppercase" style="color:#99f6e4 !important;">${l}</p><p class="text-xs font-black truncate ${l === 'Pass code' ? 'font-mono tracking-widest' : ''}" style="color:#fff !important;">${v}</p></div>`).join('')}
+                    </div>
+                </div>
+                <div class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2 pt-1">
+                    <div class="flex items-center gap-0 px-1 pt-2">${mini}</div>
+                    <p class="text-[12px] text-slate-700">${live}</p>
+                    ${canToggle ? `<div class="grid grid-cols-2 gap-2">
+                        <button onclick="officeSetAttendance('${r.id}','${s.id}','${next.shift}','COMING','${next.day}')" class="py-2 rounded-xl text-xs font-black cursor-pointer" style="${coming ? OFFICE_BTN : OFFICE_PILL}"><i class="fas fa-check mr-1" style="color:${coming ? '#fff' : '#0f766e'} !important;"></i>Coming</button>
+                        <button onclick="officeSetAttendance('${r.id}','${s.id}','${next.shift}','SKIP','${next.day}')" class="py-2 rounded-xl text-xs font-black cursor-pointer" style="${!coming ? 'background:#e11d48;color:#fff !important;' : OFFICE_PILL}"><i class="fas fa-calendar-xmark mr-1" style="color:${!coming ? '#fff' : '#be123c'} !important;"></i>Skip ${officeDayLabel(next.day).toLowerCase()}</button>
+                    </div>` : ''}
+                    ${offered ? `<div class="grid grid-cols-2 gap-2"><button onclick="officeSubAction('${s.id}','accept')" class="py-2 rounded-xl text-xs font-black cursor-pointer" style="${OFFICE_BTN}">Accept offer</button><button onclick="officeSubAction('${s.id}','decline')" class="py-2 rounded-xl text-xs font-bold cursor-pointer" style="${OFFICE_PILL}">Decline</button></div>` : ''}
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                        <div class="flex items-center gap-2 min-w-0 cursor-pointer" onclick="openProfile({ id: '${r.captain_id}' })">
+                            <img src="${escHtml(r.captain_avatar || DEFAULT_AVATAR)}" class="w-9 h-9 rounded-xl object-cover shrink-0">
+                            <div class="min-w-0"><p class="text-[12px] font-black text-slate-900 truncate">${escHtml(r.captain_name || 'Captain')}</p><p class="text-[10px] text-slate-500 truncate">${escHtml(r.vehicle || 'Vehicle')}</p></div>
+                        </div>
+                        ${active ? `<button onclick="officeSubAction('${s.id}','cancel')" class="text-[10px] font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Leave route</button>`
+                            : (!offered ? `<button onclick="officeSubAction('${s.id}','cancel')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer" style="background:#fff1f2;color:#be123c !important;border:1px solid #fecdd3;">Cancel request</button>` : '')}
+                    </div>
+                    ${active || expired ? officePassengerBillingHtml(r, s) : ''}
+                </div>`;
+            side.innerHTML = status === 'STARTED' && coming ? `<p class="text-[11px] font-bold text-center" style="color:#0369a1 !important;"><i class="fas fa-car-side mr-1"></i>Your Captain is live on the map</p>` : '';
+            officeEmbedDraw(r, next ? next.shift : 'MORNING', s.id, status === 'STARTED');
         }
 
         // Profile shortcuts from the Active screens
