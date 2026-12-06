@@ -1418,6 +1418,12 @@
                                     <span id="bidsCountBadge"
                                         class="text-xs bg-slate-900 text-emerald-400 border border-slate-800 px-3 py-1 rounded-full font-mono font-bold">0
                                         Bids</span>
+                                    <button id="passengerActivityBellBtn" type="button" onclick="toggleActivity(event, 'PASSENGER')" title="Activity: bids, confirmations & trip updates"
+                                        class="relative text-slate-400 hover:text-white transition text-sm px-2 py-1 rounded-lg hover:bg-slate-800 cursor-pointer">
+                                        <i class="fas fa-bell"></i>
+                                        <span id="passengerActivityBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center"
+                                            style="background:#e11d48;color:#ffffff !important;">0</span>
+                                    </button>
                                     <button onclick="openBidsModal()" title="Expand all bids"
                                         class="text-slate-400 hover:text-white transition text-sm px-2 py-1 rounded-lg hover:bg-slate-800 cursor-pointer">
                                         <i class="fas fa-expand-alt"></i>
@@ -2010,7 +2016,7 @@
                                 <div class="flex items-center gap-2">
                                     <span id="captainOwnRoutesCount"
                                         class="text-xs bg-slate-900 text-amber-400 border border-slate-800 px-3 py-1 rounded-full font-mono font-bold">0 Bids</span>
-                                    <button id="captainActivityBellBtn" type="button" onclick="toggleCaptainActivity(event)" title="Activity: bookings, cancellations & trip updates"
+                                    <button id="captainActivityBellBtn" type="button" onclick="toggleActivity(event, 'CAPTAIN')" title="Activity: bookings, cancellations & trip updates"
                                         class="relative text-slate-400 hover:text-white transition text-sm px-2 py-1 rounded-lg hover:bg-slate-800 cursor-pointer">
                                         <i class="fas fa-bell"></i>
                                         <span id="captainActivityBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center"
@@ -2026,20 +2032,6 @@
                                 <!-- Populated dynamically -->
                             </div>
                         </div>
-                    </div>
-
-                    <!-- CAPTAIN ACTIVITY DROPDOWN (🔔 bookings / cancellations / trip updates) -->
-                    <div id="captainActivityPopover" class="hidden fixed z-[300] w-[calc(100vw-32px)] sm:w-[340px] rounded-[20px] p-3 shadow-2xl"
-                        style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);border:1px solid rgba(255,255,255,0.95);box-shadow:0 16px 36px -6px rgba(15,23,42,0.25);"
-                        onclick="event.stopPropagation()">
-                        <div class="flex items-center justify-between pb-2 mb-1.5 border-b border-slate-200">
-                            <span class="text-xs font-black text-slate-900 flex items-center gap-1.5 font-display"><i class="fas fa-bell text-amber-500"></i> Activity</span>
-                            <div class="flex items-center gap-2">
-                                <button type="button" onclick="clearCaptainActivity()" class="text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">Clear</button>
-                                <button type="button" onclick="closeCaptainActivity()" class="text-slate-400 hover:text-slate-900 text-xs px-1 cursor-pointer"><i class="fas fa-times"></i></button>
-                            </div>
-                        </div>
-                        <div id="captainActivityList" class="max-h-[320px] overflow-y-auto space-y-1 pr-0.5"></div>
                     </div>
 
                     <!-- CAPTAIN ROUTES FULLSCREEN MODAL -->
@@ -3639,6 +3631,7 @@
                 ));
                 if (isMyRide) {
                     playChimeNewBid();
+                    if (currentRole === 'PASSENGER' && data.bid) pushActivity('PASSENGER', 'bid', `${data.bid.captain_name || 'Captain'} bid PKR ${data.bid.amount} on your ride`);
                 }
                 renderAll();
             }
@@ -3667,6 +3660,7 @@
                 if (isMyRide || isMyBid) {
                     playChimeAccepted();
                     showToast(`Ride Confirmed! Moved to Active Tab (${data.ride_id})`, 'fa-check-circle');
+                    if (isMyRide && currentRole === 'PASSENGER') pushActivity('PASSENGER', 'accepted', `Ride ${data.ride_id} confirmed with ${(data.ride.accepted_bid && data.ride.accepted_bid.captain_name) || 'Captain'} • PKR ${(data.ride.accepted_bid && data.ride.accepted_bid.amount) || ''}`);
                     if (isMyBid && currentRole === 'CAPTAIN') pushCaptainActivity('accepted', `${data.ride.passenger_name || 'Passenger'} accepted your bid on ride ${data.ride_id}`);
                     if (isMyRide && currentRole === 'PASSENGER') {
                         showTrackingModal(data.ride);
@@ -3685,16 +3679,20 @@
                     if (currentRole === 'PASSENGER') {
                         if (data.status === 'EN_ROUTE') {
                             showToast('Captain is on the way to your pickup location!', 'fa-car-side');
+                            pushActivity('PASSENGER', 'onway', 'Captain is on the way to pickup');
                         } else if (data.status === 'ARRIVED_PICKUP') {
                             playChimeAccepted();
                             showToast('🔔 Captain has arrived at pickup! Tap Start Ride once seated.', 'fa-bell');
+                            pushActivity('PASSENGER', 'arrived', 'Captain has arrived at pickup');
                             if ('Notification' in window && Notification.permission === 'granted') {
                                 new Notification('Ghar Chalain — Captain Arrived!', { body: 'Your captain has arrived at the pickup point. Tap Start Ride once inside.' });
                             }
                         } else if (data.status === 'TRIP_STARTED') {
                             showToast('Trip started! Have a safe journey.', 'fa-road');
+                            pushActivity('PASSENGER', 'onway', 'Trip started • have a safe journey');
                         } else if (data.status === 'COMPLETED') {
                             showToast('Arrived safely at destination!', 'fa-flag-checkered');
+                            pushActivity('PASSENGER', 'completed', 'Trip completed • arrived at destination');
                         }
                     }
                 }
@@ -3775,6 +3773,7 @@
                 if (isMyBooking && !data.instant) { // instant bookings already toasted by the booking call
                     playChimeAccepted();
                     showToast(`Seat Confirmed! Moved to Active Ride (${data.trip?.origin?.name || 'Origin'} ➔ ${data.trip?.destination?.name || 'Destination'})`, 'fa-check-circle');
+                    pushActivity('PASSENGER', 'accepted', `Captain confirmed your ${data.booking.seats || 1} seat(s) • PKR ${data.booking.amount}`);
                     if (currentRole === 'PASSENGER') {
                         renderAll();
                         switchAppTab('PASSENGER-ACTIVE');
@@ -3797,16 +3796,20 @@
                 if (isMyBooking && currentRole === 'PASSENGER') {
                     if (data.status === 'EN_ROUTE') {
                         showToast('Captain is on the way to your pickup location!', 'fa-car-side');
+                        pushActivity('PASSENGER', 'onway', 'Captain is on the way to pickup');
                     } else if (data.status === 'ARRIVED_PICKUP') {
                         playChimeAccepted();
                         showToast('🔔 Captain has arrived at pickup! Tap Start Ride once seated.', 'fa-bell');
+                        pushActivity('PASSENGER', 'arrived', 'Captain has arrived at pickup');
                         if ('Notification' in window && Notification.permission === 'granted') {
                             new Notification('Ghar Chalain — Captain Arrived!', { body: 'Your captain has arrived at the pickup point.' });
                         }
                     } else if (data.status === 'TRIP_STARTED') {
                         showToast('Trip started! Have a safe journey.', 'fa-road');
+                        pushActivity('PASSENGER', 'onway', 'Trip started • have a safe journey');
                     } else if (data.status === 'COMPLETED') {
                         showToast('Arrived safely at destination!', 'fa-flag-checkered');
+                        pushActivity('PASSENGER', 'completed', 'Trip completed • arrived at destination');
                     }
                 }
                 if (currentRole === 'CAPTAIN' && (data.status === 'COMPLETED' || data.status === 'CANCELLED')
@@ -3830,8 +3833,10 @@
                 } else if (data.event === 'EXTRA_SEATS_ACCEPTED' && isMyBooking && currentRole === 'PASSENGER') {
                     playChimeAccepted();
                     showToast(`Extra seat confirmed! You now have ${b.seats} seats.`, 'fa-check-circle');
+                    pushActivity('PASSENGER', 'accepted', `Extra seat confirmed • you now have ${b.seats} seats`);
                 } else if (data.event === 'EXTRA_SEATS_DECLINED' && isMyBooking && currentRole === 'PASSENGER') {
                     showToast('Captain declined the extra seat request.', 'fa-times-circle');
+                    pushActivity('PASSENGER', 'declined', 'Captain declined your extra seat request');
                 } else if (data.event === 'SEATS_CANCELLED' && currentRole === 'CAPTAIN' && isMyCaptainTrip(data.trip)) {
                     playChimeNewBid();
                     showToast(`${b.passenger_name || 'Passenger'} cancelled ${data.cancelled_seats} seat(s)${data.late ? ' • LATE cancellation' : ''}. Seat is open again.`, 'fa-user-minus');
@@ -3848,6 +3853,7 @@
                 );
                 if (isMyBooking) {
                     showToast(`Seat bid was declined by Captain.`, 'fa-times-circle');
+                    pushActivity('PASSENGER', 'declined', 'Captain declined your seat bid');
                 }
                 renderCaptainTrips();
                 renderCaptainOwnRoutes();
@@ -4905,14 +4911,17 @@
                 return { amount: d.amount, seats: d.seats, remaining: BID_EXPIRY_SECONDS - elapsed };
             } catch(e) { return null; }
         }
-        // ================= CAPTAIN ACTIVITY BELL (bookings, cancellations, trip updates) =================
-        // Kept for this browser session (sessionStorage), newest first.
-        let captainActivity = [];
-        let captainActivityUnread = 0;
+
+        // ================= ACTIVITY BELL (Captain & Passenger) =================
+        // Bookings, bids, cancellations & trip updates per role, newest first. Kept for this browser session.
+        const activityStore = { CAPTAIN: { list: [], unread: 0 }, PASSENGER: { list: [], unread: 0 } };
+        let activityOpenRole = null;
         try {
-            captainActivity = JSON.parse(sessionStorage.getItem('captainActivity') || '[]');
-            captainActivityUnread = parseInt(sessionStorage.getItem('captainActivityUnread') || '0') || 0;
-        } catch (e) { captainActivity = []; captainActivityUnread = 0; }
+            ['CAPTAIN', 'PASSENGER'].forEach(r => {
+                activityStore[r].list = JSON.parse(sessionStorage.getItem('activity_' + r) || '[]');
+                activityStore[r].unread = parseInt(sessionStorage.getItem('activityUnread_' + r) || '0') || 0;
+            });
+        } catch (e) {}
 
         const ACTIVITY_STYLE = {
             booked:    ['fa-check-circle', '#047857'],
@@ -4921,41 +4930,72 @@
             late:      ['fa-user-minus', '#be123c'],
             extra:     ['fa-user-plus', '#b45309'],
             bid:       ['fa-hand-holding-usd', '#b45309'],
+            onway:     ['fa-car-side', '#0f766e'],
+            arrived:   ['fa-map-pin', '#0f766e'],
             completed: ['fa-flag-checkered', '#0f766e'],
+            declined:  ['fa-times-circle', '#be123c'],
             info:      ['fa-info-circle', '#475569']
         };
 
-        function saveCaptainActivity() {
+        function saveActivity(role) {
             try {
-                sessionStorage.setItem('captainActivity', JSON.stringify(captainActivity.slice(0, 50)));
-                sessionStorage.setItem('captainActivityUnread', String(captainActivityUnread));
+                sessionStorage.setItem('activity_' + role, JSON.stringify(activityStore[role].list.slice(0, 50)));
+                sessionStorage.setItem('activityUnread_' + role, String(activityStore[role].unread));
             } catch (e) {}
         }
 
-        function pushCaptainActivity(kind, text) {
+        function pushActivity(role, kind, text) {
+            const st = activityStore[role];
+            if (!st) return;
             const d = new Date();
             let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
-            captainActivity.unshift({ kind, text, time: `${h}:${String(d.getMinutes()).padStart(2, '0')} ${ap}` });
-            captainActivity = captainActivity.slice(0, 50);
-            const pop = document.getElementById('captainActivityPopover');
-            if (!pop || pop.classList.contains('hidden')) captainActivityUnread++;
-            saveCaptainActivity();
-            renderCaptainActivity();
+            st.list.unshift({ kind, text, time: `${h}:${String(d.getMinutes()).padStart(2, '0')} ${ap}` });
+            st.list = st.list.slice(0, 50);
+            if (activityOpenRole !== role) st.unread++;
+            saveActivity(role);
+            renderActivity(role);
+        }
+        // Captain shortcut used by existing hooks
+        function pushCaptainActivity(kind, text) { pushActivity('CAPTAIN', kind, text); }
+
+        function ensureActivityPopover() {
+            let pop = document.getElementById('activityPopover');
+            if (pop) return pop;
+            // Lives on <body> so it works from any tab and is never clipped by a card
+            pop = document.createElement('div');
+            pop.id = 'activityPopover';
+            pop.className = 'hidden fixed z-[300] rounded-[20px] p-3 shadow-2xl';
+            pop.style.cssText = 'background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);border:1px solid rgba(255,255,255,0.95);box-shadow:0 16px 36px -6px rgba(15,23,42,0.25);';
+            pop.onclick = (e) => e.stopPropagation();
+            pop.innerHTML = `
+                <div class="flex items-center justify-between pb-2 mb-1.5 border-b border-slate-200">
+                    <span class="text-xs font-black text-slate-900 flex items-center gap-1.5 font-display"><i class="fas fa-bell text-amber-500"></i> Activity</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="clearActivity()" class="text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">Clear</button>
+                        <button type="button" onclick="closeActivity()" class="text-slate-400 hover:text-slate-900 text-xs px-1 cursor-pointer"><i class="fas fa-times"></i></button>
+                    </div>
+                </div>
+                <div id="activityList" class="max-h-[320px] overflow-y-auto space-y-1 pr-0.5"></div>`;
+            document.body.appendChild(pop);
+            return pop;
         }
 
-        function renderCaptainActivity() {
-            const badge = document.getElementById('captainActivityBadge');
+        function renderActivity(role) {
+            const st = activityStore[role];
+            if (!st) return;
+            const badge = document.getElementById(role === 'CAPTAIN' ? 'captainActivityBadge' : 'passengerActivityBadge');
             if (badge) {
-                badge.classList.toggle('hidden', captainActivityUnread <= 0);
-                badge.innerText = captainActivityUnread > 9 ? '9+' : String(captainActivityUnread);
+                badge.classList.toggle('hidden', st.unread <= 0);
+                badge.innerText = st.unread > 9 ? '9+' : String(st.unread);
             }
-            const list = document.getElementById('captainActivityList');
+            if (activityOpenRole !== role) return;
+            const list = document.getElementById('activityList');
             if (!list) return;
-            if (!captainActivity.length) {
-                list.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-6">No activity yet. Bookings, cancellations and trip updates will show here.</p>`;
+            if (!st.list.length) {
+                list.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-6">No activity yet. ${role === 'CAPTAIN' ? 'Bookings, cancellations and trip updates' : 'Captain bids, confirmations and trip updates'} will show here.</p>`;
                 return;
             }
-            list.innerHTML = captainActivity.map(a => {
+            list.innerHTML = st.list.map(a => {
                 const [icon, color] = ACTIVITY_STYLE[a.kind] || ACTIVITY_STYLE.info;
                 return `<div class="flex items-start gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-100">
                     <i class="fas ${icon} text-[11px] mt-0.5 shrink-0" style="color:${color} !important;"></i>
@@ -4965,43 +5005,46 @@
             }).join('');
         }
 
-        function toggleCaptainActivity(e) {
+        function toggleActivity(e, role) {
             if (e) e.stopPropagation();
-            const pop = document.getElementById('captainActivityPopover');
-            if (!pop) return;
-            if (!pop.classList.contains('hidden')) { closeCaptainActivity(); return; }
-            // Position under the bell (fixed so the card's overflow can't clip it)
-            const btn = document.getElementById('captainActivityBellBtn');
+            const pop = ensureActivityPopover();
+            if (!pop.classList.contains('hidden') && activityOpenRole === role) { closeActivity(); return; }
+            const btn = document.getElementById(role === 'CAPTAIN' ? 'captainActivityBellBtn' : 'passengerActivityBellBtn');
             const r = btn ? btn.getBoundingClientRect() : { bottom: 120, right: window.innerWidth - 16 };
             const width = Math.min(340, window.innerWidth - 32);
+            pop.style.width = `${width}px`;
             pop.style.top = `${Math.round(r.bottom + 8)}px`;
             pop.style.left = `${Math.round(Math.max(16, Math.min(r.right - width, window.innerWidth - width - 16)))}px`;
+            activityOpenRole = role;
+            activityStore[role].unread = 0;
+            saveActivity(role);
             pop.classList.remove('hidden');
-            captainActivityUnread = 0;
-            saveCaptainActivity();
-            renderCaptainActivity();
+            renderActivity(role);
         }
 
-        function closeCaptainActivity() {
-            const pop = document.getElementById('captainActivityPopover');
+        function closeActivity() {
+            const pop = document.getElementById('activityPopover');
             if (pop) pop.classList.add('hidden');
+            activityOpenRole = null;
         }
 
-        function clearCaptainActivity() {
-            captainActivity = [];
-            captainActivityUnread = 0;
-            saveCaptainActivity();
-            renderCaptainActivity();
+        function clearActivity() {
+            const role = activityOpenRole;
+            if (!role) return;
+            activityStore[role].list = [];
+            activityStore[role].unread = 0;
+            saveActivity(role);
+            renderActivity(role);
         }
 
         document.addEventListener('click', (e) => {
-            const pop = document.getElementById('captainActivityPopover');
-            const btn = document.getElementById('captainActivityBellBtn');
-            if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && !(btn && btn.contains(e.target))) closeCaptainActivity();
+            const pop = document.getElementById('activityPopover');
+            if (!pop || pop.classList.contains('hidden')) return;
+            const btns = ['captainActivityBellBtn', 'passengerActivityBellBtn'].map(id => document.getElementById(id));
+            if (!pop.contains(e.target) && !btns.some(b => b && b.contains(e.target))) closeActivity();
         });
-        window.addEventListener('resize', closeCaptainActivity);
-        setTimeout(renderCaptainActivity, 0);
-
+        window.addEventListener('resize', closeActivity);
+        setTimeout(() => { renderActivity('CAPTAIN'); renderActivity('PASSENGER'); }, 0);
         // Passenger route card UI state (kept across live re-renders)
         const bookSeatChoice = {};   // tripId -> seats chosen for Accept / Counter-Bid
         const counterDraft = {};     // tripId -> counter-bid amount being typed
@@ -5058,10 +5101,10 @@
                                 ${Array.from({ length: maxBookSeats }, (_, i) => `<option value="${i + 1}" ${i + 1 === chosenSeats ? 'selected' : ''}>${i + 1} Seat${i > 0 ? 's' : ''}</option>`).join('')}
                            </select>`;
                     acceptHtml = `
-                    <div class="flex items-center justify-end gap-2">
+                    <div class="flex items-center justify-end gap-2 w-full sm:w-auto">
                         ${seatPicker}
                         <button onclick="submitPassengerDirectBooking('${t.id}', ${t.seat_price})"
-                            class="py-2.5 px-4 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-md"
+                            class="flex-1 sm:flex-none justify-center py-2.5 px-4 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-md"
                             style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
                             <i class="fas fa-check" style="color:#ffffff !important;"></i>
                             <span id="acceptLbl-${t.id}" style="color:#ffffff !important;">Accept • PKR ${bookTotal}</span>
@@ -5074,7 +5117,7 @@
                         ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'].includes(myBooking.status);
                     // Confirmed + extra-seat action share one row
                     const extraHtml = myBooking.extra_seats_pending
-                        ? `<div class="shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold text-center text-amber-700 bg-amber-50 border border-amber-200 whitespace-nowrap" title="Waiting for Captain"><i class="fas fa-hourglass-half mr-1"></i>+${myBooking.extra_seats_pending} seat${myBooking.extra_seats_pending > 1 ? "s" : ""} pending</div>`
+                        ? `<div class="w-full sm:w-auto shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold text-center text-amber-700 bg-amber-50 border border-amber-200 whitespace-nowrap" title="Waiting for Captain"><i class="fas fa-hourglass-half mr-1"></i>+${myBooking.extra_seats_pending} seat${myBooking.extra_seats_pending > 1 ? "s" : ""} pending</div>`
                         : (canAddSeat ? (() => {
                             // Same dropdown style as the seat selects in Post Ride / Post Route
                             const maxExtra = Math.min(seatInfo.left, 3);
@@ -5085,15 +5128,15 @@
                                 ${Array.from({ length: maxExtra }, (_, i) => `<option value="${i + 1}" ${i + 1 === chosen ? 'selected' : ''}>+${i + 1} Seat${i > 0 ? 's' : ''}</option>`).join('')}
                             </select>
                             <button id="extraSeatAddBtn-${t.id}" onclick="requestExtraSeat('${t.id}', '${myBooking.id}')" title="Request extra seats"
-                                class="shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                                class="flex-1 sm:flex-none shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                                 style="background:#ffffff;border:1px solid #cbd5e1;color:#0f172a !important;">
                                 <i class="fas fa-user-plus" style="color:#0f766e !important;"></i> <span>Add • PKR ${t.seat_price * chosen}</span>
                             </button>`;
                         })() : '');
                     actionHtml = `
-                    <div class="pt-1 flex items-stretch gap-2">
+                    <div class="pt-1 flex flex-wrap sm:flex-nowrap items-stretch gap-2">
                         <button onclick="switchAppTab('PASSENGER-ACTIVE')"
-                            class="flex-1 min-w-0 py-2 px-3 font-extrabold text-xs rounded-xl transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+                            class="w-full sm:w-auto sm:flex-1 min-w-0 py-2 px-3 font-extrabold text-xs rounded-xl transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
                             style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
                             <i class="fas fa-check-circle" style="color:#ffffff !important;"></i>
                             <span class="truncate" style="color:#ffffff !important;">${myBooking.seats > 1 ? myBooking.seats + ' seats' : 'Seat'} confirmed • View Active Ride</span>
@@ -5138,7 +5181,7 @@
                 <div class="p-4 bg-slate-950 border border-teal-900/50 rounded-2xl space-y-3 shadow-md flex flex-col justify-between">
                     <div class="space-y-2">
                         <!-- Route + departure (replaces the separate ID row so the card doesn't grow) -->
-                        <div class="flex items-center justify-between gap-2 border-b border-slate-900 pb-2">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-slate-900 pb-2">
                             <div class="flex items-center gap-2 min-w-0">
                                 <h4 class="text-sm font-bold text-white truncate">${escHtml(t.origin.name)} ➔ ${escHtml(t.destination.name)}</h4>
                                 <span class="text-slate-300 shrink-0">•</span>
@@ -5147,7 +5190,7 @@
                             <div class="shrink-0">${seatBarHtml(seatInfo)}</div>
                         </div>
                         <!-- Captain profile card (same style as Active Ride) with price on the right -->
-                        <div class="p-2.5 rounded-2xl flex items-center justify-between gap-3"
+                        <div class="p-2.5 rounded-2xl flex ${acceptHtml ? "flex-col sm:flex-row sm:items-center" : "items-center"} justify-between gap-2 sm:gap-3"
                             style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <img src="${escHtml(t.captain_avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80')}"
@@ -5158,7 +5201,7 @@
                                     <p class="text-[10px] font-semibold truncate" style="color:#0f172a !important;">${escHtml(t.vehicle || 'Registered Vehicle')}${acceptHtml ? ` • <span class="font-black" style="color:#0f766e !important;">PKR ${t.seat_price}</span><span class="font-mono" style="color:#64748b !important;"> / ${isPrivateTrip(t) ? 'full car' : 'seat'}</span>` : ''}</p>
                                 </div>
                             </div>
-                            <div class="text-right shrink-0">
+                            <div class="text-right shrink-0 ${acceptHtml ? "w-full sm:w-auto" : ""}">
                                 ${acceptHtml ? acceptHtml : `
                                 <div class="font-display text-base font-black" style="color:#0f172a !important;">PKR ${t.seat_price}</div>
                                 <div class="text-[9px] font-mono font-bold uppercase tracking-wider" style="color:#64748b !important;">${isPrivateTrip(t) ? 'Full Car' : 'Per Seat'}</div>`}
@@ -5512,12 +5555,7 @@
                 </div>
                 `;
             } else if (activeBids.length === 0) {
-                idleHtml = `
-                <div class="mt-2.5 pt-2 border-t border-slate-800 text-center py-2">
-                    <p class="text-[10px] text-slate-400"><i class="fas fa-satellite-dish text-amber-400 mr-1 animate-pulse"></i> Live Captain Bids Monitor</p>
-                    <p class="text-[9px] text-slate-500">Broadcasting live to captains across Pakistan... Counter-bids will appear here in real-time.</p>
-                </div>
-                `;
+                idleHtml = `<p class="pt-1.5 border-t border-slate-800 text-[10px] text-slate-400 text-center"><i class="fas fa-satellite-dish text-amber-400 mr-1 animate-pulse"></i>Waiting for Captain bids…</p>`;
             }
 
             const pAvatar = (currentUser && currentUser.avatar) ? currentUser.avatar : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80';
@@ -5526,27 +5564,27 @@
             const seatLabel = rType === 'PRIVATE' ? 'Private • Full Car' : `Shared • ${seatCount} seat${seatCount > 1 ? 's' : ''}`;
             const depTime = activeRide.departure_time || (activeRide.notes && activeRide.notes.includes('•') ? activeRide.notes.split('•').pop().trim() : 'Today @ 5:00 PM');
 
+            // Compact 2-line ride summary (same as Captain's Counter-Bids panel) so bids get the space
+            const rideStatusPill = isConfirmedRide
+                ? ['CONFIRMED', 'background:#d1fae5;color:#047857 !important;border-color:#a7f3d0;']
+                : ['ACTIVE', 'background:#d1fae5;color:#047857 !important;border-color:#a7f3d0;'];
             container.innerHTML = `
-            <div class="p-3.5 bg-slate-950 border border-amber-900/50 rounded-2xl space-y-2 shadow-md">
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] text-amber-400 font-mono font-bold">${activeRide.id}</span>
-                    <div class="flex items-center gap-2">
-                        <span class="text-[10px] bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-800/50 font-semibold">ACTIVE</span>
-                        <button onclick="cancelRide('${activeRide.id}')" class="px-2 py-0.5 text-[10px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition active:scale-95 flex items-center gap-1 cursor-pointer">
+            <div class="p-3 bg-slate-950 border border-amber-900/50 rounded-2xl space-y-2 shadow-md">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-white truncate">${escHtml(origName)} ➔ ${escHtml(destName)}</p>
+                        <p class="text-[10px] text-slate-400 font-mono truncate">${activeRide.id} • ${escHtml(depTime)}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-[10px] px-2 py-0.5 rounded border font-bold" style="${rideStatusPill[1]}">${rideStatusPill[0]}</span>
+                        ${isConfirmedRide ? '' : `<button onclick="cancelRide('${activeRide.id}')" class="px-2 py-0.5 text-[10px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition active:scale-95 flex items-center gap-1 cursor-pointer">
                             <i class="fas fa-trash-alt"></i> Cancel
-                        </button>
+                        </button>`}
                     </div>
                 </div>
-                <div class="flex items-center space-x-3">
-                    <img src="${pAvatar}" class="w-9 h-9 rounded-full border-2 border-amber-400 object-cover">
-                    <div>
-                        <p class="text-xs font-bold text-white">${origName} ➔ ${destName}</p>
-                        <p class="text-[10px] text-slate-400">${category} • ${seatLabel} • ${depTime}</p>
-                    </div>
-                </div>
-                <div class="flex items-center justify-between border-t border-slate-900 pt-2">
-                    <div class="text-sm font-black text-emerald-400">PKR ${fare} <span class="text-[10px] text-slate-400 font-normal">/ proposed offer</span></div>
-                    <span class="text-[10px] text-teal-300 bg-teal-950 px-2 py-0.5 rounded border border-teal-800 font-mono">${rType === 'PRIVATE' ? 'Full Car' : `${seatCount} Seat(s)`}</span>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-sm font-black text-emerald-400">PKR ${fare} <span class="text-[10px] text-slate-400 font-normal">/ your offer</span></div>
+                    <span class="text-[10px] font-mono font-bold truncate" style="color:#0f766e !important;">${escHtml(category)} • ${seatLabel}</span>
                 </div>
                 ${bidsHtml}
                 ${idleHtml}
@@ -6144,65 +6182,76 @@
                 const seatBadge = rType === 'PRIVATE' ? 'Private (Full Car)' : `Shared (${seatCount} Seat${seatCount > 1 ? 's' : ''})`;
                 const depTime = r.departure_time || (r.notes && r.notes.includes('•') ? r.notes.split('•').pop().trim() : 'Today @ 5:00 PM');
 
-                // If captain placed a bid, show timer bar + waiting state
+                // Same layout as Captain Routes card: route+time header, passenger profile card, one action row
+                const isMyPost = currentUser && isUserRideOwner(r, currentUser);
+                const pAvatar = r.passenger_avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80';
+                const seatShort = rType === 'PRIVATE' ? 'Full car' : `${seatCount} seat${seatCount > 1 ? 's' : ''}`;
+                const headerHtml = `
+                    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-slate-900 pb-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <h4 class="text-sm font-bold text-white truncate">${escHtml(origName)} ➔ ${escHtml(destName)}</h4>
+                            <span class="text-slate-300 shrink-0">•</span>
+                            <span class="text-[10px] font-mono font-bold text-slate-500 shrink-0">${escHtml(depTime)}</span>
+                        </div>
+                        <span class="text-[10px] font-mono font-bold shrink-0" style="color:#0f766e !important;">${escHtml(r.vehicle_category || 'Comfort')} • ${rType === 'PRIVATE' ? 'Private' : 'Shared'}${isMyPost ? ' • YOUR POST' : ''}</span>
+                    </div>`;
+                const profileLeft = `
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <img src="${escHtml(pAvatar)}" class="w-10 h-10 rounded-xl object-cover shrink-0 border-2 border-white shadow">
+                                <div class="min-w-0">
+                                    <h5 class="font-display font-bold text-xs sm:text-sm truncate" style="color:#0f172a !important;">${escHtml(r.passenger_name || 'Passenger')}</h5>
+                                    <p class="text-[10px] truncate" style="color:#475569 !important;">Passenger • ${seatShort}</p>
+                                    <p class="text-[10px] font-semibold truncate" style="color:#0f172a !important;">Offer • <span class="font-black" style="color:#0f766e !important;">PKR ${fare}</span></p>
+                                </div>
+                            </div>`;
+
+                // Captain already bid → waiting row with timer inside
                 if (myBid) {
                     const pct = Math.max(0, Math.min(100, (myBid.remaining / BID_EXPIRY_SECONDS) * 100));
                     const secs = Math.ceil(myBid.remaining);
                     return `
                     <div class="p-4 bg-slate-950 border border-amber-900/50 rounded-2xl space-y-3 shadow-md flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center justify-between border-b border-slate-900 pb-2">
-                                <span class="text-xs text-amber-400 font-mono font-bold">${r.id}</span>
-                                <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-800/50 font-semibold">${r.vehicle_category} • ${seatBadge}${currentUser && isUserRideOwner(r, currentUser) ? ' • YOUR POST' : ''}</span>
-                            </div>
-                            <div class="mt-2 space-y-0.5">
-                                <h4 class="text-sm font-bold text-white">${origName} ➔ ${destName}</h4>
-                                <p class="text-xs text-slate-300">Passenger: <span class="font-bold text-white">${r.passenger_name}</span> • <span class="text-slate-400 font-mono text-[11px]">${depTime}</span></p>
-                                <div class="text-xs font-mono font-extrabold text-emerald-400">Passenger Offer: PKR ${fare}</div>
+                        <div class="space-y-2">
+                            ${headerHtml}
+                            <div class="p-2.5 rounded-2xl flex items-center justify-between gap-3"
+                                style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
+                                ${profileLeft}
                             </div>
                         </div>
-                        <div class="space-y-1.5 pt-1">
-                            <div class="flex items-center justify-between text-[11px]">
-                                <span class="text-amber-400 font-bold flex items-center gap-1.5"><i class="fas fa-paper-plane text-[10px]"></i> Your Counter-Bid: PKR ${myBid.amount}</span>
-                                <span class="text-slate-400 font-mono" id="capt-bid-secs-${r.id}">${secs}s</span>
-                            </div>
-                            <p class="text-[10px] text-slate-500">Waiting for passenger response. Expires in ${BID_EXPIRY_SECONDS}s.</p>
-                            <div class="relative h-1 bg-slate-800 rounded-full overflow-hidden">
-                                <div id="capt-bid-bar-${r.id}" class="absolute left-0 top-0 h-full bg-amber-500 rounded-full transition-all" style="width:${pct}%"></div>
-                            </div>
+                        <div class="relative overflow-hidden py-2 px-3 rounded-xl flex items-center justify-between gap-2 text-[11px] font-bold"
+                            style="background:#fffbeb;border:1px solid #fde68a;color:#b45309 !important;">
+                            <span class="truncate" style="color:#b45309 !important;"><i class="fas fa-hourglass-half mr-1"></i>Your bid PKR ${myBid.amount} sent • waiting for passenger</span>
+                            <span class="font-mono shrink-0" style="color:#b45309 !important;" id="capt-bid-secs-${r.id}">${secs}s</span>
+                            <div id="capt-bid-bar-${r.id}" class="absolute left-0 bottom-0 h-0.5 bg-amber-500 transition-all" style="width:${pct}%"></div>
                         </div>
                     </div>`;
                 }
 
                 return `
                 <div class="p-4 bg-slate-950 border border-amber-900/50 rounded-2xl space-y-3 shadow-md flex flex-col justify-between">
-                    <div>
-                        <div class="flex items-center justify-between border-b border-slate-900 pb-2">
-                            <span class="text-xs text-amber-400 font-mono font-bold">${r.id}</span>
-                            <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-800/50 font-semibold">${r.vehicle_category} • ${seatBadge}${currentUser && isUserRideOwner(r, currentUser) ? ' • YOUR POST' : ''}</span>
-                        </div>
-                        <div class="mt-2 space-y-0.5">
-                            <h4 class="text-sm font-bold text-white">${origName} ➔ ${destName}</h4>
-                            <p class="text-xs text-slate-300">Passenger: <span class="font-bold text-white">${r.passenger_name}</span> • <span class="text-slate-400 font-mono text-[11px]">${depTime}</span></p>
-                            <div class="text-xs font-mono font-extrabold text-emerald-400">Passenger Offer: PKR ${fare}</div>
+                    <div class="space-y-2">
+                        ${headerHtml}
+                        <div class="p-2.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
+                            style="background:#e8edf4;box-shadow:inset 4px 4px 10px #c5cdd8, inset -4px -4px 10px #ffffff;">
+                            ${profileLeft}
+                            <button onclick="submitCaptainBid('${r.id}', ${fare})"
+                                class="w-full sm:w-auto py-2.5 px-4 rounded-xl text-xs font-black transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shadow-md shrink-0"
+                                style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
+                                <i class="fas fa-check" style="color:#ffffff !important;"></i>
+                                <span style="color:#ffffff !important;">Accept • PKR ${fare}</span>
+                            </button>
                         </div>
                     </div>
-
-                    <div class="space-y-2 pt-1">
-                        <button onclick="submitCaptainBid('${r.id}', ${fare})" class="w-full py-2 px-3 bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs rounded-xl transition active:scale-95 shadow flex items-center justify-center gap-1.5 cursor-pointer">
-                            <i class="fas fa-check-circle"></i>
-                            <span>Accept Offer: PKR ${fare}</span>
-                        </button>
-
-                        <div class="bg-black/50 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
-                            <label class="text-[10px] text-slate-400 font-medium block">Or Propose Higher Counter-Bid (PKR)</label>
-                            <div class="flex space-x-2">
-                                <input id="bidInput-${r.id}" type="number" value="${fare + 200}" step="50" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1 text-xs text-amber-400 font-bold focus:outline-none font-mono">
-                                <button onclick="submitCaptainBid('${r.id}')" class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
-                                    Counter-Bid
-                                </button>
-                            </div>
+                    <div class="flex items-center gap-2">
+                        <div class="relative flex items-center flex-1 min-w-0">
+                            <span class="absolute left-3 text-[11px] font-extrabold" style="color:#b45309 !important;">PKR</span>
+                            <input id="bidInput-${r.id}" type="number" value="${fare + 200}" step="50"
+                                class="w-full rounded-xl py-2 pl-11 pr-3 text-xs font-bold focus:outline-none font-mono" title="Your counter-bid">
                         </div>
+                        <button onclick="submitCaptainBid('${r.id}')"
+                            class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-4 py-2 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer whitespace-nowrap">
+                            Counter-Bid
+                        </button>
                     </div>
                 </div>
             `; }).join('');
@@ -7851,6 +7900,7 @@
                 delete bookSeatChoice[tripId];
                 playChimeAccepted();
                 showToast(`Booked! ${privateTrip ? 'Full car' : seats + ' seat' + (seats > 1 ? 's' : '')} confirmed • PKR ${totalAmount}`, 'fa-check-circle');
+                pushActivity('PASSENGER', 'booked', `Booked ${privateTrip ? 'the full car' : seats + ' seat(s)'} at the Captain's price • PKR ${totalAmount}`);
                 renderAll();
                 if (currentRole === 'PASSENGER') switchAppTab('PASSENGER-ACTIVE');
             } catch (err) {
