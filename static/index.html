@@ -4936,6 +4936,8 @@
 
         let myLastPos = null;   // passenger's own latest GPS fix
 
+        function fmtEtaMin(m) { m = Math.round(m || 0); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`; }
+
         // Passenger's own blue "you are here" dot (with accuracy halo) on their route map
         function drawMyLocationDot(containerId) {
             const st = mapLayerRegistry[containerId];
@@ -6573,7 +6575,7 @@
                 const road = mapLayerRegistry['captainActiveRouteMap'] && mapLayerRegistry['captainActiveRouteMap'].pickup;
                 const km = (road && road.firstLegKm) ? road.firstLegKm : n.legKm;
                 const kmTxt = km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
-                const minTxt = (road && road.firstLegMin) ? ` • ~${road.firstLegMin} min` : "";
+                const minTxt = (road && road.firstLegMin) ? ` • ~${fmtEtaMin(road.firstLegMin)}` : "";
                 subEl.innerText = `Next pickup ${n.order}: ${String(n.item.passenger_name || "Passenger").split(" ")[0]} • ${kmTxt}${minTxt}${n.isLive ? '' : ' (city)'}${plan.stops.length > 1 ? ` • ${plan.stops.length} pickups` : ''}`;
             }
         }
@@ -7259,10 +7261,10 @@
                 if (subMapEl) subMapEl.innerText = `● Live Captain GPS (${carPos.lastUpdated})${passengerGeoWatchId !== null ? ' • 📍 Sharing your location' : ''}`;
                 if (distBadge) distBadge.innerText = `● LIVE • ${remKmTxt}`;
                 const etaMin = roadA && roadA.min;
-                if (ovEta) ovEta.innerText = etaMin ? `~${etaMin} min • ${remKmTxt} to ${targetLbl}` : `${remKmTxt} to ${targetLbl}`;
+                if (ovEta) ovEta.innerText = etaMin ? `~${fmtEtaMin(etaMin)} • ${remKmTxt} to ${targetLbl}` : `${remKmTxt} to ${targetLbl}`;
                 const pillEta = document.getElementById("activeRideSubtitle");
-                if (pillEta && etaMin && (ride.status === "ACCEPTED" || ride.status === "EN_ROUTE")) pillEta.innerText = `Captain arriving in ~${etaMin} min • ${remKmTxt} away`;
-                else if (pillEta && etaMin && ride.status === "TRIP_STARTED") pillEta.innerText = `On trip • ~${etaMin} min to ${dest.name}`;
+                if (pillEta && etaMin && (ride.status === "ACCEPTED" || ride.status === "EN_ROUTE")) pillEta.innerText = `Captain arriving in ~${fmtEtaMin(etaMin)} • ${remKmTxt} away`;
+                else if (pillEta && etaMin && ride.status === "TRIP_STARTED") pillEta.innerText = `On trip • ~${fmtEtaMin(etaMin)} to ${dest.name}`;
             } else {
                 const distKm = ride.distance_km || Math.round(haversineKm(orig.lat, orig.lng, dest.lat, dest.lng));
                 const durMins = ride.estimated_duration_mins || 0;
