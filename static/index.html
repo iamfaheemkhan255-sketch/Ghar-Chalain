@@ -2010,6 +2010,12 @@
                                 <div class="flex items-center gap-2">
                                     <span id="captainOwnRoutesCount"
                                         class="text-xs bg-slate-900 text-amber-400 border border-slate-800 px-3 py-1 rounded-full font-mono font-bold">0 Bids</span>
+                                    <button id="captainActivityBellBtn" type="button" onclick="toggleCaptainActivity(event)" title="Activity: bookings, cancellations & trip updates"
+                                        class="relative text-slate-400 hover:text-white transition text-sm px-2 py-1 rounded-lg hover:bg-slate-800 cursor-pointer">
+                                        <i class="fas fa-bell"></i>
+                                        <span id="captainActivityBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center"
+                                            style="background:#e11d48;color:#ffffff !important;">0</span>
+                                    </button>
                                     <button onclick="openCaptainRoutesModal()" title="Expand all routes & bids"
                                         class="text-slate-400 hover:text-white transition text-sm px-2 py-1 rounded-lg hover:bg-slate-800 cursor-pointer">
                                         <i class="fas fa-expand-alt"></i>
@@ -2020,6 +2026,20 @@
                                 <!-- Populated dynamically -->
                             </div>
                         </div>
+                    </div>
+
+                    <!-- CAPTAIN ACTIVITY DROPDOWN (🔔 bookings / cancellations / trip updates) -->
+                    <div id="captainActivityPopover" class="hidden fixed z-[300] w-[calc(100vw-32px)] sm:w-[340px] rounded-[20px] p-3 shadow-2xl"
+                        style="background:linear-gradient(145deg,#ffffff 0%,#f4f7fb 100%);border:1px solid rgba(255,255,255,0.95);box-shadow:0 16px 36px -6px rgba(15,23,42,0.25);"
+                        onclick="event.stopPropagation()">
+                        <div class="flex items-center justify-between pb-2 mb-1.5 border-b border-slate-200">
+                            <span class="text-xs font-black text-slate-900 flex items-center gap-1.5 font-display"><i class="fas fa-bell text-amber-500"></i> Activity</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="clearCaptainActivity()" class="text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">Clear</button>
+                                <button type="button" onclick="closeCaptainActivity()" class="text-slate-400 hover:text-slate-900 text-xs px-1 cursor-pointer"><i class="fas fa-times"></i></button>
+                            </div>
+                        </div>
+                        <div id="captainActivityList" class="max-h-[320px] overflow-y-auto space-y-1 pr-0.5"></div>
                     </div>
 
                     <!-- CAPTAIN ROUTES FULLSCREEN MODAL -->
@@ -3647,6 +3667,7 @@
                 if (isMyRide || isMyBid) {
                     playChimeAccepted();
                     showToast(`Ride Confirmed! Moved to Active Tab (${data.ride_id})`, 'fa-check-circle');
+                    if (isMyBid && currentRole === 'CAPTAIN') pushCaptainActivity('accepted', `${data.ride.passenger_name || 'Passenger'} accepted your bid on ride ${data.ride_id}`);
                     if (isMyRide && currentRole === 'PASSENGER') {
                         showTrackingModal(data.ride);
                     } else if (isMyBid && currentRole === 'CAPTAIN') {
@@ -3741,6 +3762,7 @@
                 if (isMyTrip) {
                     playChimeNewBid();
                     showToast(`New Seat Bid from ${data.booking.passenger_name}: PKR ${data.booking.amount} (${data.booking.seats} seat(s))`, 'fa-users');
+                    pushCaptainActivity('bid', `Counter-bid from ${data.booking.passenger_name}: PKR ${data.booking.amount} for ${data.booking.seats} seat(s)`);
                 }
                 renderAll();
             }
@@ -3762,6 +3784,7 @@
                 if (currentRole === 'CAPTAIN' && isMyCaptainTrip(data.trip) && data.booking) {
                     selectedCaptainItemId = data.booking.id;
                     showToast(`${data.booking.passenger_name || 'Passenger'} added to Active Routes (${data.trip.available_seats} seat(s) left)`, 'fa-user-check');
+                    pushCaptainActivity(data.instant ? 'booked' : 'accepted', `${data.booking.passenger_name || 'Passenger'} ${data.instant ? 'booked' : 'confirmed for'} ${data.booking.seats} seat(s) • PKR ${data.booking.amount}${data.instant ? ' (your price)' : ''}`);
                 }
                 renderAll();
             }
@@ -3803,6 +3826,7 @@
                 if (data.event === 'EXTRA_SEATS_REQUESTED' && currentRole === 'CAPTAIN' && isMyCaptainTrip(data.trip)) {
                     playChimeNewBid();
                     showToast(`${b.passenger_name || 'Passenger'} wants +${b.extra_seats_pending} seat(s) (PKR ${b.extra_amount_pending})`, 'fa-user-plus');
+                    pushCaptainActivity('extra', `${b.passenger_name || 'Passenger'} requested +${b.extra_seats_pending} seat(s) • PKR ${b.extra_amount_pending}`);
                 } else if (data.event === 'EXTRA_SEATS_ACCEPTED' && isMyBooking && currentRole === 'PASSENGER') {
                     playChimeAccepted();
                     showToast(`Extra seat confirmed! You now have ${b.seats} seats.`, 'fa-check-circle');
@@ -3811,6 +3835,7 @@
                 } else if (data.event === 'SEATS_CANCELLED' && currentRole === 'CAPTAIN' && isMyCaptainTrip(data.trip)) {
                     playChimeNewBid();
                     showToast(`${b.passenger_name || 'Passenger'} cancelled ${data.cancelled_seats} seat(s)${data.late ? ' • LATE cancellation' : ''}. Seat is open again.`, 'fa-user-minus');
+                    pushCaptainActivity(data.late ? 'late' : 'cancelled', `${b.passenger_name || 'Passenger'} cancelled ${data.cancelled_seats} seat(s)${data.late ? ' • LATE' : ''}`);
                 }
                 renderAll();
             }
@@ -4880,6 +4905,103 @@
                 return { amount: d.amount, seats: d.seats, remaining: BID_EXPIRY_SECONDS - elapsed };
             } catch(e) { return null; }
         }
+        // ================= CAPTAIN ACTIVITY BELL (bookings, cancellations, trip updates) =================
+        // Kept for this browser session (sessionStorage), newest first.
+        let captainActivity = [];
+        let captainActivityUnread = 0;
+        try {
+            captainActivity = JSON.parse(sessionStorage.getItem('captainActivity') || '[]');
+            captainActivityUnread = parseInt(sessionStorage.getItem('captainActivityUnread') || '0') || 0;
+        } catch (e) { captainActivity = []; captainActivityUnread = 0; }
+
+        const ACTIVITY_STYLE = {
+            booked:    ['fa-check-circle', '#047857'],
+            accepted:  ['fa-user-check', '#047857'],
+            cancelled: ['fa-user-minus', '#64748b'],
+            late:      ['fa-user-minus', '#be123c'],
+            extra:     ['fa-user-plus', '#b45309'],
+            bid:       ['fa-hand-holding-usd', '#b45309'],
+            completed: ['fa-flag-checkered', '#0f766e'],
+            info:      ['fa-info-circle', '#475569']
+        };
+
+        function saveCaptainActivity() {
+            try {
+                sessionStorage.setItem('captainActivity', JSON.stringify(captainActivity.slice(0, 50)));
+                sessionStorage.setItem('captainActivityUnread', String(captainActivityUnread));
+            } catch (e) {}
+        }
+
+        function pushCaptainActivity(kind, text) {
+            const d = new Date();
+            let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+            captainActivity.unshift({ kind, text, time: `${h}:${String(d.getMinutes()).padStart(2, '0')} ${ap}` });
+            captainActivity = captainActivity.slice(0, 50);
+            const pop = document.getElementById('captainActivityPopover');
+            if (!pop || pop.classList.contains('hidden')) captainActivityUnread++;
+            saveCaptainActivity();
+            renderCaptainActivity();
+        }
+
+        function renderCaptainActivity() {
+            const badge = document.getElementById('captainActivityBadge');
+            if (badge) {
+                badge.classList.toggle('hidden', captainActivityUnread <= 0);
+                badge.innerText = captainActivityUnread > 9 ? '9+' : String(captainActivityUnread);
+            }
+            const list = document.getElementById('captainActivityList');
+            if (!list) return;
+            if (!captainActivity.length) {
+                list.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-6">No activity yet. Bookings, cancellations and trip updates will show here.</p>`;
+                return;
+            }
+            list.innerHTML = captainActivity.map(a => {
+                const [icon, color] = ACTIVITY_STYLE[a.kind] || ACTIVITY_STYLE.info;
+                return `<div class="flex items-start gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-100">
+                    <i class="fas ${icon} text-[11px] mt-0.5 shrink-0" style="color:${color} !important;"></i>
+                    <span class="text-[11px] font-semibold flex-1 min-w-0" style="color:#0f172a !important;">${escHtml(a.text)}</span>
+                    <span class="text-[9px] font-mono font-bold shrink-0" style="color:#94a3b8 !important;">${escHtml(a.time)}</span>
+                </div>`;
+            }).join('');
+        }
+
+        function toggleCaptainActivity(e) {
+            if (e) e.stopPropagation();
+            const pop = document.getElementById('captainActivityPopover');
+            if (!pop) return;
+            if (!pop.classList.contains('hidden')) { closeCaptainActivity(); return; }
+            // Position under the bell (fixed so the card's overflow can't clip it)
+            const btn = document.getElementById('captainActivityBellBtn');
+            const r = btn ? btn.getBoundingClientRect() : { bottom: 120, right: window.innerWidth - 16 };
+            const width = Math.min(340, window.innerWidth - 32);
+            pop.style.top = `${Math.round(r.bottom + 8)}px`;
+            pop.style.left = `${Math.round(Math.max(16, Math.min(r.right - width, window.innerWidth - width - 16)))}px`;
+            pop.classList.remove('hidden');
+            captainActivityUnread = 0;
+            saveCaptainActivity();
+            renderCaptainActivity();
+        }
+
+        function closeCaptainActivity() {
+            const pop = document.getElementById('captainActivityPopover');
+            if (pop) pop.classList.add('hidden');
+        }
+
+        function clearCaptainActivity() {
+            captainActivity = [];
+            captainActivityUnread = 0;
+            saveCaptainActivity();
+            renderCaptainActivity();
+        }
+
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('captainActivityPopover');
+            const btn = document.getElementById('captainActivityBellBtn');
+            if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && !(btn && btn.contains(e.target))) closeCaptainActivity();
+        });
+        window.addEventListener('resize', closeCaptainActivity);
+        setTimeout(renderCaptainActivity, 0);
+
         // Passenger route card UI state (kept across live re-renders)
         const bookSeatChoice = {};   // tripId -> seats chosen for Accept / Counter-Bid
         const counterDraft = {};     // tripId -> counter-bid amount being typed
@@ -5197,46 +5319,26 @@
                     }),
                     ...seatInfo.directRides.map(r => ({ name: r.passenger_name, seats: r.passenger_seats || 1, amount: (r.accepted_bid && r.accepted_bid.amount) || r.proposed_fare || 0, status: r.status }))
                 ];
-                let seatNo = 0;
+                // Counter-Bids panel shows only things that need action: live bids + extra-seat requests.
+                // Confirmed passengers live in Active Routes; accepted/cancelled history goes to the 🔔 bell.
+                const extraRequests = confirmedRows.filter(c => c.extra > 0);
                 let acceptedHtml = '';
-                if (confirmedRows.length > 0) {
+                if (extraRequests.length > 0) {
                     acceptedHtml = `
-                    <div class="mt-2.5 pt-2 border-t border-slate-800 space-y-1.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
-                                <i class="fas fa-check-circle"></i> Confirmed Passengers (${confirmedRows.length})
-                            </span>
-                            <button onclick="switchAppTab('CAPTAIN-ACTIVE')" class="text-[10px] font-bold text-teal-300 hover:underline cursor-pointer">Manage →</button>
-                        </div>
-                        ${confirmedRows.map(c => {
-                            const from = seatNo + 1;
-                            seatNo += c.seats;
-                            const seatLabel = seatInfo.priv ? 'Full Car' : (c.seats > 1 ? `Seats ${from}-${seatNo} (${c.seats} seats)` : `Seat ${from}`);
-                            const extraFits = c.extra > 0 && c.extra <= seatInfo.left;
-                            const extraRow = c.extra > 0 ? `
-                                <div class="mt-1.5 pt-1.5 border-t border-emerald-800/40 flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-bold text-amber-400"><i class="fas fa-user-plus mr-1"></i>Wants +${c.extra} seat${c.extra > 1 ? "s" : ""} • PKR ${c.extraAmt}</span>
-                                    <span class="flex items-center gap-1 shrink-0">
-                                        ${extraFits ? `<button onclick="resolveExtraSeat('${t.id}', '${c.id}', 'accept')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-2 py-0.5 rounded-lg text-[10px] transition active:scale-95 cursor-pointer">Accept</button>`
-                                            : `<span class="text-[10px] font-bold text-rose-500">No seats left</span>`}
-                                        <button onclick="resolveExtraSeat('${t.id}', '${c.id}', 'decline')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2 py-0.5 rounded-lg text-[10px] transition active:scale-95 cursor-pointer">Decline</button>
-                                    </span>
-                                </div>` : '';
+                    <div class="pt-2 border-t border-slate-800 space-y-1.5">
+                        ${extraRequests.map(c => {
+                            const extraFits = c.extra <= seatInfo.left;
                             return `
-                            <div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 text-[11px]">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-slate-200 font-semibold truncate">${escHtml(c.name || 'Passenger')} <span class="text-slate-400 font-normal">• ${seatLabel}</span></span>
-                                    <span class="flex items-center gap-1.5 shrink-0">
-                                        <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300">${stageLbl[c.status] || c.status}</span>
-                                        <span class="font-mono font-bold text-emerald-400">PKR ${c.amount}</span>
-                                    </span>
-                                </div>
-                                ${extraRow}
+                            <div class="p-2.5 border border-slate-200 rounded-xl flex items-center justify-between gap-2" style="background:#f8fafc;">
+                                <span class="text-[11px] font-bold truncate" style="color:#b45309 !important;"><i class="fas fa-user-plus mr-1"></i>${escHtml(c.name || 'Passenger')} wants +${c.extra} seat${c.extra > 1 ? 's' : ''} • PKR ${c.extraAmt}</span>
+                                <span class="flex items-center gap-1 shrink-0">
+                                    ${extraFits ? `<button onclick="resolveExtraSeat('${t.id}', '${c.id}', 'accept')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-2.5 py-1 rounded-lg text-[10px] transition active:scale-95 cursor-pointer">Accept</button>`
+                                        : `<span class="text-[10px] font-bold text-rose-500">No seats left</span>`}
+                                    <button onclick="resolveExtraSeat('${t.id}', '${c.id}', 'decline')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2.5 py-1 rounded-lg text-[10px] transition active:scale-95 cursor-pointer">Decline</button>
+                                </span>
                             </div>`;
                         }).join('')}
-                        ${seatInfo.left > 0 && !seatInfo.started ? `<p class="text-[10px] text-slate-400"><i class="fas fa-satellite-dish text-amber-400 mr-1 animate-pulse"></i>Still taking bids for ${seatInfo.left} open seat${seatInfo.left > 1 ? 's' : ''}</p>` : ''}
-                    </div>
-                    `;
+                    </div>`;
                 }
 
                 const routeStatus = seatInfo.started ? ['ON TRIP', 'background:#e0f2fe;color:#0369a1 !important;border-color:#bae6fd;']
@@ -5244,46 +5346,34 @@
                     : ['ACTIVE', 'background:#d1fae5;color:#047857 !important;border-color:#a7f3d0;'];
 
                 let idleHtml = '';
-                if (pendingBids.length === 0 && confirmedRows.length === 0) {
-                    idleHtml = `
-                    <div class="mt-2.5 pt-2 border-t border-slate-800 text-center py-2">
-                        <p class="text-[10px] text-slate-400"><i class="fas fa-satellite-dish text-amber-400 mr-1 animate-pulse"></i> Live Passenger Bids Monitor</p>
-                        <p class="text-[9px] text-slate-500">Broadcasting route to passengers... When a passenger bids on your route, it will appear here in real-time.</p>
-                    </div>
-                    `;
+                if (pendingBids.length === 0 && extraRequests.length === 0 && !seatInfo.isFull && !seatInfo.started) {
+                    idleHtml = `<p class="pt-1.5 border-t border-slate-800 text-[10px] text-slate-400 text-center"><i class="fas fa-satellite-dish text-amber-400 mr-1 animate-pulse"></i>Waiting for bids…</p>`;
                 }
 
+                // Compact 2-line route summary so the panel space goes to incoming bids
                 return `
-                <div class="p-3.5 bg-slate-950 border border-amber-900/50 rounded-2xl space-y-2 shadow-md">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[10px] text-amber-400 font-mono font-bold">${t.id}</span>
-                        <div class="flex items-center gap-2">
+                <div class="p-3 bg-slate-950 border border-amber-900/50 rounded-2xl space-y-2 shadow-md">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-white truncate">${escHtml(t.origin.name)} ➔ ${escHtml(t.destination.name)}</p>
+                            <p class="text-[10px] text-slate-400 font-mono truncate">${t.id} • ${escHtml(t.departure_time || '')}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
                             <span class="text-[10px] px-2 py-0.5 rounded border font-bold" style="${routeStatus[1]}">${routeStatus[0]}</span>
                             <button onclick="cancelCaptainTrip('${t.id}')" class="px-2 py-0.5 text-[10px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition active:scale-95 flex items-center gap-1 cursor-pointer">
                                 <i class="fas fa-trash-alt"></i> Cancel
                             </button>
                         </div>
                     </div>
-                    <div class="flex items-center space-x-3">
-                        <img src="${t.captain_avatar}" class="w-9 h-9 rounded-full border-2 border-amber-400 object-cover">
-                        <div>
-                            <p class="text-xs font-bold text-white">${t.origin.name} ➔ ${t.destination.name}</p>
-                            <p class="text-[10px] text-slate-400">${t.vehicle} • ${t.departure_time}</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between border-t border-slate-900 pt-2">
+                    <div class="flex items-center justify-between gap-2">
                         <div class="text-sm font-black text-emerald-400">PKR ${t.seat_price} <span class="text-[10px] text-slate-400 font-normal">/ ${seatInfo.priv ? 'full car' : 'seat'}</span></div>
-                        ${seatBarHtml(seatInfo)}
+                        <div class="flex items-center gap-2">
+                            ${seatBarHtml(seatInfo)}
+                            ${confirmedRows.length ? `<button onclick="switchAppTab('CAPTAIN-ACTIVE')" class="text-[10px] font-bold text-teal-300 hover:underline cursor-pointer whitespace-nowrap">Manage →</button>` : ''}
+                        </div>
                     </div>
                     ${bidsHtml}
                     ${acceptedHtml}
-                    ${(t.cancellations || []).length ? `
-                    <div class="mt-2 pt-1.5 border-t border-slate-800 space-y-0.5">
-                        ${(t.cancellations || []).slice(-3).reverse().map(c => `
-                            <p class="text-[10px] font-semibold" style="color:${c.late ? '#be123c' : '#64748b'} !important;">
-                                <i class="fas fa-user-minus mr-1"></i>${escHtml(c.passenger_name || 'Passenger')} cancelled ${c.seats} seat${c.seats > 1 ? 's' : ''} at ${escHtml(c.time || '')}${c.late ? ' • LATE' : ''}
-                            </p>`).join('')}
-                    </div>` : ''}
                     ${idleHtml}
                 </div>
                 `;
@@ -5991,6 +6081,7 @@
                         stopCaptainGPSWatch();
                         playChimeAccepted();
                         showToast(`🏁 Trip completed! ${seats} seat(s) • PKR ${earned} earned. You can post a new route now.`, 'fa-flag-checkered');
+                        pushCaptainActivity('completed', `Trip ${tripId} completed • ${seats} seat(s) • PKR ${earned} earned`);
                     }
                 }
                 renderAll();
