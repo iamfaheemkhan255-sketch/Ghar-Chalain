@@ -4880,6 +4880,25 @@
                 return { amount: d.amount, seats: d.seats, remaining: BID_EXPIRY_SECONDS - elapsed };
             } catch(e) { return null; }
         }
+        // Passenger route card UI state (kept across live re-renders)
+        const bookSeatChoice = {};   // tripId -> seats chosen for Accept / Counter-Bid
+        const counterDraft = {};     // tripId -> counter-bid amount being typed
+
+        function onBookSeatChoice(tripId, val) {
+            const trip = captainTripsState[tripId];
+            const n = Math.max(1, parseInt(val) || 1);
+            bookSeatChoice[tripId] = n;
+            if (!trip) return;
+            const total = (trip.seat_price || 0) * n;
+            const lbl = document.getElementById(`acceptLbl-${tripId}`);
+            if (lbl) lbl.innerText = `Accept • ${total}`;
+            // Suggest a counter-bid for the new seat count unless the passenger typed one
+            if (counterDraft[tripId] == null) {
+                const inp = document.getElementById(`passengerBidInput-${tripId}`);
+                if (inp) inp.value = Math.max(100, total - 100);
+            }
+        }
+
         function renderCaptainTrips() {
             const container = document.getElementById('captainTripsList');
             // Keep a route listed only while it still has open seats and the trip hasn't started.
@@ -4901,6 +4920,32 @@
                 const seatInfo = getTripSeatInfo(t);
                 const myBooking = getMyBookingOnTrip(t);
                 let actionHtml = '';
+
+                // Seat picker + Accept sit beside the price (only when not booked and no bid pending)
+                const privTrip = isPrivateTrip(t);
+                const maxBookSeats = privTrip ? 4 : Math.max(1, Math.min(seatInfo.left, 4));
+                const chosenSeats = privTrip ? 4 : Math.min(bookSeatChoice[t.id] || 1, maxBookSeats);
+                const bookTotal = privTrip ? t.seat_price : t.seat_price * chosenSeats;
+                let acceptHtml = '';
+                if (!myBooking && !myTripBid) {
+                    const seatPicker = privTrip
+                        ? `<select id="seatCountInput-${t.id}" class="hidden"><option value="4" selected>4</option></select>
+                           <span class="text-[10px] font-mono font-bold px-2 py-1 rounded-lg" style="background:#ffffff;color:#0f172a !important;">Full Car</span>`
+                        : `<select id="seatCountInput-${t.id}" onchange="onBookSeatChoice('${t.id}', this.value)"
+                                class="rounded-lg py-1 px-2 text-[10px] font-bold focus:outline-none cursor-pointer" title="How many seats">
+                                ${Array.from({ length: maxBookSeats }, (_, i) => `<option value="${i + 1}" ${i + 1 === chosenSeats ? 'selected' : ''}>${i + 1} Seat${i > 0 ? 's' : ''}</option>`).join('')}
+                           </select>`;
+                    acceptHtml = `
+                    <div class="flex items-center justify-end gap-1.5 mt-1">
+                        ${seatPicker}
+                        <button onclick="submitPassengerDirectBooking('${t.id}', ${t.seat_price})"
+                            class="py-1 px-2.5 rounded-lg text-[10px] font-extrabold transition active:scale-95 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                            style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
+                            <i class="fas fa-check" style="color:#ffffff !important;"></i>
+                            <span id="acceptLbl-${t.id}" style="color:#ffffff !important;">Accept • ${bookTotal}</span>
+                        </button>
+                    </div>`;
+                }
 
                 if (myBooking) {
                     const canAddSeat = !seatInfo.priv && seatInfo.left > 0 && !seatInfo.started &&
@@ -4934,44 +4979,35 @@
                         ${extraHtml}
                     </div>`;
                 } else if (myTripBid) {
+                    // Waiting for Captain: one row with the timer bar inside (card height unchanged)
                     const pct = Math.max(0, Math.min(100, (myTripBid.remaining / BID_EXPIRY_SECONDS) * 100));
                     const secs = Math.ceil(myTripBid.remaining);
                     actionHtml = `
-                    <div class="space-y-1.5 pt-1">
-                        <div class="flex items-center justify-between text-[11px]">
-                            <span class="text-amber-400 font-bold flex items-center gap-1.5">
-                                <i class="fas fa-paper-plane text-[10px]"></i> Your Counter-Bid: PKR ${myTripBid.amount} (${myTripBid.seats} seat)
-                            </span>
-                            <span class="text-slate-400 font-mono" id="pass-trip-action-secs-${t.id}">${secs}s</span>
-                        </div>
-                        <p class="text-[10px] text-slate-500">Waiting for captain response. Expires in ${BID_EXPIRY_SECONDS}s.</p>
-                        <div class="relative h-1 bg-slate-800 rounded-full overflow-hidden">
-                            <div id="pass-trip-action-bar-${t.id}" class="absolute left-0 top-0 h-full bg-amber-500 rounded-full transition-all" style="width:${pct}%"></div>
+                    <div class="pt-1">
+                        <div class="relative overflow-hidden py-2 px-3 rounded-xl flex items-center justify-between gap-2 text-[11px] font-bold"
+                            style="background:#fffbeb;border:1px solid #fde68a;color:#b45309 !important;">
+                            <span class="truncate" style="color:#b45309 !important;"><i class="fas fa-hourglass-half mr-1"></i>Counter-bid PKR ${myTripBid.amount} • ${myTripBid.seats} seat${myTripBid.seats > 1 ? 's' : ''} sent • waiting for Captain</span>
+                            <span class="font-mono shrink-0" style="color:#b45309 !important;" id="pass-trip-action-secs-${t.id}">${secs}s</span>
+                            <div id="pass-trip-action-bar-${t.id}" class="absolute left-0 bottom-0 h-0.5 bg-amber-500 transition-all" style="width:${pct}%"></div>
                         </div>
                     </div>
                     `;
                 } else {
+                    // Seats + Accept live in the profile card; this row is just the counter-bid
+                    const draft = counterDraft[t.id];
                     actionHtml = `
-                    <div class="space-y-2 pt-1">
-                        <button onclick="submitPassengerDirectBooking('${t.id}', ${t.seat_price})"
-                            class="w-full py-2 px-3 bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs rounded-xl transition active:scale-95 shadow flex items-center justify-center gap-1.5 cursor-pointer">
-                            <i class="fas fa-check-circle"></i>
-                            <span>Accept Offer: PKR ${t.seat_price}</span>
-                        </button>
-                        <div class="bg-black/50 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
-                            <span class="text-[10px] text-slate-400 font-medium block">Or Propose Counter-Bid (PKR)</span>
-                            <div class="flex space-x-2 items-center">
-                                <input id="passengerBidInput-${t.id}" type="number" value="${Math.max(100, t.seat_price - 100)}" step="50"
-                                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1 text-xs text-amber-400 font-bold focus:outline-none font-mono">
-                                <select id="seatCountInput-${t.id}" class="bg-slate-900 text-white rounded-xl px-1.5 py-1 text-[10px] border border-slate-700 focus:outline-none cursor-pointer shrink-0 font-mono">
-                                    ${isPrivateTrip(t) ? `<option value="4">Full Car</option>` : Array.from({ length: Math.max(1, Math.min(seatInfo.left, 4)) }, (_, i) => `<option value="${i + 1}">${i + 1} Seat${i > 0 ? "s" : ""}</option>`).join("")}
-                                </select>
-                                <button onclick="submitPassengerTripBid('${t.id}')"
-                                    class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer">
-                                    Counter-Bid
-                                </button>
-                            </div>
+                    <div class="pt-1 flex items-center gap-2">
+                        <div class="relative flex items-center flex-1 min-w-0">
+                            <span class="absolute left-3 text-[11px] font-extrabold" style="color:#b45309 !important;">PKR</span>
+                            <input id="passengerBidInput-${t.id}" type="number" step="50"
+                                value="${draft != null ? draft : Math.max(100, bookTotal - 100)}"
+                                oninput="counterDraft['${t.id}'] = this.value"
+                                class="w-full rounded-xl py-2 pl-11 pr-3 text-xs font-bold focus:outline-none font-mono" title="Your counter-bid for the selected seats">
                         </div>
+                        <button onclick="submitPassengerTripBid('${t.id}')"
+                            class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-4 py-2 rounded-xl text-xs transition active:scale-95 shrink-0 cursor-pointer whitespace-nowrap">
+                            Counter-Bid
+                        </button>
                     </div>
                     `;
                 }
@@ -5001,8 +5037,14 @@
                                 </div>
                             </div>
                             <div class="text-right shrink-0">
+                                ${acceptHtml ? `
+                                <div class="flex items-baseline justify-end gap-1">
+                                    <span class="font-display text-base font-black" style="color:#0f172a !important;">PKR ${t.seat_price}</span>
+                                    <span class="text-[9px] font-mono font-bold uppercase tracking-wider" style="color:#64748b !important;">/ ${isPrivateTrip(t) ? 'Full Car' : 'Seat'}</span>
+                                </div>
+                                ${acceptHtml}` : `
                                 <div class="font-display text-base font-black" style="color:#0f172a !important;">PKR ${t.seat_price}</div>
-                                <div class="text-[9px] font-mono font-bold uppercase tracking-wider" style="color:#64748b !important;">${isPrivateTrip(t) ? 'Full Car' : 'Per Seat'}</div>
+                                <div class="text-[9px] font-mono font-bold uppercase tracking-wider" style="color:#64748b !important;">${isPrivateTrip(t) ? 'Full Car' : 'Per Seat'}</div>`}
                             </div>
                         </div>
                     </div>
