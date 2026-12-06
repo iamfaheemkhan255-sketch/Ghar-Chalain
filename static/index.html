@@ -1461,8 +1461,8 @@
 
                 <!-- TAB 2: PASSENGER BROWSE CAPTAIN SCHEDULED ROUTES -->
                 <div id="tab-PASSENGER-ROUTES" class="tab-page space-y-4 hidden animate-slide-up">
-                    <div class="glass-card p-6 space-y-4">
-                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <div class="glass-card p-4 sm:p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-3 gap-2">
                             <div>
                                 <h2 class="font-display font-black text-lg text-teal-400 flex items-center gap-2">
                                     <i class="fas fa-calendar-check"></i> Captain Scheduled Intercity Routes
@@ -1794,7 +1794,7 @@
 
                 <!-- TAB 3: CAPTAIN LIVE PASSENGER RADAR FEED -->
                 <div id="tab-CAPTAIN-FEED" class="tab-page space-y-4 hidden animate-slide-up">
-                    <div class="glass-card-amber p-6 space-y-5">
+                    <div class="glass-card-amber p-4 sm:p-6 space-y-4">
                         <div
                             class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-3 gap-2">
                             <div>
@@ -1810,6 +1810,8 @@
                                     <i class="fas fa-location-arrow"></i>
                                     <span>Transmit Live GPS Location</span>
                                 </button>
+                                <span id="captainFeedCount" class="text-xs px-3 py-1 rounded-full font-mono font-bold"
+                                    style="background:#eef2f6;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;color:#0f172a;">0 Requests</span>
                             </div>
                         </div>
 
@@ -1821,7 +1823,7 @@
 
                 <!-- TAB 4: CAPTAIN POST SCHEDULED ROUTE (DESKTOP 2-COLUMN GRID) -->
                 <div id="tab-CAPTAIN-POST"
-                    class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-6 hidden animate-slide-up items-stretch">
+                    class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-4 hidden animate-slide-up items-stretch">
 
                     <!-- LEFT COLUMN: CAPTAIN POST ROUTE FORM (7 COLS ON DESKTOP) -->
                     <div class="lg:col-span-7 glass-card-amber panel-lock p-4 sm:p-5 space-y-3">
@@ -2002,7 +2004,7 @@
                     <!-- RIGHT COLUMN: CAPTAIN'S OWN PUBLISHED ROUTES (5 COLS ON DESKTOP) -->
                     <div class="lg:col-span-5 lg:relative">
                         <div
-                            class="lg:absolute lg:inset-0 glass-card-amber p-5 sm:p-6 flex flex-col space-y-4 overflow-hidden max-h-[520px] lg:max-h-none">
+                            class="lg:absolute lg:inset-0 glass-card-amber p-4 sm:p-5 flex flex-col space-y-3 overflow-hidden max-h-[480px] lg:max-h-none">
                             <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
                                 <div>
                                     <h3 class="font-display font-bold text-sm text-slate-100 flex items-center gap-2">
@@ -5073,7 +5075,7 @@
                 const info = getTripSeatInfo(t);
                 return !info.isFull && !info.started;
             });
-            document.getElementById('captainTripsCount').innerText = `${trips.length} Routes`;
+            document.getElementById('captainTripsCount').innerText = `${trips.length} Route${trips.length === 1 ? '' : 's'}`;
 
             if (!trips || trips.length === 0) {
                 container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 col-span-full">No scheduled Captain routes posted yet.</p>`;
@@ -6167,6 +6169,8 @@
                 return true;
             });
 
+            const feedCountEl = document.getElementById("captainFeedCount");
+            if (feedCountEl) feedCountEl.innerText = `${rides.length} Request${rides.length === 1 ? "" : "s"}`;
             if (!rides || rides.length === 0) {
                 container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 col-span-full">No active passenger fare requests in radar feed.</p>`;
                 return;
