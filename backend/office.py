@@ -20,7 +20,7 @@ from backend.manager import manager
 
 router = APIRouter()
 
-LIVE_SUB = ("PENDING", "ACTIVE")
+LIVE_SUB = ("PENDING", "ACTIVE", "OFFERED")   # OFFERED = Captain invited a passenger from a commute request
 
 
 def init_office_tables():
@@ -119,7 +119,7 @@ def _route_out(r: dict, subs: List[dict]) -> dict:
 
 def _all_routes() -> List[dict]:
     routes = db_fetch_all("SELECT * FROM office_routes WHERE status = ? ORDER BY created_at DESC", ("ACTIVE",))
-    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE status IN (?, ?)", LIVE_SUB)
+    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE status IN (?, ?, ?)", LIVE_SUB)
     return [_route_out(r, subs) for r in routes]
 
 
@@ -127,7 +127,7 @@ def _get_route(route_id: str) -> Optional[dict]:
     r = db_fetch_one("SELECT * FROM office_routes WHERE id = ?", (route_id,))
     if not r:
         return None
-    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE route_id = ? AND status IN (?, ?)", (route_id,) + LIVE_SUB)
+    subs = db_fetch_all("SELECT * FROM office_subscriptions WHERE route_id = ? AND status IN (?, ?, ?)", (route_id,) + LIVE_SUB)
     return _route_out(r, subs)
 
 
@@ -182,7 +182,7 @@ async def close_office_route(route_id: str, req: OfficeActor):
     if r["captain_id"] != req.user_id:
         raise HTTPException(status_code=403, detail="Only the Captain can close this route")
     db_execute("UPDATE office_routes SET status = ? WHERE id = ?", ("CLOSED", route_id))
-    db_execute("UPDATE office_subscriptions SET status = ? WHERE route_id = ? AND status IN (?, ?)", ("CANCELLED", route_id) + LIVE_SUB)
+    db_execute("UPDATE office_subscriptions SET status = ? WHERE route_id = ? AND status IN (?, ?, ?)", ("CANCELLED", route_id) + LIVE_SUB)
     await manager.broadcast({"type": "OFFICE_UPDATED", "event": "ROUTE_CLOSED", "route_id": route_id, "route": None})
     return {"status": "success"}
 
@@ -223,7 +223,19 @@ async def update_office_subscription(sub_id: str, action: str, req: OfficeActor)
     r = db_fetch_one("SELECT * FROM office_routes WHERE id = ?", (s["route_id"],))
     if not r:
         raise HTTPException(status_code=404, detail="Route not found")
-    if action in ("accept", "decline"):
+    if action in ("accept", "decline") and s["status"] == "OFFERED":
+        # Captain invited this passenger from their commute request → the passenger decides
+        if s["passenger_id"] != req.user_id:
+            raise HTTPException(status_code=403, detail="Only the passenger can answer this offer")
+        if action == "accept":
+            route = _get_route(r["id"])
+            if route and route["seats_left"] <= 0:
+                raise HTTPException(status_code=400, detail="Sorry, this route just filled up")
+            new_status = "ACTIVE"
+            db_execute("UPDATE office_requests SET status = ? WHERE passenger_id = ? AND status = ?", ("MATCHED", s["passenger_id"], "OPEN"))
+        else:
+            new_status = "DECLINED"
+    elif action in ("accept", "decline"):
         if r["captain_id"] != req.user_id:
             raise HTTPException(status_code=403, detail="Only the Captain can do this")
         if s["status"] != "PENDING":
@@ -244,8 +256,148 @@ async def update_office_subscription(sub_id: str, action: str, req: OfficeActor)
     else:
         raise HTTPException(status_code=400, detail="Unknown action")
     db_execute("UPDATE office_subscriptions SET status = ? WHERE id = ?", (new_status, sub_id))
+    if new_status == "ACTIVE":   # seat confirmed → the passenger's open commute request is fulfilled
+        db_execute("UPDATE office_requests SET status = ? WHERE passenger_id = ? AND status = ?", ("MATCHED", s["passenger_id"], "OPEN"))
+        await _broadcast_requests("REQUEST_MATCHED")
     await _broadcast(f"SUB_{new_status}", r["id"], {
         "subscription_id": sub_id, "passenger_id": s["passenger_id"], "passenger_name": s.get("passenger_name"),
         "captain_id": r["captain_id"], "by": req.user_id
     })
     return {"status": "success", "route": _get_route(r["id"])}
+
+
+# ================= COMMUTE REQUESTS (passenger says what they need; Captains offer a seat) =================
+def init_office_requests_table():
+    db_execute("""
+    CREATE TABLE IF NOT EXISTS office_requests (
+        id TEXT PRIMARY KEY,
+        passenger_id TEXT NOT NULL,
+        passenger_name TEXT,
+        passenger_phone TEXT,
+        passenger_avatar TEXT,
+        city TEXT,
+        home TEXT,
+        office TEXT,
+        morning_time TEXT,
+        evening_time TEXT,
+        days TEXT,
+        budget INTEGER,
+        status TEXT DEFAULT 'OPEN',
+        created_at REAL
+    );
+    """)
+
+
+try:
+    init_office_requests_table()
+except Exception as e:
+    print(f"[office] requests table init failed: {e}")
+
+
+class OfficeRequestCreate(BaseModel):
+    passenger_id: str
+    city: str = "Lahore"
+    home: str
+    office: str
+    morning_time: Optional[str] = "08:00"
+    evening_time: Optional[str] = "18:00"
+    days: List[str] = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+    budget: Optional[int] = None
+
+
+class OfficeOffer(BaseModel):
+    captain_id: str
+    route_id: str
+    stop: str
+
+
+def _request_out(q: dict) -> dict:
+    return {
+        "id": q["id"], "passenger_id": q["passenger_id"], "passenger_name": q.get("passenger_name"),
+        "passenger_avatar": q.get("passenger_avatar"), "city": q.get("city"), "home": q.get("home"),
+        "office": q.get("office"), "morning_time": q.get("morning_time"), "evening_time": q.get("evening_time"),
+        "days": (q.get("days") or "").split(",") if q.get("days") else [], "budget": q.get("budget"),
+        "status": q.get("status"), "created_at": q.get("created_at")
+    }
+
+
+def _open_requests() -> List[dict]:
+    return [_request_out(q) for q in db_fetch_all("SELECT * FROM office_requests WHERE status = ? ORDER BY created_at DESC", ("OPEN",))]
+
+
+async def _broadcast_requests(event: str, extra: Optional[dict] = None):
+    msg = {"type": "OFFICE_REQUESTS_UPDATED", "event": event, "requests": _open_requests()}
+    if extra:
+        msg.update(extra)
+    await manager.broadcast(msg)
+
+
+@router.get("/api/office/requests")
+def list_office_requests():
+    return {"status": "success", "requests": _open_requests()}
+
+
+@router.post("/api/office/requests")
+async def create_office_request(req: OfficeRequestCreate):
+    pas = get_user_by_id(req.passenger_id)
+    if not pas:
+        raise HTTPException(status_code=404, detail="Passenger not found")
+    home = (req.home or "").strip()[:60]
+    office = (req.office or "").strip()[:60]
+    if not home or not office:
+        raise HTTPException(status_code=400, detail="Enter your home area and office area")
+    days = [d for d in (req.days or []) if d in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")] or ["Mon", "Tue", "Wed", "Thu", "Fri"]
+    # One open request per passenger — a new one replaces the old
+    db_execute("UPDATE office_requests SET status = ? WHERE passenger_id = ? AND status = ?", ("CLOSED", pas["id"], "OPEN"))
+    qid = f"REQ-{uuid.uuid4().hex[:6].upper()}"
+    db_execute("""
+    INSERT INTO office_requests (id, passenger_id, passenger_name, passenger_phone, passenger_avatar, city, home, office,
+        morning_time, evening_time, days, budget, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (qid, pas["id"], pas.get("name"), pas.get("phone"), pas.get("avatar"), (req.city or "Lahore")[:40], home, office,
+          (req.morning_time or "")[:5], (req.evening_time or "")[:5], ",".join(days),
+          int(req.budget) if req.budget else None, "OPEN", time.time()))
+    await _broadcast_requests("REQUEST_CREATED", {"request_id": qid, "passenger_name": pas.get("name"), "city": req.city})
+    return {"status": "success", "request_id": qid, "requests": _open_requests()}
+
+
+@router.post("/api/office/requests/{request_id}/close")
+async def close_office_request(request_id: str, req: OfficeActor):
+    q = db_fetch_one("SELECT * FROM office_requests WHERE id = ?", (request_id,))
+    if not q:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if q["passenger_id"] != req.user_id:
+        raise HTTPException(status_code=403, detail="Not allowed")
+    db_execute("UPDATE office_requests SET status = ? WHERE id = ?", ("CLOSED", request_id))
+    await _broadcast_requests("REQUEST_CLOSED", {"request_id": request_id})
+    return {"status": "success"}
+
+
+@router.post("/api/office/requests/{request_id}/offer")
+async def offer_office_seat(request_id: str, req: OfficeOffer):
+    """Captain invites a passenger (from their commute request) to one of the Captain's routes."""
+    q = db_fetch_one("SELECT * FROM office_requests WHERE id = ?", (request_id,))
+    if not q or q.get("status") != "OPEN":
+        raise HTTPException(status_code=404, detail="This commute request is no longer open")
+    route = _get_route(req.route_id)
+    if not route or route["status"] != "ACTIVE":
+        raise HTTPException(status_code=404, detail="Route not found")
+    if route["captain_id"] != req.captain_id:
+        raise HTTPException(status_code=403, detail="You can only offer seats on your own routes")
+    if q["passenger_id"] == req.captain_id:
+        raise HTTPException(status_code=400, detail="You can't offer a seat to yourself")
+    if route["seats_left"] <= 0:
+        raise HTTPException(status_code=400, detail="This route is full")
+    if any(s["passenger_id"] == q["passenger_id"] for s in route["subscriptions"]):
+        raise HTTPException(status_code=400, detail="This passenger already has a request or seat on this route")
+    if req.stop not in route["stops"]:
+        raise HTTPException(status_code=400, detail="Pick one of the route's stops")
+    sid = f"SUB-{uuid.uuid4().hex[:8].upper()}"
+    db_execute("""
+    INSERT INTO office_subscriptions (id, route_id, passenger_id, passenger_name, passenger_phone, passenger_avatar, stop, shift, status, start_date, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (sid, route["id"], q["passenger_id"], q.get("passenger_name"), q.get("passenger_phone"), q.get("passenger_avatar"),
+          req.stop, "BOTH", "OFFERED", time.strftime("%Y-%m-%d"), time.time()))
+    await _broadcast("SUB_OFFERED", route["id"], {"subscription_id": sid, "passenger_id": q["passenger_id"],
+                                                 "captain_id": route["captain_id"], "captain_name": route.get("captain_name")})
+    return {"status": "success", "route": _get_route(route["id"])}
