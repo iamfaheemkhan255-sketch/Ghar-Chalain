@@ -162,6 +162,11 @@
             box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.07) !important;
         }
 
+        /* All 4 Intercity left panels (Post Ride, Post Route, Active Ride, Active Routes) share one desktop height */
+        @media (min-width: 1024px) {
+            .panel-lock { min-height: 450px !important; }
+        }
+
         /* Shiny Luminous Pearl Cards (32px, Glossy Specular Rim) */
         .glass-card,
         .glass-card-glow,
@@ -1173,7 +1178,7 @@
                     class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-4 animate-slide-up items-stretch">
 
                     <!-- LEFT COLUMN: PASSENGER REQUEST FORM (7 COLS ON DESKTOP) -->
-                    <div class="lg:col-span-7 glass-card-glow p-4 sm:p-5 space-y-3">
+                    <div class="lg:col-span-7 glass-card-glow panel-lock p-4 sm:p-5 space-y-3">
                         <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
                             <div>
                                 <h2
@@ -1473,7 +1478,7 @@
                     class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-4 hidden animate-slide-up items-stretch">
 
                     <!-- LEFT COLUMN: TRIP DETAILS (7 COLS ON DESKTOP) -->
-                    <div id="activeRideLeftCard" class="lg:col-span-7 glass-card-glow p-4 sm:p-5 space-y-2 flex flex-col justify-between lg:overflow-hidden">
+                    <div id="activeRideLeftCard" class="lg:col-span-7 glass-card-glow panel-lock p-4 sm:p-5 space-y-2 flex flex-col justify-between lg:overflow-hidden">
                         <div class="space-y-2 flex-1 min-h-0 flex flex-col">
                             <!-- Card Header -->
                             <div class="flex items-center justify-between border-b border-slate-800/80 pb-2 gap-2 shrink-0">
@@ -1508,6 +1513,11 @@
 
                             <!-- Active Ride Content -->
                             <div id="activeRideContent" class="hidden space-y-2 flex-1 min-h-0 overflow-y-auto pr-0.5">
+                                <!-- My bookings on this trip (shown when passenger holds more than one booking) -->
+                                <div id="activeRideBookingsBar" class="hidden space-y-1">
+                                    <div id="activeRideBookingPills" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar"></div>
+                                    <p id="activeRideBookingsSummary" class="text-[10px] font-mono font-bold text-[#0f766e] px-1"></p>
+                                </div>
                                 <!-- Arrival Notification Banner + Start Ride CTA (Shown on ARRIVED_PICKUP) -->
                                 <div id="activeArrivalAlertBanner" class="hidden p-2.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-teal-500/40"
                                     style="background:linear-gradient(135deg,rgba(15,118,110,0.12) 0%,rgba(4,78,66,0.06) 100%);box-shadow:0 4px 12px rgba(4,78,66,0.12);">
@@ -1752,7 +1762,7 @@
                     class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-6 hidden animate-slide-up items-stretch">
 
                     <!-- LEFT COLUMN: CAPTAIN POST ROUTE FORM (7 COLS ON DESKTOP) -->
-                    <div class="lg:col-span-7 glass-card-amber p-4 sm:p-5 space-y-3">
+                    <div class="lg:col-span-7 glass-card-amber panel-lock p-4 sm:p-5 space-y-3">
                         <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
                             <div>
                                 <h2 class="font-display font-black text-base sm:text-lg text-amber-400 flex items-center gap-2">
@@ -1981,7 +1991,7 @@
                     class="tab-page grid grid-cols-1 lg:grid-cols-12 gap-4 hidden animate-slide-up items-stretch">
 
                     <!-- LEFT COLUMN: PASSENGERS & TRIP CONTROLS (7 COLS ON DESKTOP) -->
-                    <div id="captainActiveLeftCard" class="lg:col-span-7 glass-card-glow p-4 sm:p-5 space-y-2 flex flex-col justify-between lg:overflow-hidden">
+                    <div id="captainActiveLeftCard" class="lg:col-span-7 glass-card-glow panel-lock p-4 sm:p-5 space-y-2 flex flex-col justify-between lg:overflow-hidden">
                         <div class="space-y-2 flex-1 min-h-0 flex flex-col">
                             <!-- Card Header -->
                             <div class="flex items-center justify-between border-b border-slate-800/80 pb-2 gap-2 shrink-0">
@@ -4925,9 +4935,9 @@
                     `;
                 }
 
-                const routeStatus = seatInfo.started ? ['ON TRIP', 'bg-sky-950 text-sky-300 border-sky-800/50']
-                    : seatInfo.isFull ? ['FULL', 'bg-rose-950 text-rose-300 border-rose-800/50']
-                    : ['ACTIVE', 'bg-emerald-950 text-emerald-400 border-emerald-800/50'];
+                const routeStatus = seatInfo.started ? ['ON TRIP', 'background:#e0f2fe;color:#0369a1 !important;border-color:#bae6fd;']
+                    : seatInfo.isFull ? ['FULL', 'background:#ffe4e6;color:#be123c !important;border-color:#fecdd3;']
+                    : ['ACTIVE', 'background:#d1fae5;color:#047857 !important;border-color:#a7f3d0;'];
 
                 let idleHtml = '';
                 if (pendingBids.length === 0 && confirmedRows.length === 0) {
@@ -4944,7 +4954,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-[10px] text-amber-400 font-mono font-bold">${t.id}</span>
                         <div class="flex items-center gap-2">
-                            <span class="text-[10px] ${routeStatus[1]} px-2 py-0.5 rounded border font-semibold">${routeStatus[0]}</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded border font-bold" style="${routeStatus[1]}">${routeStatus[0]}</span>
                             <button onclick="cancelCaptainTrip('${t.id}')" class="px-2 py-0.5 text-[10px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition active:scale-95 flex items-center gap-1 cursor-pointer">
                                 <i class="fas fa-trash-alt"></i> Cancel
                             </button>
@@ -5300,22 +5310,71 @@
             };
         }
 
-        // Passenger side: my accepted seat on a Captain route (shown in Active Ride)
-        function getMyActiveBookingRide() {
-            if (!currentUser) return null;
+        // Passenger side: ALL my accepted seats on Captain routes (shown in Active Ride)
+        let selectedMyBookingId = null;
+
+        function getMyActiveBookingRides() {
+            if (!currentUser) return [];
             const myPhone = currentUser.phone ? String(currentUser.phone).replace(/\D/g, '') : '';
-            let found = null;
+            const list = [];
             Object.values(captainTripsState).forEach(t => {
                 if (!t || t.status === 'CANCELLED') return;
                 (t.bookings || []).forEach(b => {
                     const mine = (currentUser.id && b.passenger_id === currentUser.id) ||
                         (myPhone && b.passenger_phone && String(b.passenger_phone).replace(/\D/g, '') === myPhone);
                     if (mine && ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'].includes(b.status)) {
-                        found = bookingToRide(t, b);
+                        list.push(bookingToRide(t, b));
                     }
                 });
             });
-            return found;
+            return list;
+        }
+
+        function getMyActiveBookingRide() {
+            const list = getMyActiveBookingRides();
+            if (!list.length) { selectedMyBookingId = null; return null; }
+            let sel = list.find(r => r.id === selectedMyBookingId);
+            if (!sel) {
+                // Default to the booking furthest along (e.g. Captain already On Way)
+                const order = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED'];
+                sel = list.slice().sort((a, b) => order.indexOf(b.status) - order.indexOf(a.status))[0];
+                selectedMyBookingId = sel.id;
+            }
+            return sel;
+        }
+
+        function selectMyBooking(bookingId) {
+            selectedMyBookingId = bookingId;
+            renderActiveRideTab(getMyActiveBookingRide());
+            if (activeTab === 'PASSENGER-ACTIVE') refreshActiveRouteMap(true);
+        }
+
+        function renderMyBookingsBar(ride) {
+            const bar = document.getElementById('activeRideBookingsBar');
+            const pillsEl = document.getElementById('activeRideBookingPills');
+            const sumEl = document.getElementById('activeRideBookingsSummary');
+            if (!bar || !pillsEl) return;
+            const list = (ride && ride._isBooking) ? getMyActiveBookingRides().filter(r => r._tripId === ride._tripId) : [];
+            if (list.length < 2) { bar.classList.add('hidden'); return; }
+            bar.classList.remove('hidden');
+            const stageShort = { 'ACCEPTED': 'Accepted', 'EN_ROUTE': 'On Way', 'ARRIVED_PICKUP': 'Arrived', 'TRIP_STARTED': 'On Trip' };
+            pillsEl.innerHTML = list.map(r => {
+                const active = r.id === ride.id;
+                const seats = r.passenger_seats || 1;
+                const style = active
+                    ? 'background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff;'
+                    : 'background:#eef2f6;color:#0f172a;border:1px solid rgba(255,255,255,0.9);box-shadow:3px 3px 8px #cbd5e1,-3px -3px 8px #ffffff;';
+                const txt = active ? '#ffffff' : '#0f172a';
+                const sub = active ? 'rgba(255,255,255,0.8)' : '#64748b';
+                return `<button type="button" onclick="selectMyBooking('${escHtml(r.id)}')"
+                    class="shrink-0 flex flex-col items-start px-3 py-1 rounded-full text-[11px] font-bold leading-tight transition active:scale-95 cursor-pointer" style="${style}">
+                    <span style="color:${txt} !important;">${escHtml(r.id)} • ${seats} seat${seats > 1 ? 's' : ''}</span>
+                    <span class="text-[9px] font-semibold" style="color:${sub} !important;">${stageShort[r.status] || r.status}</span>
+                </button>`;
+            }).join('');
+            const totalSeats = list.reduce((s, r) => s + (r.passenger_seats || 1), 0);
+            const totalFare = list.reduce((s, r) => s + Number(r.proposed_fare || 0), 0);
+            if (sumEl) sumEl.innerText = `You have ${totalSeats} seats on this trip (${list.length} bookings) • PKR ${totalFare} total`;
         }
 
         // Captain side: all confirmed passengers (route seat bookings + directly accepted ride requests)
@@ -5593,7 +5652,7 @@
             if (postCard && postCard.offsetHeight > 300) lastCaptainPostPanelHeight = postCard.offsetHeight;
             const left = document.getElementById('captainActiveLeftCard');
             if (!left) return;
-            left.style.minHeight = (window.innerWidth >= 1024 && lastCaptainPostPanelHeight > 300) ? `${lastCaptainPostPanelHeight}px` : '';
+            left.style.minHeight = ''; // height now locked by .panel-lock (same for Captain & Passenger)
         }
         let lastCaptainPostPanelHeight = 0;
         window.addEventListener('resize', syncCaptainActivePanelHeight);
@@ -6058,11 +6117,7 @@
             }
             const activeLeft = document.getElementById('activeRideLeftCard');
             if (activeLeft) {
-                if (window.innerWidth >= 1024 && lastBookPanelHeight > 300) {
-                    activeLeft.style.minHeight = `${lastBookPanelHeight}px`;
-                } else {
-                    activeLeft.style.minHeight = '';
-                }
+                activeLeft.style.minHeight = ''; // height now locked by .panel-lock (same for Captain & Passenger)
             }
         }
         window.addEventListener('resize', syncActivePanelHeight);
@@ -6081,6 +6136,7 @@
             const isLive = ride && ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP', 'TRIP_STARTED', 'COMPLETED'].includes(ride.status);
             if (!isLive) {
                 lastTrackedRideObj = null;
+                renderMyBookingsBar(null);
                 if (emptyEl) emptyEl.classList.remove('hidden');
                 if (contentEl) contentEl.classList.add('hidden');
                 if (actionsEl) actionsEl.classList.add('hidden');
@@ -6096,6 +6152,7 @@
             }
 
             lastTrackedRideObj = ride;
+            renderMyBookingsBar(ride);
             if (emptyEl) emptyEl.classList.add('hidden');
             if (contentEl) contentEl.classList.remove('hidden');
             if (actionsEl) actionsEl.classList.remove('hidden');
