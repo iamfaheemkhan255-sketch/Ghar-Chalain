@@ -84,6 +84,7 @@ class OfficeRouteCreate(BaseModel):
     monthly_price: int
     gender: str = "MIXED"
     notes: Optional[str] = ""
+    stops_geo: Optional[List[Optional[dict]]] = None   # [{lat,lng}|null] aligned with stops
 
 
 class OfficeSubscribe(BaseModel):
@@ -93,6 +94,9 @@ class OfficeSubscribe(BaseModel):
     seats: int = 1
     amount: Optional[int] = None   # monthly total offered; None = Captain's price
     instant: bool = False          # True = accepting the Captain's price → confirmed immediately
+    pickup_name: Optional[str] = None   # exact pickup picked from suggestions (may become a new stop)
+    pickup_lat: Optional[float] = None
+    pickup_lng: Optional[float] = None
 
 
 class OfficeActor(BaseModel):
@@ -116,7 +120,8 @@ def _route_out(r: dict, subs: List[dict]) -> dict:
         "seats": int(r.get("seats") or 0), "seats_taken": taken, "seats_left": max(0, int(r.get("seats") or 0) - taken),
         "monthly_price": int(r.get("monthly_price") or 0), "gender": r.get("gender") or "MIXED",
         "notes": r.get("notes") or "", "status": r.get("status") or "ACTIVE", "created_at": r.get("created_at"),
-        "subscriptions": my_subs
+        "subscriptions": my_subs,
+        "stops_geo": _stops_geo(r, stops)
     }
 
 
@@ -175,6 +180,10 @@ async def create_office_route(req: OfficeRouteCreate):
           (req.vehicle_type or "CAR")[:10], (req.city or "Lahore")[:40], req.title.strip()[:80], json.dumps(stops),
           (req.morning_time or "")[:5], (req.evening_time or "")[:5], ",".join(days), seats, int(req.monthly_price),
           gender, (req.notes or "").strip()[:200], "ACTIVE", time.time()))
+    if req.stops_geo:
+        geo = [(g if isinstance(g, dict) and "lat" in g and "lng" in g else None) for g in req.stops_geo][:len(stops)]
+        geo += [None] * (len(stops) - len(geo))
+        db_execute("UPDATE office_routes SET stops_geo_json = ? WHERE id = ?", (json.dumps(geo), rid))
     await _broadcast("ROUTE_CREATED", rid)
     return {"status": "success", "route": _get_route(rid)}
 
@@ -206,7 +215,10 @@ async def subscribe_office_route(route_id: str, req: OfficeSubscribe):
     if route["seats_left"] < seats:
         raise HTTPException(status_code=400, detail=f"Only {route['seats_left']} seat(s) left on this route")
     stop = (req.stop or "").strip()
-    if stop not in route["stops"]:
+    custom = bool(req.pickup_name and req.pickup_lat is not None and req.pickup_lng is not None)
+    if custom:
+        stop = req.pickup_name.strip()[:80]   # exact doorstep pickup — inserted as a stop when the seat is confirmed
+    elif stop not in route["stops"]:
         raise HTTPException(status_code=400, detail="Pick one of the route's stops")
     shift = req.shift if req.shift in ("BOTH", "MORNING", "EVENING") else "BOTH"
     asking = route["monthly_price"] * seats
@@ -221,9 +233,13 @@ async def subscribe_office_route(route_id: str, req: OfficeSubscribe):
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (sid, route_id, pas["id"], pas.get("name"), pas.get("phone"), pas.get("avatar"), stop, shift, status,
           time.strftime("%Y-%m-%d"), time.time(), amount, seats))
+    if custom:
+        db_execute("UPDATE office_subscriptions SET pickup_lat = ?, pickup_lng = ? WHERE id = ?", (float(req.pickup_lat), float(req.pickup_lng), sid))
+    change = None
     if status == "ACTIVE":
         db_execute("UPDATE office_requests SET status = ? WHERE passenger_id = ? AND status = ?", ("MATCHED", pas["id"], "OPEN"))
-    await _broadcast("SUB_ACTIVE" if status == "ACTIVE" else "SUB_REQUESTED", route_id, {"subscription_id": sid, "passenger_id": pas["id"], "passenger_name": pas.get("name"), "captain_id": route["captain_id"], "amount": amount, "seats": seats, "instant": status == "ACTIVE"})
+        change = _apply_pickup(sid)
+    await _broadcast("SUB_ACTIVE" if status == "ACTIVE" else "SUB_REQUESTED", route_id, {"route_change": change, "subscription_id": sid, "passenger_id": pas["id"], "passenger_name": pas.get("name"), "captain_id": route["captain_id"], "amount": amount, "seats": seats, "instant": status == "ACTIVE"})
     return {"status": "success", "route": _get_route(route_id)}
 
 
@@ -268,10 +284,12 @@ async def update_office_subscription(sub_id: str, action: str, req: OfficeActor)
     else:
         raise HTTPException(status_code=400, detail="Unknown action")
     db_execute("UPDATE office_subscriptions SET status = ? WHERE id = ?", (new_status, sub_id))
+    change = _apply_pickup(sub_id) if new_status == "ACTIVE" else None   # exact pickup → new stop
     if new_status == "ACTIVE":   # seat confirmed → the passenger's open commute request is fulfilled
         db_execute("UPDATE office_requests SET status = ? WHERE passenger_id = ? AND status = ?", ("MATCHED", s["passenger_id"], "OPEN"))
         await _broadcast_requests("REQUEST_MATCHED")
     await _broadcast(f"SUB_{new_status}", r["id"], {
+        "route_change": change,
         "subscription_id": sub_id, "passenger_id": s["passenger_id"], "passenger_name": s.get("passenger_name"),
         "captain_id": r["captain_id"], "by": req.user_id
     })
@@ -317,6 +335,8 @@ class OfficeRequestCreate(BaseModel):
     budget: Optional[int] = None
     seats: int = 1
     offer: Optional[int] = None   # monthly offer (Phase A bidding); stored in budget
+    home_lat: Optional[float] = None   # exact home point from place suggestions
+    home_lng: Optional[float] = None
 
 
 class OfficeOffer(BaseModel):
@@ -332,6 +352,7 @@ def _request_out(q: dict) -> dict:
         "office": q.get("office"), "morning_time": q.get("morning_time"), "evening_time": q.get("evening_time"),
         "days": (q.get("days") or "").split(",") if q.get("days") else [], "budget": q.get("budget"),
         "offer": q.get("budget"), "seats": int(q.get("seats") or 1), "passenger_phone": q.get("passenger_phone"),
+        "home_lat": q.get("home_lat"), "home_lng": q.get("home_lng"),
         "bids": _bids_for(q["id"]),
         "status": q.get("status"), "created_at": q.get("created_at")
     }
@@ -374,6 +395,8 @@ async def create_office_request(req: OfficeRequestCreate):
           (req.morning_time or "")[:5], (req.evening_time or "")[:5], ",".join(days),
           int(req.offer or req.budget) if (req.offer or req.budget) else None, "OPEN", time.time()))
     db_execute("UPDATE office_requests SET seats = ? WHERE id = ?", (max(1, min(int(req.seats or 1), 4)), qid))
+    if req.home_lat is not None and req.home_lng is not None:
+        db_execute("UPDATE office_requests SET home_lat = ?, home_lng = ? WHERE id = ?", (float(req.home_lat), float(req.home_lng), qid))
     await _broadcast_requests("REQUEST_CREATED", {"request_id": qid, "passenger_name": pas.get("name"), "city": req.city})
     return {"status": "success", "request_id": qid, "requests": _open_requests()}
 
@@ -483,7 +506,12 @@ async def bid_office_request(request_id: str, req: OfficeBidCreate):
     seats = int(q.get("seats") or 1)
     if route["seats_left"] < seats:
         raise HTTPException(status_code=400, detail=f"Your route has only {route['seats_left']} seat(s) left")
-    if req.stop not in route["stops"]:
+    # "__HOME__" = pick the passenger up at their exact home point (becomes a new stop when accepted)
+    if req.stop == "__HOME__":
+        if q.get("home_lat") is None or q.get("home_lng") is None:
+            raise HTTPException(status_code=400, detail="This passenger did not share an exact home point")
+        req.stop = (q.get("home") or "Home")[:80]
+    elif req.stop not in route["stops"]:
         raise HTTPException(status_code=400, detail="Pick one of the route's stops")
     if int(req.amount or 0) <= 0:
         raise HTTPException(status_code=400, detail="Enter a valid monthly price")
@@ -541,9 +569,13 @@ async def answer_office_bid(bid_id: str, action: str, req: OfficeActor):
     db_execute("UPDATE office_bids SET status = ? WHERE id = ?", ("ACCEPTED", bid_id))
     db_execute("UPDATE office_bids SET status = ? WHERE request_id = ? AND status = ?", ("DECLINED", q["id"], "PENDING"))
     db_execute("UPDATE office_requests SET status = ? WHERE id = ?", ("MATCHED", q["id"]))
+    change = None
+    if b.get("stop") not in route["stops"] and q.get("home_lat") is not None and q.get("home_lng") is not None:
+        db_execute("UPDATE office_subscriptions SET pickup_lat = ?, pickup_lng = ? WHERE id = ?", (float(q["home_lat"]), float(q["home_lng"]), sid))
+        change = _apply_pickup(sid)   # home pickup → new stop on the route
     await _broadcast("SUB_ACTIVE", route["id"], {"subscription_id": sid, "passenger_id": q["passenger_id"],
                                                 "passenger_name": q.get("passenger_name"), "captain_id": route["captain_id"],
-                                                "amount": int(b["amount"]), "via_bid": True})
+                                                "amount": int(b["amount"]), "via_bid": True, "route_change": change})
     await _broadcast_requests("REQUEST_MATCHED", {"request_id": q["id"]})
     return {"status": "success", "route": _get_route(route["id"])}
 
@@ -924,3 +956,95 @@ def office_week(route_id: str, start: str):
                 out[sh] = sum(x["seats"] for x in p["riders"] if x["attendance"] == "COMING")
         days.append(out)
     return {"status": "success", "days": days}
+
+
+# ================= DYNAMIC PICKUPS: a rider's exact pickup becomes a stop (within a detour limit) =================
+import math as _math
+
+MAX_DETOUR_KM = 2.0   # per new stop (straight-line × road factor); above this → nearest existing stop instead
+ROAD_FACTOR = 1.3
+
+
+def _pickup_migrations():
+    for stmt in (
+        "ALTER TABLE office_routes ADD COLUMN stops_geo_json TEXT",
+        "ALTER TABLE office_subscriptions ADD COLUMN pickup_lat REAL",
+        "ALTER TABLE office_subscriptions ADD COLUMN pickup_lng REAL",
+        "ALTER TABLE office_requests ADD COLUMN home_lat REAL",
+        "ALTER TABLE office_requests ADD COLUMN home_lng REAL",
+    ):
+        try:
+            db_execute(stmt)
+        except Exception:
+            pass
+
+
+try:
+    _pickup_migrations()
+except Exception as e:
+    print(f"[office] pickup migrations failed: {e}")
+
+
+def _stops_geo(r: dict, stops: List[str]) -> List[Optional[dict]]:
+    try:
+        geo = json.loads(r.get("stops_geo_json") or "[]")
+    except Exception:
+        geo = []
+    geo = [(g if isinstance(g, dict) and "lat" in g else None) for g in geo][:len(stops)]
+    return geo + [None] * (len(stops) - len(geo))
+
+
+def _km(a: dict, b: dict) -> float:
+    R = 6371.0
+    la1, lo1, la2, lo2 = map(_math.radians, (a["lat"], a["lng"], b["lat"], b["lng"]))
+    h = _math.sin((la2 - la1) / 2) ** 2 + _math.cos(la1) * _math.cos(la2) * _math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * R * _math.asin(_math.sqrt(h)) * ROAD_FACTOR
+
+
+def _apply_pickup(sub_id: str) -> Optional[dict]:
+    """When a seat with an exact pickup is confirmed, insert that pickup into the route at the position with the
+    smallest detour. If the detour is too big, move the rider to the nearest existing stop instead."""
+    s = db_fetch_one("SELECT * FROM office_subscriptions WHERE id = ?", (sub_id,))
+    if not s or s.get("pickup_lat") is None or s.get("pickup_lng") is None:
+        return None
+    r = db_fetch_one("SELECT * FROM office_routes WHERE id = ?", (s["route_id"],))
+    if not r:
+        return None
+    try:
+        stops = json.loads(r.get("stops_json") or "[]")
+    except Exception:
+        return None
+    geo = _stops_geo(r, stops)
+    p = {"lat": float(s["pickup_lat"]), "lng": float(s["pickup_lng"])}
+    name = s.get("stop") or "Pickup"
+    if name in stops:
+        return None
+    # Already within 400 m of an existing pickup stop → just use that stop
+    near = [(i, _km(p, g)) for i, g in enumerate(geo[:-1]) if g]
+    if near:
+        i_near, d_near = min(near, key=lambda x: x[1])
+        if d_near <= 0.4:
+            db_execute("UPDATE office_subscriptions SET stop = ? WHERE id = ?", (stops[i_near], sub_id))
+            return {"type": "SNAPPED", "stop": stops[i_near], "km": round(d_near, 2)}
+    # Best insertion position among the pickups (never after the office = last stop)
+    best = None
+    for i in range(0, len(stops)):              # insert before stops[i]
+        nxt = geo[i]
+        prv = geo[i - 1] if i > 0 else None
+        if nxt is None or (i > 0 and prv is None):
+            continue
+        add = (_km(prv, p) + _km(p, nxt) - _km(prv, nxt)) if prv else _km(p, nxt) * 0.35   # new first stop: partial cost
+        if best is None or add < best[1]:
+            best = (i, add)
+    if best is None or best[1] > MAX_DETOUR_KM:
+        if near:
+            i_near, d_near = min(near, key=lambda x: x[1])
+            db_execute("UPDATE office_subscriptions SET stop = ? WHERE id = ?", (stops[i_near], sub_id))
+            return {"type": "FALLBACK", "stop": stops[i_near], "km": round(d_near, 2),
+                    "detour_km": round(best[1], 2) if best else None}
+        return None
+    idx, add = best
+    stops.insert(idx, name)
+    geo.insert(idx, p)
+    db_execute("UPDATE office_routes SET stops_json = ?, stops_geo_json = ? WHERE id = ?", (json.dumps(stops), json.dumps(geo), r["id"]))
+    return {"type": "INSERTED", "stop": name, "index": idx, "detour_km": round(add, 2), "detour_min": max(1, round(add / 0.45))}

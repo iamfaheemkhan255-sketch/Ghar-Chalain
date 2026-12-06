@@ -1,3 +1,5 @@
+                    return `<div class="flex flex-col items-center gap-0.5 shrink-0" style="width:46px;"><button onclick="openProfile({ id: '${x.passenger_id}' })" title="${escHtml(x.passenger_name || '')} • ${skip ? 'Skipping' : STAGE_LBL[x.stage] || x.stage}" class="relative shrink-0 cursor-pointer" style="${skip ? 'opacity:0.4;filter:grayscale(1);' : ''}">
+                        <img src="${escHtml(x.passenger_avatar || DEFAULT_AVATAR)}" class="w-7 h-7            officeSeedGeo(officeRoutes);
 <!DOCTYPE html>
 <html lang="en" class="light">
 
@@ -3631,6 +3633,8 @@
                     renderCaptainActiveTab();
                     refreshCaptainActiveMap(false);
                 }
+                // Office ride day: Captain sees riders' live distance on the Route Line + live pins on the map
+                if (data.office_route_id && activeModule === 'OFFICE' && currentRole === 'CAPTAIN') officeRenderLists();
             }
             else if (data.type === 'OFFICE_UPDATED') {
                 onOfficeUpdated(data);
@@ -5008,6 +5012,8 @@
             if (b && PRE.includes(b.status)) return { booking_ids: b._bookingIds || [b.id], ride_id: null, trip_id: b._tripId };
             const r = activeRideId && ridesState[activeRideId];
             if (r && PRE.includes(r.status) && currentUser && isUserRideOwner(r, currentUser)) return { booking_ids: [], ride_id: r.id, trip_id: null };
+            const off = (typeof officeRideDayTarget === 'function') ? officeRideDayTarget() : null;   // office ride day
+            if (off) return off;
             return null;
         }
 
@@ -6300,7 +6306,8 @@
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ captain_id: currentUser.id, title: st.length >= 2 ? `${st[0]} → ${st[st.length - 1]}` : '', city: val('offCity'), stops: st,
                         morning_time: val('offMorning'), evening_time: val('offEvening'), days: officeDaysFrom('offDays'), vehicle_type: val('offVehicle'),
-                        seats: parseInt(val('offSeats')) || 4, monthly_price: parseInt(val('offPrice')) || 0, gender: val('offGender'), notes: val('offNotes') })
+                        seats: parseInt(val('offSeats')) || 4, monthly_price: parseInt(val('offPrice')) || 0, gender: val('offGender'), notes: val('offNotes'),
+                        stops_geo: st.map(s => officeGeoCache[(s + '|' + val('offCity')).toLowerCase()] || null) })
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || 'Could not publish route');
@@ -6369,7 +6376,9 @@
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ passenger_id: currentUser.id, city: val('offFindCity'), home: val('offFindHome'), office: val('offFindOffice'),
                         morning_time: val('offFindMorning'), evening_time: val('offFindEvening'), days: officeDaysFrom('offFindDays'),
-                        seats: parseInt(val('offFindSeats')) || 1, offer: parseInt(val('offFindOffer')) || null })
+                        seats: parseInt(val('offFindSeats')) || 1, offer: parseInt(val('offFindOffer')) || null,
+                        home_lat: (document.getElementById('offFindHome') || {}).dataset ? (+document.getElementById('offFindHome').dataset.lat || null) : null,
+                        home_lng: (document.getElementById('offFindHome') || {}).dataset ? (+document.getElementById('offFindHome').dataset.lng || null) : null })
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || 'Could not post request');
@@ -6467,7 +6476,7 @@
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2.5 min-w-0 flex-1"><img src="${escHtml(s.passenger_avatar || DEFAULT_AVATAR)}" onclick="openProfile({ id: '${s.passenger_id}' })" class="w-9 h-9 rounded-full border-2 border-emerald-400 object-cover shrink-0 cursor-pointer">
                                 <div class="min-w-0"><h4 class="text-xs font-bold text-slate-900 truncate">${escHtml(s.passenger_name || 'Passenger')}</h4>
-                                    <p class="text-[10px] text-slate-500 truncate">${s.seats || 1} seat(s) • ${escHtml(s.stop)} • ${shiftLbl[s.shift] || ''}</p></div></div>
+                                    <p class="text-[10px] text-slate-500 truncate">${s.seats || 1} seat(s) • ${escHtml(s.stop)} • ${shiftLbl[s.shift] || ''}</p>${s.pickup_lat != null ? (() => { const dk = officeDetourEstimate(r, s); return `<p class="text-[10px] font-bold truncate" style="color:${dk != null && dk > 2 ? '#be123c' : '#0369a1'} !important;"><i class="fas fa-location-dot mr-1"></i>Exact pickup${dk != null ? ` • +${dk.toFixed(1)} km / ~${Math.max(1, Math.round(dk / 0.45))} min detour${dk > 2 ? ' (too far → nearest stop)' : ''}` : ''}</p>`; })() : ''}</div></div>
                             <div class="text-right shrink-0"><div class="text-sm font-black text-emerald-600 font-mono">${pkr(s.amount || r.monthly_price * (s.seats || 1))}</div>
                                 <div class="flex gap-1 mt-1 justify-end"><button onclick="officeSubAction('${s.id}','accept')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-2.5 py-1 rounded-xl text-[11px] cursor-pointer">Accept</button>
                                 <button onclick="officeSubAction('${s.id}','decline')" class="bg-slate-200 text-slate-700 font-bold px-2 py-1 rounded-xl text-[11px] cursor-pointer">Decline</button></div></div>
@@ -6636,18 +6645,21 @@
             if (!r) return;
             const seats = Math.min(officeSeatChoice[routeId] || 1, Math.max(1, r.seats_left));
             const myReq = officeRequests.find(x => x.passenger_id === currentUser.id);
-            const pickup = (myReq && scoreOfficeRoute(r, { city: myReq.city, home: myReq.home }).pickup) || r.stops[0];
+            // Exact pickup (picked place) → may become a new stop; snaps to an existing stop within 400 m
+            const pk = officeChoosePickup(r);
+            const pickup = pk.stop;
             const amount = instant ? r.monthly_price * seats : parseInt((document.getElementById(`offCounter-${routeId}`) || {}).value) || 0;
             if (!instant && amount <= 0) { showToast('Enter your monthly counter-bid', 'fa-info-circle'); return; }
             try {
                 const res = await fetch(`/api/office/routes/${routeId}/subscribe`, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ passenger_id: currentUser.id, stop: pickup, shift: 'BOTH', seats, amount, instant })
+                    body: JSON.stringify(Object.assign({ passenger_id: currentUser.id, stop: pickup, shift: 'BOTH', seats, amount, instant },
+                        pk.custom ? { pickup_name: pk.custom.name, pickup_lat: pk.custom.lat, pickup_lng: pk.custom.lng } : {}))
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || 'Could not book');
                 delete officeCounterDraft[routeId];
-                if (instant) { playChimeAccepted(); showToast(`Booked! ${seats} seat(s) • ${pkr(amount)}/month • pickup ${pickup}`, 'fa-check-circle'); }
+                if (instant) { playChimeAccepted(); showToast(`Booked! ${seats} seat(s) • ${pkr(amount)}/month • pickup ${pickup}${pk.custom ? ' (your exact point)' : ''}`, 'fa-check-circle'); }
                 else showToast(`Counter-bid ${pkr(amount)}/month sent to the Captain`, 'fa-paper-plane');
                 await loadOfficeRoutes();
             } catch (e) { showToast(e.message, 'fa-exclamation-circle'); }
@@ -6662,7 +6674,7 @@
             const amount = presetAmount != null ? presetAmount : parseInt((document.getElementById(`offCounter-${requestId}`) || {}).value) || 0;
             if (amount <= 0) { showToast('Enter your monthly counter-bid', 'fa-info-circle'); return; }
             const ranked = myRoutes.map(r => Object.assign({ r }, scoreOfficeRoute(r, { city: q.city, home: q.home, office: q.office, morning: q.morning_time, evening: q.evening_time, days: q.days }))).sort((a, b) => b.score - a.score);
-            if (ranked.length === 1 && ranked[0].pickup) { sendOfficeBid(requestId, ranked[0].r.id, ranked[0].pickup, amount); return; }
+            if (ranked.length === 1 && ranked[0].pickup && q.home_lat == null) { sendOfficeBid(requestId, ranked[0].r.id, ranked[0].pickup, amount); return; }
             let m = document.getElementById('officeBidModal');
             if (!m) {
                 m = document.createElement('div');
@@ -6680,7 +6692,7 @@
                     <select id="offBidRoute" class="${officeInput()}" onchange="const r = officeRoutes.find(x => x.id === this.value); document.getElementById('offBidStop').innerHTML = (r.stops.slice(0,-1).length ? r.stops.slice(0,-1) : r.stops).map(s => '<option>' + escHtml(s) + '</option>').join('');">
                         ${ranked.map(({ r, score }) => `<option value="${r.id}">${escHtml(r.title)}${score ? ` (${score}% match)` : ''}</option>`).join('')}</select></div>
                 <div><label class="text-[11px] font-bold text-slate-600 block mb-1">Pickup stop for them</label>
-                    <select id="offBidStop" class="${officeInput()}">${pickups(first.r).map(s => `<option ${s === first.pickup ? 'selected' : ''}>${escHtml(s)}</option>`).join('')}</select></div>
+                    <select id="offBidStop" class="${officeInput()}">${q.home_lat != null ? `<option value="__HOME__" selected>🏠 Their home: ${escHtml(q.home)} (new stop)</option>` : ""}${pickups(first.r).map(s => `<option ${s === first.pickup ? 'selected' : ''}>${escHtml(s)}</option>`).join('')}</select></div>
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" onclick="document.getElementById('officeBidModal').style.display='none'" class="py-2.5 rounded-[16px] text-xs font-bold cursor-pointer" style="background:#eef2f6;color:#0f172a !important;">Cancel</button>
                     <button type="button" onclick="sendOfficeBid('${q.id}', document.getElementById('offBidRoute').value, document.getElementById('offBidStop').value, ${amount}); document.getElementById('officeBidModal').style.display='none';" class="py-2.5 rounded-[16px] text-xs font-black cursor-pointer" style="${OFFICE_BTN}">Send bid</button>
@@ -6751,7 +6763,10 @@
         function onOfficeUpdated(data) {
             if (data.route) {
                 const i = officeRoutes.findIndex(r => r.id === data.route_id);
+                const oldR = i >= 0 ? JSON.parse(JSON.stringify(officeRoutes[i])) : null;
                 if (i >= 0) officeRoutes[i] = data.route; else officeRoutes.unshift(data.route);
+                officeSeedGeo([data.route]);
+                officeRouteChangeNotify(oldR, data.route, data);
             } else {
                 officeRoutes = officeRoutes.filter(r => r.id !== data.route_id);
             }
@@ -7840,7 +7855,7 @@
                     const ring = skip ? '#cbd5e1' : ['ONBOARD', 'DROPPED'].includes(x.stage) ? '#10b981' : x.stage === 'NO_SHOW' ? '#e11d48' : x.stage === 'ARRIVED' ? '#0ea5e9' : '#f59e0b';
                     return `<button onclick="openProfile({ id: '${x.passenger_id}' })" title="${escHtml(x.passenger_name || '')} • ${skip ? 'Skipping' : STAGE_LBL[x.stage] || x.stage}" class="relative shrink-0 cursor-pointer" style="${skip ? 'opacity:0.4;filter:grayscale(1);' : ''}">
                         <img src="${escHtml(x.passenger_avatar || DEFAULT_AVATAR)}" class="w-7 h-7 rounded-full object-cover" style="box-shadow:0 0 0 2.5px ${ring};">
-                        ${['ONBOARD', 'DROPPED'].includes(x.stage) ? '<span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full text-[7px] flex items-center justify-center" style="background:#10b981;color:#fff !important;">✓</span>' : ''}</button>`;
+                        ${['ONBOARD', 'DROPPED'].includes(x.stage) ? '<span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full text-[7px] flex items-center justify-center" style="background:#10b981;color:#fff !important;">✓</span>' : ''}</button><span class="text-[9px] font-bold truncate w-full text-center" style="color:${skip ? '#94a3b8' : '#334155'} !important;">${escHtml(String(x.passenger_name || 'Rider').split(' ')[0])}</span></div>`;
                 }).join('');
                 const waiting = here.filter(x => x.attendance === 'COMING' && (x.stage === 'WAITING' || x.stage === 'ARRIVED'));
                 const actions = (status === 'STARTED' && isToday && waiting.length) ? `<div class="flex flex-wrap gap-1 mt-1">
@@ -7858,6 +7873,7 @@
                         <div class="flex items-baseline justify-between gap-2"><p class="text-[13px] font-black text-slate-900 truncate">${escHtml(r.stops[idx])}</p>
                             <span class="text-[10px] font-mono font-bold shrink-0" style="color:#64748b !important;">${times[k]}</span></div>
                         ${here.length ? `<div class="flex flex-wrap gap-1.5 mt-1">${bubbles}</div>` : `<p class="text-[10px] text-slate-400">${isOffice ? (shift === 'MORNING' ? 'Drop-off' : 'Pickup point') : 'No riders at this stop'}</p>`}
+                        ${here.filter(x => x.attendance === 'COMING' && (x.stage === 'WAITING' || x.stage === 'ARRIVED') && officeRiderLive(x.passenger_id)).map(x => `<p class="text-[10px] font-bold" style="color:#0369a1 !important;"><i class="fas fa-satellite-dish mr-1"></i>${escHtml(String(x.passenger_name || 'Rider').split(' ')[0])} • ${officeDistTxt(officeRiderDistance(r, x))}</p>`).join('')}
                         ${actions}
                     </div>
                 </div>`;
@@ -7868,7 +7884,7 @@
                 : status === 'COMPLETED' ? `<div class="h-12 rounded-2xl flex items-center justify-center text-sm font-black" style="background:#d1fae5;color:#047857 !important;">✓ Trip completed</div>`
                 : `<div class="h-12 rounded-2xl flex items-center justify-center text-xs font-bold" style="background:#eef2f6;color:#64748b !important;"><i class="fas fa-lock mr-1.5"></i>Starts ${officeDayLabel(day)} at ${fmt12(baseTime)}</div>`;
 
-            left.innerHTML = `${chips}${header}
+            left.innerHTML = `${chips}${header}${officeUpNextHtml(r, d, order, shift, status)}
                 <div class="flex-1 min-h-0 overflow-y-auto pr-1 pt-1">${line}</div>
                 <div class="flex items-center gap-2 shrink-0 pt-1">
                     <div class="flex-1">${footer}</div>
@@ -7896,6 +7912,7 @@
                 ${due.map(s => `<div class="flex items-center justify-between gap-2 text-[11px]"><span class="truncate font-bold text-slate-800">${escHtml(s.passenger_name || 'Rider')} ${officePayChip(s)}</span>
                     <span class="flex gap-1 shrink-0"><button onclick="openOfficeMarkPaid('${s.id}', ${amt(s)}, ${JSON.stringify(s.passenger_name || '').replace(/"/g, '&quot;')})" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer" style="background:#d1fae5;color:#047857 !important;">Mark paid</button>${officeChatBtn(r, s.passenger_id, s.passenger_name || 'Rider', true)}</span></div>`).join('')}`;
             officeEmbedDraw(r, shift, null, status === 'STARTED');
+            officeEmbedRiders(r, d);   // riders' live location pins
         }
 
         // ---------- PASSENGER: Boarding Pass (left) + live map (right) ----------
@@ -7960,6 +7977,8 @@
                 <div class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2 pt-1">
                     <div class="flex items-center gap-0 px-1 pt-2">${mini}</div>
                     <p class="text-[12px] text-slate-700">${live}</p>
+                    ${active && d ? officePickupOrderHtml(r, s, d) : ''}
+                    ${passengerGeoWatchId !== null && passengerSharingFor && passengerSharingFor.office_route_id === r.id ? `<p class="text-[11px] font-bold" style="color:#2563eb !important;"><i class="fas fa-satellite-dish mr-1 animate-pulse" style="color:#2563eb !important;"></i>Sharing your live location with your Captain until pickup</p>` : ''}
                     ${canToggle ? `<div class="grid grid-cols-2 gap-2">
                         <button onclick="officeSetAttendance('${r.id}','${s.id}','${next.shift}','COMING','${next.day}')" class="py-2 rounded-xl text-xs font-black cursor-pointer" style="${coming ? OFFICE_BTN : OFFICE_PILL}"><i class="fas fa-check mr-1" style="color:${coming ? '#fff' : '#0f766e'} !important;"></i>Coming</button>
                         <button onclick="officeSetAttendance('${r.id}','${s.id}','${next.shift}','SKIP','${next.day}')" class="py-2 rounded-xl text-xs font-black cursor-pointer" style="${!coming ? 'background:#e11d48;color:#fff !important;' : OFFICE_PILL}"><i class="fas fa-calendar-xmark mr-1" style="color:${!coming ? '#fff' : '#be123c'} !important;"></i>Skip ${officeDayLabel(next.day).toLowerCase()}</button>
@@ -7977,6 +7996,193 @@
                 </div>`;
             side.innerHTML = status === 'STARTED' && coming ? `<p class="text-[11px] font-bold text-center" style="color:#0369a1 !important;"><i class="fas fa-car-side mr-1"></i>Your Captain is live on the map</p>` : '';
             officeEmbedDraw(r, next ? next.shift : 'MORNING', s.id, status === 'STARTED');
+        }
+
+        // ================= OFFICE: RIDER LIVE LOCATION • DYNAMIC PICKUPS • UP NEXT =================
+        // Seed exact stop coordinates from the server so maps, times and matching use real points everywhere
+        function officeSeedGeo(routes) {
+            let changed = false;
+            (routes || []).forEach(r => (r.stops || []).forEach((s, i) => {
+                const g = r.stops_geo && r.stops_geo[i];
+                const k = `${s}|${r.city}`.toLowerCase();
+                if (g && typeof g.lat === 'number' && (!officeGeoCache[k] || officeGeoCache[k].lat !== g.lat)) { officeGeoCache[k] = { lat: g.lat, lng: g.lng }; changed = true; }
+            }));
+            if (changed) { try { localStorage.setItem('officeGeo', JSON.stringify(officeGeoCache)); } catch (e) {} }
+        }
+
+        // Rider's live location (shared on ride day) → { lat, lng, last_updated } or null
+        function officeRiderLive(passengerId) {
+            const loc = passengerLocationsState['id:' + passengerId];
+            return (loc && typeof loc.lat === 'number' && (!loc.updated_at || Date.now() / 1000 - loc.updated_at < 600)) ? loc : null;
+        }
+        function officeRiderDistance(r, rider) {
+            const loc = officeRiderLive(rider.passenger_id);
+            const stop = officeGeoCache[`${rider.stop}|${r.city}`.toLowerCase()];
+            if (!loc || !stop) return null;
+            return haversineKm(loc.lat, loc.lng, stop.lat, stop.lng);
+        }
+        function officeDistTxt(km) { return km == null ? '' : km < 0.08 ? 'at the stop ✓' : (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`) + ' from stop'; }
+
+        // ---------- Passenger: share live GPS on ride day (30 min before pickup → on board) ----------
+        function officeRideDayTarget() {
+            const uid = currentUser && currentUser.id;
+            if (!uid || typeof officeRoutes === 'undefined') return null;
+            for (const r of officeRoutes) {
+                const s = r.subscriptions.find(x => x.passenger_id === uid && x.status === 'ACTIVE');
+                if (!s) continue;
+                const next = officeNextRide(r, s.shift);
+                if (!next || next.day !== officeToday()) continue;
+                const d = getOfficeDaily(r.id, next.shift, next.day);
+                const me = d && d.riders.find(x => x.sub_id === s.id);
+                if (me && (me.attendance === 'SKIP' || ['ONBOARD', 'DROPPED', 'NO_SHOW'].includes(me.stage))) continue;
+                if (d && d.trip_status === 'COMPLETED') continue;
+                const minsTo = (next.at.getTime() - Date.now()) / 60000;
+                if (minsTo <= 30 || (d && d.trip_status === 'STARTED')) return { booking_ids: [], ride_id: null, trip_id: null, office_route_id: r.id, sub_id: s.id };
+            }
+            return null;
+        }
+        // Re-check every 30 s (ride-day window opens by time, not only on events)
+        setInterval(() => { try { syncPassengerLocationSharing(); } catch (e) {} }, 30000);
+
+        // ---------- Captain: "Up next" card ----------
+        function officeUpNextHtml(r, d, order, shift, status) {
+            if (!d) return '';
+            const coming = d.riders.filter(x => x.attendance === 'COMING');
+            const pending = coming.filter(x => x.stage === 'WAITING' || x.stage === 'ARRIVED');
+            const office = r.stops[r.stops.length - 1];
+            if (!coming.length) return `<div class="p-3 rounded-2xl text-[12px] font-bold text-slate-500 shrink-0" style="background:#eef2f6;">No riders coming on this ${shift.toLowerCase()} ride.</div>`;
+            if (status === 'COMPLETED') return `<div class="p-3 rounded-2xl text-[12px] font-black shrink-0" style="background:#d1fae5;color:#047857 !important;">✓ Trip done • ${coming.filter(x => ['ONBOARD', 'DROPPED'].includes(x.stage)).length} rider(s) dropped</div>`;
+            if (!pending.length) return `<div class="p-3 rounded-2xl text-[12px] font-black shrink-0" style="background:#e0f2fe;color:#0369a1 !important;"><i class="fas fa-flag-checkered mr-1" style="color:#0369a1 !important;"></i>All picked up — heading to ${escHtml(shift === 'MORNING' ? office : 'drop-offs')}</div>`;
+            const x = pending[0];
+            const idx = coming.indexOf(x) + 1;
+            const t = officeStopTimes(r, order, shift === 'MORNING' ? r.morning_time : r.evening_time)[order.indexOf(r.stops.indexOf(x.stop))] || '';
+            const km = officeRiderDistance(r, x);
+            const live = officeRiderLive(x.passenger_id);
+            const phone = formatPhoneForDial(x.passenger_phone);
+            return `<div class="p-3 rounded-2xl space-y-2 shrink-0" style="background:linear-gradient(135deg,#f0fdfa 0%,#ecfeff 100%);border:1px solid #99f6e4;">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-mono font-black uppercase tracking-widest" style="color:#0f766e !important;">Up next • Pickup ${idx} of ${coming.length}${x.stage === 'ARRIVED' ? ' • Arrived' : ''}</span>
+                    <span class="text-[11px] font-mono font-black text-slate-700">${t}</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <img src="${escHtml(x.passenger_avatar || DEFAULT_AVATAR)}" onclick="openProfile({ id: '${x.passenger_id}' })" class="w-10 h-10 rounded-xl object-cover shrink-0 cursor-pointer" style="box-shadow:0 0 0 2.5px ${x.stage === 'ARRIVED' ? '#0ea5e9' : '#f59e0b'};">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[13px] font-black text-slate-900 truncate">${escHtml(x.passenger_name || 'Passenger')} <span class="text-[11px] font-bold text-slate-500">• ${x.seats} seat${x.seats > 1 ? 's' : ''}</span></p>
+                        <p class="text-[11px] truncate" style="color:#475569 !important;"><i class="fas fa-location-dot mr-1" style="color:#e11d48 !important;"></i>${escHtml(x.stop)}${live ? ` • <b style="color:${km != null && km < 0.08 ? '#047857' : '#0369a1'} !important;">${officeDistTxt(km)}</b> <span class="text-[9px]">(live)</span>` : ''}</p>
+                    </div>
+                    <div class="text-right shrink-0"><p class="text-[8px] font-bold uppercase text-slate-400">Code</p><p class="font-mono text-sm font-black tracking-widest text-slate-900">${officePassCode(x.sub_id)}</p></div>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <a href="tel:${phone}" class="py-1.5 rounded-lg text-[11px] font-bold text-center" style="background:#fff;color:#0f172a !important;border:1px solid #e2e8f0;"><i class="fas fa-phone-alt mr-1" style="color:#0f766e !important;"></i>Call</a>
+                    <button onclick="openOfficeChat('${r.id}','${x.passenger_id}', ${JSON.stringify(x.passenger_name || '').replace(/"/g, '&quot;')})" class="py-1.5 rounded-lg text-[11px] font-bold cursor-pointer" style="background:#fff;color:#0f172a !important;border:1px solid #e2e8f0;"><i class="fas fa-comment-dots mr-1" style="color:#0f766e !important;"></i>Chat</button>
+                    <button onclick="officeNavigateTo(${JSON.stringify(x.stop).replace(/"/g, '&quot;')}, '${r.id}', '${x.passenger_id}')" class="py-1.5 rounded-lg text-[11px] font-bold cursor-pointer" style="background:#fff;color:#0f172a !important;border:1px solid #e2e8f0;"><i class="fas fa-diamond-turn-right mr-1" style="color:#2563eb !important;"></i>Navigate</button>
+                </div>
+            </div>`;
+        }
+
+        // Navigate to the rider's live location if shared, else their stop's exact point, else the stop name
+        function officeNavigateTo(stopName, routeId, passengerId) {
+            const r = officeRoutes.find(x => x.id === routeId);
+            const live = passengerId && officeRiderLive(passengerId);
+            const g = r && officeGeoCache[`${stopName}|${r.city}`.toLowerCase()];
+            const dest = live ? `${live.lat},${live.lng}` : g ? `${g.lat},${g.lng}` : encodeURIComponent(stopName + ', ' + ((r && r.city) || 'Pakistan'));
+            window.open(`https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving`, '_blank', 'noopener');
+        }
+
+        // ---------- Passenger: place in pickup order ----------
+        function officePickupOrderHtml(r, s, d) {
+            if (!d) return '';
+            const coming = d.riders.filter(x => x.attendance === 'COMING');
+            const k = coming.findIndex(x => x.sub_id === s.id);
+            if (k < 0) return '';
+            const before = coming.slice(0, k).filter(x => x.stage === 'WAITING' || x.stage === 'ARRIVED');
+            return `<p class="text-[11px]" style="color:#475569 !important;"><i class="fas fa-list-ol mr-1" style="color:#0f766e !important;"></i>You're pickup <b>${k + 1} of ${coming.length}</b>${before.length ? ` • Captain picks up ${before.map(x => escHtml(String(x.passenger_name || 'a rider').split(' ')[0])).join(', ')} first` : coming.length > 1 ? ' • you\'re first' : ''}</p>`;
+        }
+
+        // ---------- Embedded map: riders' live pins (Captain) ----------
+        function officeEmbedRiders(r, d) {
+            const st = officeEmbed;
+            if (!st || !st.map || !r || st.routeId !== r.id) return;
+            if (!st.riderLayer) st.riderLayer = L.layerGroup().addTo(st.map);
+            st.riderLayer.clearLayers();
+            (d ? d.riders : []).filter(x => x.attendance === 'COMING' && (x.stage === 'WAITING' || x.stage === 'ARRIVED')).forEach(x => {
+                const loc = officeRiderLive(x.passenger_id);
+                if (!loc) return;
+                L.marker([loc.lat, loc.lng], { icon: L.divIcon({ className: '', iconSize: [30, 30], html: `<div style="transform:translate(-15px,-15px);position:relative;">
+                    <img src="${escHtml(x.passenger_avatar || DEFAULT_AVATAR)}" style="width:30px;height:30px;border-radius:999px;object-fit:cover;border:3px solid #2563eb;box-shadow:0 2px 8px rgba(37,99,235,0.45);">
+                    <span style="position:absolute;left:34px;top:4px;background:#fff;color:#0f172a;padding:1px 6px;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.18);">${escHtml(String(x.passenger_name || 'Rider').split(' ')[0])} • live</span></div>` }) })
+                    .bindTooltip(`${x.passenger_name || 'Rider'} • ${officeDistTxt(officeRiderDistance(r, x))}`, { direction: 'top' }).addTo(st.riderLayer);
+            });
+        }
+
+        // ---------- Route change notifications (new stop inserted / pickup times moved) ----------
+        function officeMyPickupTime(r, sub) {
+            if (!r || !sub) return null;
+            const order = r.stops.map((_, i) => i);
+            const k = order.indexOf(r.stops.indexOf(sub.stop));
+            if (k < 0) return null;
+            const t = officeStopTimes(r, order, r.morning_time)[k];
+            return t || null;
+        }
+        function officeRouteChangeNotify(oldR, newR, data) {
+            const uid = currentUser && currentUser.id;
+            if (!uid || !newR || !data || !data.route_change) return;
+            const ch = data.route_change;
+            if (newR.captain_id === uid) {
+                if (ch.type === 'INSERTED') { showToast(`📍 New stop added: ${ch.stop} (+${ch.detour_km} km • ~${ch.detour_min} min)`, 'fa-route'); pushActivity('OFFICE_CAPTAIN', 'extra', `Route updated: new stop "${ch.stop}" (+${ch.detour_km} km)`); }
+                else if (ch.type === 'FALLBACK') { showToast(`Pickup too far off-route — rider assigned to ${ch.stop}`, 'fa-route'); pushActivity('OFFICE_CAPTAIN', 'info', `Rider's pickup was too far — assigned to ${ch.stop}`); }
+                return;
+            }
+            const mine = newR.subscriptions.find(s => s.passenger_id === uid && s.status === 'ACTIVE');
+            if (!mine) return;
+            if (data.passenger_id === uid) {
+                if (ch.type === 'INSERTED') showToast(`📍 Your pickup "${ch.stop}" was added to the route`, 'fa-location-dot');
+                else if (ch.type === 'FALLBACK' || ch.type === 'SNAPPED') showToast(`📍 Your pickup stop: ${ch.stop}${ch.km ? ` (${ch.km} km from your point)` : ''}`, 'fa-location-dot');
+                return;
+            }
+            if (ch.type !== 'INSERTED' || !oldR) return;
+            const oldSub = oldR.subscriptions.find(s => s.id === mine.id) || mine;
+            const before = officeMyPickupTime(oldR, oldSub), after = officeMyPickupTime(newR, mine);
+            const toMin = t => { const m = String(t || '').match(/(\d+):(\d+)\s*(AM|PM)/); if (!m) return null; let h = +m[1] % 12; if (m[3] === 'PM') h += 12; return h * 60 + +m[2]; };
+            const diff = (toMin(after) != null && toMin(before) != null) ? toMin(after) - toMin(before) : 0;
+            const msg = `Route updated: new stop "${ch.stop}"${Math.abs(diff) >= 5 ? ` — your pickup is now ${after} (was ${before})` : ''}`;
+            if (Math.abs(diff) >= 5) { playChimeNewBid(); showToast(`🗺 ${msg}`, 'fa-route'); }
+            pushActivity('OFFICE_PASSENGER', 'info', msg);
+        }
+
+        // ---------- Exact pickup when booking (passenger) ----------
+        // Uses the point the passenger picked (From search or commute request home). Snaps to an existing stop within 400 m.
+        function officeChoosePickup(r) {
+            const fromEl = document.getElementById('offSearchFrom');
+            const myReq = officeRequests.find(x => currentUser && x.passenger_id === currentUser.id);
+            let p = null, name = null;
+            if (fromEl && fromEl.value && fromEl.dataset.lat) { p = { lat: +fromEl.dataset.lat, lng: +fromEl.dataset.lng }; name = fromEl.value.trim(); }
+            else if (myReq && myReq.home_lat != null) { p = { lat: +myReq.home_lat, lng: +myReq.home_lng }; name = myReq.home; }
+            const pickups = r.stops.slice(0, -1);
+            if (p) {
+                let best = null;
+                pickups.forEach(s => { const g = officeGeoCache[`${s}|${r.city}`.toLowerCase()]; if (g) { const km = haversineKm(p.lat, p.lng, g.lat, g.lng); if (!best || km < best.km) best = { s, km }; } });
+                if (best && best.km <= 0.4) return { stop: best.s };
+                return { stop: name, custom: { name, lat: p.lat, lng: p.lng }, nearest: best };
+            }
+            const sc = myReq ? scoreOfficeRoute(r, { city: myReq.city, home: myReq.home }) : null;
+            return { stop: (sc && sc.pickup) || r.stops[0] };
+        }
+
+        // Estimated detour for a pending rider with an exact pickup (Captain view)
+        function officeDetourEstimate(r, sub) {
+            if (sub.pickup_lat == null) return null;
+            const p = { lat: +sub.pickup_lat, lng: +sub.pickup_lng };
+            const pts = r.stops.map(s => officeGeoCache[`${s}|${r.city}`.toLowerCase()] || null);
+            let best = null;
+            for (let i = 0; i < pts.length; i++) {
+                const nxt = pts[i], prv = i > 0 ? pts[i - 1] : null;
+                if (!nxt || (i > 0 && !prv)) continue;
+                const add = prv ? (haversineKm(prv.lat, prv.lng, p.lat, p.lng) + haversineKm(p.lat, p.lng, nxt.lat, nxt.lng) - haversineKm(prv.lat, prv.lng, nxt.lat, nxt.lng)) * 1.3
+                    : haversineKm(p.lat, p.lng, nxt.lat, nxt.lng) * 1.3 * 0.35;
+                if (!best || add < best) best = add;
+            }
+            return best;
         }
 
         // Profile shortcuts from the Active screens

@@ -1134,6 +1134,8 @@ async def websocket_endpoint(websocket: WebSocket):
                             "booking_ids": data.get("booking_ids") or [],
                             "ride_id": data.get("ride_id"),
                             "trip_id": data.get("trip_id"),
+                            "office_route_id": data.get("office_route_id"),   # office ride-day sharing
+                            "sub_id": data.get("sub_id"),
                             "updated_at": time.time(),
                             "last_updated": time.strftime("%H:%M:%S")
                         }
