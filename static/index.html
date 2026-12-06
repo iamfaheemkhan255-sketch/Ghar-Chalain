@@ -4905,20 +4905,21 @@
                 if (myBooking) {
                     const canAddSeat = !seatInfo.priv && seatInfo.left > 0 && !seatInfo.started &&
                         ['ACCEPTED', 'EN_ROUTE', 'ARRIVED_PICKUP'].includes(myBooking.status);
+                    // Confirmed + extra-seat action share one row
                     const extraHtml = myBooking.extra_seats_pending
-                        ? `<div class="w-full py-1.5 px-3 rounded-xl text-[11px] font-bold text-center text-amber-700 bg-amber-50 border border-amber-200"><i class="fas fa-hourglass-half mr-1"></i>+${myBooking.extra_seats_pending} seat request sent • waiting for Captain</div>`
-                        : (canAddSeat ? `<button onclick="requestExtraSeat('${t.id}', '${myBooking.id}')"
-                            class="w-full py-1.5 px-3 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                        ? `<div class="shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold text-center text-amber-700 bg-amber-50 border border-amber-200 whitespace-nowrap" title="Waiting for Captain"><i class="fas fa-hourglass-half mr-1"></i>+${myBooking.extra_seats_pending} seat pending</div>`
+                        : (canAddSeat ? `<button onclick="requestExtraSeat('${t.id}', '${myBooking.id}')" title="Request one more seat"
+                            class="shrink-0 py-2 px-3 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                             style="background:#ffffff;border:1px solid #cbd5e1;color:#0f172a !important;">
-                            <i class="fas fa-user-plus" style="color:#0f766e !important;"></i> Request +1 seat (PKR ${t.seat_price})
+                            <i class="fas fa-user-plus" style="color:#0f766e !important;"></i> +1 Seat • PKR ${t.seat_price}
                         </button>` : '');
                     actionHtml = `
-                    <div class="pt-1 space-y-1.5">
+                    <div class="pt-1 flex items-stretch gap-2">
                         <button onclick="switchAppTab('PASSENGER-ACTIVE')"
-                            class="w-full py-2 px-3 font-extrabold text-xs rounded-xl transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+                            class="flex-1 min-w-0 py-2 px-3 font-extrabold text-xs rounded-xl transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
                             style="background:linear-gradient(135deg,#14323B 0%,#0f766e 100%);color:#ffffff !important;">
                             <i class="fas fa-check-circle" style="color:#ffffff !important;"></i>
-                            <span style="color:#ffffff !important;">Your ${myBooking.seats > 1 ? myBooking.seats + ' seats are' : 'seat is'} confirmed • View Active Ride</span>
+                            <span class="truncate" style="color:#ffffff !important;">${myBooking.seats > 1 ? myBooking.seats + ' seats' : 'Seat'} confirmed • View Active Ride</span>
                         </button>
                         ${extraHtml}
                     </div>`;
